@@ -59,9 +59,11 @@ function createMockEntities(): EntitiesCatalogSnapshot {
             sourceKind: 'docs',
           },
           annual: {
-            status: 'personalized',
-            valueEs: 'Según perfil patrimonial',
-            valueEn: 'Based on net worth profile',
+            status: 'documented',
+            valueEs: 'Referencia anual base US$ 100.000 (ampliable)',
+            valueEn: 'Baseline annual limit US$ 100,000 (expandable)',
+            shortEs: 'US$ 100.000 (base)',
+            shortEn: 'US$ 100,000 (base)',
             sourceKind: 'docs',
           },
           deposits: {
@@ -854,6 +856,12 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(
     brubankRow.locator('summary.fin-entity-row-summary'),
   ).toContainText('Mensual:');
+  await expect(
+    brubankRow.locator('summary.fin-entity-row-summary'),
+  ).toContainText('Anual:');
+  await expect(
+    brubankRow.locator('summary.fin-entity-row-summary'),
+  ).toContainText('US$ 100.000 (base)');
 
   // Desplegar y volver a contraer haciendo clic en el renglón
   await brubankRow.locator('summary.fin-entity-row-summary').click();

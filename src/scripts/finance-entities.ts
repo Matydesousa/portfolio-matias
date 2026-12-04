@@ -610,15 +610,28 @@ export function createEntitiesController(options: {
 
     const limitsCol = el('span', 'fin-entity-row-limits');
     const addSummaryLimit = (label: string, field: LimitField) => {
+      const text = formatLimitShort(field);
       const chip = el('span', 'fin-limit-pill');
+      if (/ilimitado|unlimited/i.test(text)) {
+        chip.dataset.limitTone = 'unlimited';
+      } else if (field.status === 'documented' || field.status === 'api_live') {
+        chip.dataset.limitTone = 'fixed';
+      } else {
+        chip.dataset.limitTone = 'kyc';
+      }
       chip.appendChild(el('span', 'fin-limit-pill-label', label));
-      chip.appendChild(
-        el('span', 'fin-limit-pill-val fin-num', formatLimitShort(field)),
-      );
+      chip.appendChild(el('span', 'fin-limit-pill-val fin-num', text));
       limitsCol.appendChild(chip);
     };
     addSummaryLimit(t.limitShortDaily, entity.limits.daily);
     addSummaryLimit(t.limitShortMonthly, entity.limits.monthly);
+    const annualShort =
+      locale === 'en'
+        ? entity.limits.annual.shortEn
+        : entity.limits.annual.shortEs;
+    if (annualShort) {
+      addSummaryLimit(t.limitShortAnnual, entity.limits.annual);
+    }
 
     const metaCol = el('span', 'fin-entity-row-meta');
     if (entity.apiEnriched) {

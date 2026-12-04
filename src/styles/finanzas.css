@@ -1211,6 +1211,29 @@
   font-weight: 650;
 }
 
+.fin-limit-pill[data-limit-tone='unlimited'] {
+  border-color: var(--fin-positive-border);
+  background: var(--fin-positive-bg);
+}
+
+.fin-limit-pill[data-limit-tone='unlimited'] .fin-limit-pill-val {
+  color: var(--fin-positive);
+}
+
+.fin-limit-pill[data-limit-tone='fixed'] {
+  border-color: #8ab7f045;
+  background: #8ab7f014;
+}
+
+.fin-limit-pill[data-limit-tone='kyc'] {
+  border-color: var(--fin-warning-border);
+  background: var(--fin-warning-bg);
+}
+
+.fin-limit-pill[data-limit-tone='kyc'] .fin-limit-pill-val {
+  color: #fde68a;
+}
+
 .fin-entity-row-meta {
   display: flex;
   flex-wrap: wrap;

@@ -392,12 +392,24 @@ test('catálogo de entidades: fusiona fuentes reales, preserva límites personal
         is24x7: true,
         url: 'https://www.fiwind.io/',
       },
+      {
+        slug: 'pluscrypto',
+        prettyName: 'Plus Crypto',
+        is24x7: true,
+        url: 'https://plus.com.ar/',
+      },
+      {
+        slug: 'saldoar',
+        prettyName: 'SaldoAR',
+        is24x7: true,
+        url: 'https://saldo.com.ar/',
+      },
     ],
     usdcSlugs: ['fiwind-cripto'],
     btcSlugs: ['fiwind-cripto'],
     ethSlugs: ['fiwind-cripto'],
     criptoyaUsdSlugs: ['fiwind', 'binance'],
-    criptoyaArsSlugs: ['fiwind', 'binance', 'exchange-nuevo'],
+    criptoyaArsSlugs: ['fiwind', 'binance', 'saldo', 'exchange-nuevo'],
     usdtFees: {
       fiwind: { POLYGON: { withdraw: 0.5, time: 1796400000 } },
     },
@@ -423,19 +435,60 @@ test('catálogo de entidades: fusiona fuentes reales, preserva límites personal
   expect(brubank.limits.weekly.status).toBe('not_published');
   expect(brubank.limits.daily.sourceKind).toBe('bcra_normative');
   expect(brubank.limits.daily.shortEs).toContain('US$ 12.5k');
-  expect(brubank.limits.monthly.shortEs).toContain('ampliable');
+  expect(brubank.limits.monthly.shortEs).toContain('Ilimitado');
   expect(brubank.conditionsEs).toContain('Ultra');
 
   const fiwind = entities.find((e) => e.id === 'fiwind')!;
   expect(fiwind.limits.monthly.shortEs).toContain('US$ 4.500');
   expect(fiwind.limits.monthly.valueEs).toContain('4.500');
+  expect(fiwind.limits.annual.shortEs).toContain('US$ 12.500');
 
   const belo = entities.find((e) => e.id === 'belo')!;
   expect(belo.limits.daily.shortEs).toContain('US$ 5.000');
   expect(belo.limits.monthly.shortEs).toContain('US$ 100.000');
+  expect(belo.limits.annual.shortEs).toContain('US$ 100.000');
 
   const bybit = entities.find((e) => e.id === 'bybit')!;
   expect(bybit.limits.daily.shortEs).toContain('1.000.000 USDT');
+  expect(bybit.limits.monthly.shortEs).toContain('Ilimitado');
+
+  // Nuevas entidades curadas con pisos numéricos verificados
+  expect(
+    entities.find((e) => e.id === 'cryptomkt')!.limits.monthly.shortEs,
+  ).toContain('US$ 850');
+  expect(
+    entities.find((e) => e.id === 'grabrfi')!.limits.monthly.shortEs,
+  ).toContain('US$ 20.000');
+  expect(
+    entities.find((e) => e.id === 'vitawallet')!.limits.monthly.shortEs,
+  ).toContain('US$ 2.500');
+  expect(entities.find((e) => e.id === 'mexc')!.limits.daily.shortEs).toContain(
+    '80 BTC',
+  );
+  expect(
+    entities.find((e) => e.id === 'bingx')!.limits.daily.shortEs,
+  ).toContain('20.000 USDT');
+  expect(entities.find((e) => e.id === 'htx')!.limits.daily.shortEs).toContain(
+    '5 BTC',
+  );
+  expect(
+    entities.find((e) => e.id === 'kraken')!.limits.daily.shortEs,
+  ).toContain('US$ 500.000');
+  expect(
+    entities.find((e) => e.id === 'bitfinex')!.limits.daily.shortEs,
+  ).toContain('Ilimitado');
+
+  // Deduplicación de pluscrypto -> plus y saldoar + saldo -> saldoar
+  expect(entities.filter((e) => e.id === 'plus')).toHaveLength(1);
+  expect(entities.some((e) => e.slug === 'pluscrypto')).toBe(false);
+  expect(entities.filter((e) => e.id === 'saldoar')).toHaveLength(1);
+  expect(entities.some((e) => e.id === 'cy-saldo')).toBe(false);
+
+  // 100% de las entidades cuentan con resumen corto Diario y Mensual
+  for (const entity of entities) {
+    expect(entity.limits.daily.shortEs?.trim().length).toBeGreaterThan(0);
+    expect(entity.limits.monthly.shortEs?.trim().length).toBeGreaterThan(0);
+  }
 
   // Descubre dinámicamente proveedores nuevos tanto de ComparaDólar como de CriptoYa
   expect(entities.some((e) => e.slug === 'banco-nuevo-test')).toBe(true);
