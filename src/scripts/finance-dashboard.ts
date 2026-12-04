@@ -1,3 +1,4 @@
+import { documentLocale } from '../i18n/ui';
 import { computeArbitrageOpportunities } from '../lib/finanzas/arbitrage';
 import {
   formatArs,
@@ -9,6 +10,7 @@ import {
   formatUsdt,
   parseArgentineNumber,
 } from '../lib/finanzas/format';
+import { getFinanzasCopy } from '../lib/finanzas/i18n';
 import { sanitizeExternalUrl } from '../lib/finanzas/platforms';
 import type {
   ArbitrageOpportunity,
@@ -16,9 +18,13 @@ import type {
   MarketSnapshot,
   OfficialUsdQuote,
 } from '../lib/finanzas/types';
+import { createEntitiesController } from './finance-entities';
+import { createHistoryController } from './finance-history';
 
 const PREFS_STORAGE_KEY = 'finanzas-preferences-v1';
 const AUTO_REFRESH_SECONDS = 60;
+
+type FinanzasSection = 'mercado' | 'entidades' | 'historico';
 
 interface UserPreferences {
   capitalArs: number;
@@ -123,30 +129,45 @@ function createPlatformLink(name: string, rawUrl: string | null): HTMLElement {
   return anchor;
 }
 
-function describeCryptoTransfer(opp: ArbitrageOpportunity): string {
+function describeCryptoTransfer(
+  opp: ArbitrageOpportunity,
+  isEn: boolean,
+): string {
   switch (opp.cryptoTransferType) {
     case 'same_platform':
-      return 'Misma plataforma · $0 retiro';
+      return isEn ? 'Same platform · $0 fee' : 'Misma plataforma · $0 retiro';
     case 'internal':
-      return 'Transferencia interna · $0 retiro';
+      return isEn
+        ? 'Internal transfer · $0 fee'
+        : 'Transferencia interna · $0 retiro';
     case 'onchain':
-      return `Red ${opp.transferNetwork} · -${formatUsdt(opp.withdrawFeeUsdt, 2)}`;
+      return isEn
+        ? `${opp.transferNetwork} network · -${formatUsdt(opp.withdrawFeeUsdt, 2)}`
+        : `Red ${opp.transferNetwork} · -${formatUsdt(opp.withdrawFeeUsdt, 2)}`;
     default:
-      return 'Sin red común verificada';
+      return isEn ? 'No common verified network' : 'Sin red común verificada';
   }
 }
 
-function describeUsdDeposit(opp: ArbitrageOpportunity): string {
+function describeUsdDeposit(opp: ArbitrageOpportunity, isEn: boolean): string {
   if (opp.usdTransferCompatibility === 'direct') {
-    return 'Transferencia USD local (CBU/CA)';
+    return isEn
+      ? 'Local USD bank transfer (CBU/CA)'
+      : 'Transferencia USD local (CBU/CA)';
   }
   if (opp.usdTransferCompatibility === 'p2p') {
-    return 'Fondeo USD vía P2P';
+    return isEn ? 'USD funding via P2P' : 'Fondeo USD vía P2P';
   }
-  return 'Transferencia internacional (no CBU)';
+  return isEn
+    ? 'International wire (non-CBU)'
+    : 'Transferencia internacional (no CBU)';
 }
 
 export function initializeFinanceDashboard(): void {
+  const locale = documentLocale();
+  const isEn = locale === 'en';
+  const copy = getFinanzasCopy(locale);
+
   const livePill = document.getElementById('fin-live-pill');
   const statusText = document.getElementById('fin-status-text');
   const updatedAtEl = document.getElementById('fin-updated-at');
@@ -159,6 +180,13 @@ export function initializeFinanceDashboard(): void {
   ) as HTMLButtonElement | null;
   const alertsEl = document.getElementById('fin-alerts');
   const volumeInfoEl = document.getElementById('fin-volume-info');
+
+  const sectionTriggers = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-fin-section]'),
+  );
+  const sectionPanels = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-fin-panel]'),
+  );
 
   const capitalInput = document.getElementById(
     'fin-capital-input',
@@ -228,11 +256,25 @@ export function initializeFinanceDashboard(): void {
   let snapshot: MarketSnapshot | null = null;
   let opportunities: ArbitrageOpportunity[] = [];
   let selectedOpportunityId: string | null = null;
+  let activeSection: FinanzasSection = 'mercado';
   let isLoading = false;
   let nextRefreshAtMs = Date.now() + AUTO_REFRESH_SECONDS * 1000;
   let lastFetchCompletedAt = 0;
   let capitalDebounceTimer: number | null = null;
   let activeFetchController: AbortController | null = null;
+
+  const entitiesController = createEntitiesController({
+    locale,
+    getSelectedPlatforms: () => ({
+      selectedBanks: prefs.selectedBanks,
+      selectedExchanges: prefs.selectedExchanges,
+    }),
+  });
+
+  const historyController = createHistoryController({
+    locale,
+    initialCapitalArs: prefs.capitalArs,
+  });
 
   // Sincronizar UI inicial desde preferencias
   capitalInput.value = new Intl.NumberFormat('es-AR', {
@@ -253,6 +295,73 @@ export function initializeFinanceDashboard(): void {
     }
   }
   syncPresetButtons();
+
+  function switchSection(section: FinanzasSection, pushQuery = true) {
+    activeSection = section;
+    for (const btn of sectionTriggers) {
+      if (btn.dataset.finSection === section) {
+        btn.setAttribute('aria-current', 'page');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    }
+    for (const panel of sectionPanels) {
+      if (panel.dataset.finPanel === section) {
+        panel.removeAttribute('hidden');
+      } else {
+        panel.setAttribute('hidden', '');
+      }
+    }
+
+    if (pushQuery) {
+      const url = new URL(window.location.href);
+      if (section === 'mercado') url.searchParams.delete('seccion');
+      else url.searchParams.set('seccion', section);
+      window.history.replaceState(null, '', url.pathname + url.search);
+    }
+
+    // Actualizar enlaces ES / EN para conservar la sección activa
+    document
+      .querySelectorAll<HTMLAnchorElement>('.language-switch a')
+      .forEach((link) => {
+        const href = link.getAttribute('href');
+        if (!href) return;
+        const basePath = href.split('?')[0];
+        link.setAttribute(
+          'href',
+          section === 'mercado' ? basePath : `${basePath}?seccion=${section}`,
+        );
+      });
+
+    if (section === 'entidades') {
+      void entitiesController.ensureLoaded();
+    } else if (section === 'historico') {
+      void historyController.ensureLoaded();
+    }
+  }
+
+  for (const btn of sectionTriggers) {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.finSection as FinanzasSection | undefined;
+      if (
+        target === 'mercado' ||
+        target === 'entidades' ||
+        target === 'historico'
+      ) {
+        switchSection(target, true);
+      }
+    });
+  }
+
+  const initialSectionParam = new URL(window.location.href).searchParams.get(
+    'seccion',
+  );
+  if (
+    initialSectionParam === 'entidades' ||
+    initialSectionParam === 'historico'
+  ) {
+    switchSection(initialSectionParam, false);
+  }
 
   function setStatus(
     state: 'live' | 'loading' | 'warning' | 'error',
@@ -294,14 +403,18 @@ export function initializeFinanceDashboard(): void {
       const box = el('div', 'fin-alert');
       box.dataset.tone = 'error';
       box.setAttribute('role', 'alert');
-      box.textContent = `No se pudieron obtener datos de: ${failedSources.join(', ')}.`;
+      box.textContent = isEn
+        ? `Failed to fetch quotes from: ${failedSources.join(', ')}.`
+        : `No se pudieron obtener datos de: ${failedSources.join(', ')}.`;
       alertsEl!.appendChild(box);
     }
 
     if (fallbackSources.length > 0) {
       const box = el('div', 'fin-alert');
       box.dataset.tone = 'warning';
-      box.textContent = `Mostrando respaldo en caché reciente por demora en: ${fallbackSources.join(', ')}.`;
+      box.textContent = isEn
+        ? `Showing recent cached fallback due to upstream delay: ${fallbackSources.join(', ')}.`
+        : `Mostrando respaldo en caché reciente por demora en: ${fallbackSources.join(', ')}.`;
       alertsEl!.appendChild(box);
     }
 
@@ -319,11 +432,17 @@ export function initializeFinanceDashboard(): void {
       const parts: string[] = [];
       if (closedBanks > 0) {
         parts.push(
-          `${closedBanks} bancos fuera de horario operativo (hora Buenos Aires)`,
+          isEn
+            ? `${closedBanks} banks outside operating hours (Buenos Aires time)`
+            : `${closedBanks} bancos fuera de horario operativo (hora Buenos Aires)`,
         );
       }
       if (staleCount > 0) {
-        parts.push(`${staleCount} cotizaciones desactualizadas (> 15 min)`);
+        parts.push(
+          isEn
+            ? `${staleCount} stale quotes (> 15 min)`
+            : `${staleCount} cotizaciones desactualizadas (> 15 min)`,
+        );
       }
       box.textContent = `${parts.join(' · ')}.`;
       alertsEl!.appendChild(box);
@@ -397,10 +516,14 @@ export function initializeFinanceDashboard(): void {
   ) {
     if (!platformsSummaryEl) return;
     if (prefs.selectedBanks === null && prefs.selectedExchanges === null) {
-      platformsSummaryEl.textContent = `Todas habilitadas (${totalBanks} bancos · ${totalExchanges} exchanges)`;
+      platformsSummaryEl.textContent = isEn
+        ? `All enabled (${totalBanks} banks · ${totalExchanges} exchanges)`
+        : `Todas habilitadas (${totalBanks} bancos · ${totalExchanges} exchanges)`;
       return;
     }
-    platformsSummaryEl.textContent = `${selectedBanksCount}/${totalBanks} bancos · ${selectedExchangesCount}/${totalExchanges} exchanges`;
+    platformsSummaryEl.textContent = isEn
+      ? `${selectedBanksCount}/${totalBanks} banks · ${selectedExchangesCount}/${totalExchanges} exchanges`
+      : `${selectedBanksCount}/${totalBanks} bancos · ${selectedExchangesCount}/${totalExchanges} exchanges`;
   }
 
   function handlePlatformToggle() {
@@ -431,6 +554,10 @@ export function initializeFinanceDashboard(): void {
       checkedBanks.length,
       checkedExchanges.length,
     );
+    entitiesController.syncSelectedPlatforms(
+      prefs.selectedBanks,
+      prefs.selectedExchanges,
+    );
     recomputeAndRender();
   }
 
@@ -445,7 +572,13 @@ export function initializeFinanceDashboard(): void {
       } else {
         const empty = el('div', 'fin-empty');
         empty.appendChild(
-          el('p', undefined, 'Sin datos disponibles para evaluar arbitraje.'),
+          el(
+            'p',
+            undefined,
+            isEn
+              ? 'No data available to evaluate arbitrage.'
+              : 'Sin datos disponibles para evaluar arbitraje.',
+          ),
         );
         bestContainer!.appendChild(empty);
       }
@@ -459,22 +592,25 @@ export function initializeFinanceDashboard(): void {
 
     if (!activeOpp) {
       if (bestSubtitle) {
-        bestSubtitle.textContent =
-          'Sin rutas compatibles con los filtros actuales';
+        bestSubtitle.textContent = copy.bestSubEmpty;
       }
       const empty = el('div', 'fin-empty');
       empty.appendChild(
         el(
           'p',
           undefined,
-          'No se encontraron oportunidades disponibles para la combinación seleccionada.',
+          isEn
+            ? 'No opportunities available for the selected filters.'
+            : 'No se encontraron oportunidades disponibles para la combinación seleccionada.',
         ),
       );
       empty.appendChild(
         el(
           'p',
           'fin-hint',
-          'Probá habilitar más plataformas, desactivar "Solo rentables" o incluir bancos fuera de horario si estás evaluando un escenario teórico.',
+          isEn
+            ? 'Try enabling more platforms, turning off "Profitable only", or including closed banks to test a theoretical scenario.'
+            : 'Probá habilitar más plataformas, desactivar "Solo rentables" o incluir bancos fuera de horario si estás evaluando un escenario teórico.',
         ),
       );
       bestContainer!.appendChild(empty);
@@ -484,8 +620,8 @@ export function initializeFinanceDashboard(): void {
     if (bestSubtitle) {
       bestSubtitle.textContent =
         activeOpp.id === opportunities[0]?.id
-          ? 'Mejor combinación según rentabilidad neta estimada'
-          : 'Ruta seleccionada manualmente para inspección';
+          ? copy.bestSubTop
+          : copy.bestSubManual;
     }
 
     const kpis = el('div', 'fin-kpis');
@@ -498,47 +634,65 @@ export function initializeFinanceDashboard(): void {
           ? 'negative'
           : 'neutral';
     kpiProfit.append(
-      el('span', 'fin-kpi-label', 'Ganancia neta estimada'),
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn ? 'Estimated net profit' : 'Ganancia neta estimada',
+      ),
       el('strong', 'fin-kpi-value', formatSignedArs(activeOpp.netProfitArs)),
       el(
         'span',
         'fin-kpi-sub',
-        `Rentabilidad: ${formatPct(activeOpp.profitPct)}`,
+        `${isEn ? 'Return' : 'Rentabilidad'}: ${formatPct(activeOpp.profitPct)}`,
       ),
     );
 
     const kpiFinal = el('div', 'fin-kpi');
     kpiFinal.append(
-      el('span', 'fin-kpi-label', 'Capital final estimado'),
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn ? 'Estimated final ARS' : 'Capital final estimado',
+      ),
       el('strong', 'fin-kpi-value', formatArs(activeOpp.finalArs)),
       el(
         'span',
         'fin-kpi-sub',
-        `Capital inicial: ${formatArs(activeOpp.capitalArs)}`,
+        `${isEn ? 'Initial capital' : 'Capital inicial'}: ${formatArs(activeOpp.capitalArs)}`,
       ),
     );
 
     const kpiVolume = el('div', 'fin-kpi');
     kpiVolume.append(
-      el('span', 'fin-kpi-label', 'Conversión intermedia'),
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn ? 'Intermediate conversion' : 'Conversión intermedia',
+      ),
       el('strong', 'fin-kpi-value', formatUsdt(activeOpp.usdtNet, 2)),
       el(
         'span',
         'fin-kpi-sub',
-        `USD adquiridos: ${formatUsd(activeOpp.usdAcquired, 2)}`,
+        `${isEn ? 'USD acquired' : 'USD adquiridos'}: ${formatUsd(activeOpp.usdAcquired, 2)}`,
       ),
     );
 
     const kpiCosts = el('div', 'fin-kpi');
     kpiCosts.append(
-      el('span', 'fin-kpi-label', 'Costos adicionales (retiro)'),
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn ? 'Additional costs (withdrawal)' : 'Costos adicionales (retiro)',
+      ),
       el('strong', 'fin-kpi-value', formatArs(activeOpp.additionalCostsArs)),
       el(
         'span',
         'fin-kpi-sub',
         activeOpp.withdrawFeeUsdt > 0
           ? `${formatUsdt(activeOpp.withdrawFeeUsdt, 2)} (${activeOpp.transferNetwork})`
-          : `Trading ya incluido en totalAsk/totalBid (~${formatArs(activeOpp.includedTradingFeesEstArs)})`,
+          : isEn
+            ? `Trading included in totalAsk/totalBid (~${formatArs(activeOpp.includedTradingFeesEstArs)})`
+            : `Trading ya incluido en totalAsk/totalBid (~${formatArs(activeOpp.includedTradingFeesEstArs)})`,
       ),
     );
 
@@ -553,17 +707,23 @@ export function initializeFinanceDashboard(): void {
       createBadge(
         activeOpp.bank.marketStatus === 'open'
           ? activeOpp.bank.hoursLabel
-          : 'Cerrado',
+          : isEn
+            ? 'Closed'
+            : 'Cerrado',
         activeOpp.bank.marketStatus === 'open' ? 'positive' : 'warning',
       ),
     );
     step1.append(
-      el('span', 'fin-step-eyebrow', '1 · ARS → USD Oficial'),
+      el(
+        'span',
+        'fin-step-eyebrow',
+        isEn ? '1 · ARS → Official USD' : '1 · ARS → USD Oficial',
+      ),
       step1Title,
       el(
         'span',
         'fin-step-detail',
-        `Compra USD (ask): ${formatArs(activeOpp.bank.ask)}`,
+        `${isEn ? 'Buy USD (ask)' : 'Compra USD (ask)'}: ${formatArs(activeOpp.bank.ask)}`,
       ),
       el('span', 'fin-step-output', formatUsd(activeOpp.usdAcquired, 2)),
     );
@@ -571,7 +731,7 @@ export function initializeFinanceDashboard(): void {
     const conn1 = el('div', 'fin-connector');
     conn1.append(
       el('span', 'fin-connector-arrow', '→'),
-      el('span', undefined, describeUsdDeposit(activeOpp)),
+      el('span', undefined, describeUsdDeposit(activeOpp, isEn)),
     );
 
     const step2 = el('article', 'fin-step');
@@ -579,7 +739,13 @@ export function initializeFinanceDashboard(): void {
     step2Title.append(
       createPlatformLink(activeOpp.buyUsdt.name, activeOpp.buyUsdt.url),
       createBadge(
-        activeOpp.buyUsdt.isStale ? 'Desactualizada' : 'Vigente',
+        activeOpp.buyUsdt.isStale
+          ? isEn
+            ? 'Stale'
+            : 'Desactualizada'
+          : isEn
+            ? 'Fresh'
+            : 'Vigente',
         activeOpp.buyUsdt.isStale ? 'warning' : 'accent',
       ),
     );
@@ -597,7 +763,7 @@ export function initializeFinanceDashboard(): void {
     const conn2 = el('div', 'fin-connector');
     conn2.append(
       el('span', 'fin-connector-arrow', '→'),
-      el('span', undefined, describeCryptoTransfer(activeOpp)),
+      el('span', undefined, describeCryptoTransfer(activeOpp, isEn)),
     );
 
     const step3 = el('article', 'fin-step');
@@ -635,7 +801,9 @@ export function initializeFinanceDashboard(): void {
   function renderOpportunitiesTable() {
     oppsContainer!.replaceChildren();
     if (oppsCountEl) {
-      oppsCountEl.textContent = `${opportunities.length} ${opportunities.length === 1 ? 'ruta' : 'rutas'}`;
+      oppsCountEl.textContent = `${opportunities.length} ${
+        opportunities.length === 1 ? copy.routeSingular : copy.routePlural
+      }`;
     }
 
     if (!snapshot) {
@@ -653,7 +821,9 @@ export function initializeFinanceDashboard(): void {
         el(
           'p',
           undefined,
-          'No hay combinaciones que cumplan con los filtros actuales.',
+          isEn
+            ? 'No combinations match the current filters.'
+            : 'No hay combinaciones que cumplan con los filtros actuales.',
         ),
       );
       oppsContainer!.appendChild(empty);
@@ -666,26 +836,33 @@ export function initializeFinanceDashboard(): void {
     wrapper.setAttribute('aria-labelledby', 'fin-opps-title');
 
     const table = el('table', 'fin-table');
-    const caption = el(
-      'caption',
-      undefined,
-      'Oportunidades de arbitraje ARS → USD → USDT → ARS',
-    );
-    table.appendChild(caption);
+    table.appendChild(el('caption', undefined, copy.oppsTitle));
 
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    const headers = [
-      'Circuito (ARS → USD → USDT → ARS)',
-      'USD adq.',
-      'USDT netos',
-      'ARS finales',
-      'Costos extra',
-      'Ganancia neta',
-      'Rentabilidad',
-      'Estado',
-      'Detalle',
-    ];
+    const headers = isEn
+      ? [
+          'Circuit (ARS → USD → USDT → ARS)',
+          'USD acq.',
+          'Net USDT',
+          'Final ARS',
+          'Extra costs',
+          'Net profit',
+          'Return',
+          'Status',
+          'Detail',
+        ]
+      : [
+          'Circuito (ARS → USD → USDT → ARS)',
+          'USD adq.',
+          'USDT netos',
+          'ARS finales',
+          'Costos extra',
+          'Ganancia neta',
+          'Rentabilidad',
+          'Estado',
+          'Detalle',
+        ];
     for (let i = 0; i < headers.length; i++) {
       const th = el('th', i >= 1 && i <= 6 ? 'is-num' : undefined, headers[i]);
       th.scope = 'col';
@@ -716,53 +893,71 @@ export function initializeFinanceDashboard(): void {
         document.createTextNode(' → '),
         createPlatformLink(opp.sellUsdt.name, opp.sellUsdt.url),
       );
-      const sub = el('div', 'fin-circuit-sub', describeCryptoTransfer(opp));
+      const sub = el(
+        'div',
+        'fin-circuit-sub',
+        describeCryptoTransfer(opp, isEn),
+      );
       cell.append(main, sub);
       th.appendChild(cell);
 
       const tdUsd = el('td', 'is-num', formatUsd(opp.usdAcquired, 2));
-      tdUsd.dataset.label = 'USD adq.';
+      tdUsd.dataset.label = headers[1];
 
       const tdUsdt = el('td', 'is-num', formatUsdt(opp.usdtNet, 2));
-      tdUsdt.dataset.label = 'USDT netos';
+      tdUsdt.dataset.label = headers[2];
 
       const tdFinal = el('td', 'is-num', formatArs(opp.finalArs));
-      tdFinal.dataset.label = 'ARS finales';
+      tdFinal.dataset.label = headers[3];
 
       const tdCosts = el('td', 'is-num', formatArs(opp.additionalCostsArs));
-      tdCosts.dataset.label = 'Costos extra';
+      tdCosts.dataset.label = headers[4];
 
       const tdProfit = el(
         'td',
         `is-num ${opp.netProfitArs >= 0 ? 'fin-profit-pos' : 'fin-profit-neg'}`,
         formatSignedArs(opp.netProfitArs),
       );
-      tdProfit.dataset.label = 'Ganancia neta';
+      tdProfit.dataset.label = headers[5];
 
       const tdPct = el(
         'td',
         `is-num ${opp.profitPct >= 0 ? 'fin-profit-pos' : 'fin-profit-neg'}`,
         formatPct(opp.profitPct),
       );
-      tdPct.dataset.label = 'Rentabilidad';
+      tdPct.dataset.label = headers[6];
 
       const tdStatus = document.createElement('td');
-      tdStatus.dataset.label = 'Estado';
+      tdStatus.dataset.label = headers[7];
       if (opp.isOperable && !opp.isP2pRoute) {
-        tdStatus.appendChild(createBadge('Operable', 'positive'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Operable' : 'Operable', 'positive'),
+        );
       } else if (opp.isOperable && opp.isP2pRoute) {
-        tdStatus.appendChild(createBadge('Operable (P2P)', 'accent'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Operable (P2P)' : 'Operable (P2P)', 'accent'),
+        );
       } else if (opp.hasClosedMarket) {
-        tdStatus.appendChild(createBadge('Banco cerrado', 'warning'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Bank closed' : 'Banco cerrado', 'warning'),
+        );
       } else if (opp.hasStaleData) {
-        tdStatus.appendChild(createBadge('Desactualizada', 'warning'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Stale' : 'Desactualizada', 'warning'),
+        );
       } else {
-        tdStatus.appendChild(createBadge('Incompatible', 'negative'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Incompatible' : 'Incompatible', 'negative'),
+        );
       }
 
       const tdAction = document.createElement('td');
-      tdAction.dataset.label = 'Detalle';
-      const btn = el('button', 'fin-inspect-btn', 'Ver ruta');
+      tdAction.dataset.label = headers[8];
+      const btn = el(
+        'button',
+        'fin-inspect-btn',
+        isEn ? 'Inspect' : 'Ver ruta',
+      );
       btn.type = 'button';
       btn.addEventListener('click', () => {
         selectedOpportunityId = opp.id;
@@ -795,7 +990,9 @@ export function initializeFinanceDashboard(): void {
     tableOficialEl!.replaceChildren();
     if (quotes.length === 0) {
       const empty = el('div', 'fin-empty');
-      empty.textContent = 'No hay cotizaciones de Dólar Oficial disponibles.';
+      empty.textContent = isEn
+        ? 'No Official USD quotes available.'
+        : 'No hay cotizaciones de Dólar Oficial disponibles.';
       tableOficialEl!.appendChild(empty);
       return;
     }
@@ -803,23 +1000,30 @@ export function initializeFinanceDashboard(): void {
     const wrapper = el('div', 'table-wrapper');
     wrapper.tabIndex = 0;
     wrapper.setAttribute('role', 'region');
-    wrapper.setAttribute('aria-label', 'Cotizaciones de Dólar Oficial');
+    wrapper.setAttribute('aria-label', copy.tabOfficial);
 
     const table = el('table', 'fin-table');
-    table.appendChild(
-      el('caption', undefined, 'Cotizaciones de Dólar Oficial en ComparaDólar'),
-    );
+    table.appendChild(el('caption', undefined, copy.tabOfficial));
 
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
-    const cols = [
-      'Plataforma',
-      'Compra USD (ask)',
-      'Venta USD (bid)',
-      'Horario',
-      'Estado',
-      'Actualización',
-    ];
+    const cols = isEn
+      ? [
+          'Platform',
+          'Buy USD (ask)',
+          'Sell USD (bid)',
+          'Hours',
+          'Status',
+          'Updated',
+        ]
+      : [
+          'Plataforma',
+          'Compra USD (ask)',
+          'Venta USD (bid)',
+          'Horario',
+          'Estado',
+          'Actualización',
+        ];
     for (let i = 0; i < cols.length; i++) {
       const th = el('th', i === 1 || i === 2 ? 'is-num' : undefined, cols[i]);
       th.scope = 'col';
@@ -836,29 +1040,37 @@ export function initializeFinanceDashboard(): void {
       th.appendChild(createPlatformLink(q.name, q.url));
 
       const tdAsk = el('td', 'is-num', formatArs(q.ask));
-      tdAsk.dataset.label = 'Compra USD (ask)';
+      tdAsk.dataset.label = cols[1];
 
       const tdBid = el('td', 'is-num', q.bid !== null ? formatArs(q.bid) : '—');
-      tdBid.dataset.label = 'Venta USD (bid)';
+      tdBid.dataset.label = cols[2];
 
       const tdHours = el('td', undefined, q.hoursLabel);
-      tdHours.dataset.label = 'Horario';
+      tdHours.dataset.label = cols[3];
 
       const tdStatus = document.createElement('td');
-      tdStatus.dataset.label = 'Estado';
+      tdStatus.dataset.label = cols[4];
       tdStatus.appendChild(
         createBadge(
-          q.marketStatus === 'open' ? 'Abierto' : 'Cerrado',
+          q.marketStatus === 'open'
+            ? isEn
+              ? 'Open'
+              : 'Abierto'
+            : isEn
+              ? 'Closed'
+              : 'Cerrado',
           q.marketStatus === 'open' ? 'positive' : 'warning',
         ),
       );
       if (q.isStale) {
         tdStatus.appendChild(document.createTextNode(' '));
-        tdStatus.appendChild(createBadge('Desactualizado', 'warning'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Stale' : 'Desactualizado', 'warning'),
+        );
       }
 
       const tdAge = el('td', undefined, formatRelativeAge(q.ageSeconds));
-      tdAge.dataset.label = 'Actualización';
+      tdAge.dataset.label = cols[5];
 
       tr.append(th, tdAsk, tdBid, tdHours, tdStatus, tdAge);
       tbody.appendChild(tr);
@@ -878,7 +1090,9 @@ export function initializeFinanceDashboard(): void {
     const label = market === 'usd' ? 'USDT / USD' : 'USDT / ARS';
     if (quotes.length === 0) {
       const empty = el('div', 'fin-empty');
-      empty.textContent = `No hay cotizaciones de ${label} disponibles.`;
+      empty.textContent = isEn
+        ? `No ${label} quotes available.`
+        : `No hay cotizaciones de ${label} disponibles.`;
       container.appendChild(empty);
       return;
     }
@@ -886,35 +1100,53 @@ export function initializeFinanceDashboard(): void {
     const wrapper = el('div', 'table-wrapper');
     wrapper.tabIndex = 0;
     wrapper.setAttribute('role', 'region');
-    wrapper.setAttribute('aria-label', `Cotizaciones ${label}`);
+    wrapper.setAttribute('aria-label', label);
 
     const table = el('table', 'fin-table');
-    table.appendChild(
-      el('caption', undefined, `Cotizaciones de ${label} en CriptoYa`),
-    );
+    table.appendChild(el('caption', undefined, label));
 
     const thead = document.createElement('thead');
     const headRow = document.createElement('tr');
     const cols =
       market === 'usd'
-        ? [
-            'Exchange',
-            'totalAsk (compra)',
-            'ask base',
-            'totalBid (venta)',
-            'Fondeo USD',
-            'Estado',
-            'Antigüedad',
-          ]
-        : [
-            'Exchange',
-            'totalBid (venta)',
-            'bid base',
-            'totalAsk (compra)',
-            'Retiro ARS',
-            'Estado',
-            'Antigüedad',
-          ];
+        ? isEn
+          ? [
+              'Exchange',
+              'totalAsk (buy)',
+              'base ask',
+              'totalBid (sell)',
+              'USD funding',
+              'Status',
+              'Age',
+            ]
+          : [
+              'Exchange',
+              'totalAsk (compra)',
+              'ask base',
+              'totalBid (venta)',
+              'Fondeo USD',
+              'Estado',
+              'Antigüedad',
+            ]
+        : isEn
+          ? [
+              'Exchange',
+              'totalBid (sell)',
+              'base bid',
+              'totalAsk (buy)',
+              'ARS withdraw',
+              'Status',
+              'Age',
+            ]
+          : [
+              'Exchange',
+              'totalBid (venta)',
+              'bid base',
+              'totalAsk (compra)',
+              'Retiro ARS',
+              'Estado',
+              'Antigüedad',
+            ];
 
     for (let i = 0; i < cols.length; i++) {
       const th = el('th', i >= 1 && i <= 3 ? 'is-num' : undefined, cols[i]);
@@ -936,7 +1168,9 @@ export function initializeFinanceDashboard(): void {
           ? market === 'usd'
             ? `US$ ${n.toFixed(4)}`
             : formatArs(n)
-          : 'Sin liquidez';
+          : isEn
+            ? 'No liquidity'
+            : 'Sin liquidez';
 
       const primary = market === 'usd' ? q.totalAsk : q.totalBid;
       const base = market === 'usd' ? q.ask : q.bid;
@@ -954,32 +1188,46 @@ export function initializeFinanceDashboard(): void {
       const methodText =
         market === 'usd'
           ? q.usdDepositMethod === 'cbu_ar'
-            ? 'CBU / Local'
+            ? isEn
+              ? 'Local CBU'
+              : 'CBU / Local'
             : q.usdDepositMethod === 'p2p'
               ? 'P2P'
-              : 'Internacional'
+              : isEn
+                ? 'International'
+                : 'Internacional'
           : q.arsWithdrawMethod === 'cvu_cbu'
             ? 'CVU / CBU'
             : q.arsWithdrawMethod === 'p2p'
               ? 'P2P'
-              : 'Internacional';
+              : isEn
+                ? 'International'
+                : 'Internacional';
       const tdMethod = el('td', undefined, methodText);
       tdMethod.dataset.label = cols[4];
 
       const tdStatus = document.createElement('td');
-      tdStatus.dataset.label = 'Estado';
+      tdStatus.dataset.label = cols[5];
       if (!q.hasLiquidity) {
-        tdStatus.appendChild(createBadge('Sin liquidez', 'negative'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'No liquidity' : 'Sin liquidez', 'negative'),
+        );
       } else if (q.isStale) {
-        tdStatus.appendChild(createBadge('Desactualizada', 'warning'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Stale' : 'Desactualizada', 'warning'),
+        );
       } else if (q.isAging) {
-        tdStatus.appendChild(createBadge('Envejeciendo', 'warning'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Aging' : 'Envejeciendo', 'warning'),
+        );
       } else {
-        tdStatus.appendChild(createBadge('Vigente', 'positive'));
+        tdStatus.appendChild(
+          createBadge(isEn ? 'Fresh' : 'Vigente', 'positive'),
+        );
       }
 
       const tdAge = el('td', undefined, formatRelativeAge(q.ageSeconds));
-      tdAge.dataset.label = 'Antigüedad';
+      tdAge.dataset.label = cols[6];
 
       tr.append(th, tdPrimary, tdBase, tdCounter, tdMethod, tdStatus, tdAge);
       tbody.appendChild(tr);
@@ -1036,7 +1284,7 @@ export function initializeFinanceDashboard(): void {
     refreshBtn!.disabled = true;
     setStatus(
       'loading',
-      forceRefresh ? 'Actualizando cotizaciones...' : 'Consultando mercados...',
+      forceRefresh ? copy.statusUpdating : copy.statusConsulting,
     );
 
     try {
@@ -1058,22 +1306,22 @@ export function initializeFinanceDashboard(): void {
       );
 
       if (response.status === 401) {
-        window.location.assign('/?finanzas=auth');
+        window.location.assign(isEn ? '/en/?finanzas=auth' : '/?finanzas=auth');
         return;
       }
 
       if (!response.ok) {
-        throw new Error(`El servidor respondió HTTP ${response.status}`);
+        throw new Error(`HTTP ${response.status}`);
       }
 
       const data = (await response.json()) as MarketSnapshot;
       snapshot = data;
       lastFetchCompletedAt = Date.now();
       nextRefreshAtMs = lastFetchCompletedAt + AUTO_REFRESH_SECONDS * 1000;
-      countdownEl!.textContent = `Próxima: ${AUTO_REFRESH_SECONDS} s`;
-      updatedAtEl!.textContent = `Actualizado: ${formatBuenosAiresDateTime(data.fetchedAt)}`;
+      countdownEl!.textContent = `${copy.nextRefreshPrefix} ${AUTO_REFRESH_SECONDS} s`;
+      updatedAtEl!.textContent = `${copy.updatedPrefix} ${formatBuenosAiresDateTime(data.fetchedAt)}`;
       if (volumeInfoEl) {
-        volumeInfoEl.textContent = `Volumen consultado: ${formatUsdt(data.volumeUsdt, 0)} (ref. ${formatArs(data.referenceUsdAsk)})`;
+        volumeInfoEl.textContent = `${copy.queriedVolumePrefix} ${formatUsdt(data.volumeUsdt, 0)} (ref. ${formatArs(data.referenceUsdAsk)})`;
       }
 
       const hasFailures = Object.values(data.sources).some((s) => !s.ok);
@@ -1081,9 +1329,12 @@ export function initializeFinanceDashboard(): void {
         (s) => s.status === 'stale-fallback',
       );
       if (hasFailures || hasFallback) {
-        setStatus('warning', 'Datos parciales / respaldo');
+        setStatus('warning', copy.statusPartial);
       } else {
-        setStatus('live', data.cached ? 'En línea (caché)' : 'En línea');
+        setStatus(
+          'live',
+          data.cached ? copy.statusLiveCached : copy.statusLive,
+        );
       }
 
       renderAlerts(data);
@@ -1097,14 +1348,13 @@ export function initializeFinanceDashboard(): void {
       if (activeFetchController === controller) {
         isLoading = false;
       }
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Error al consultar las APIs de mercado.';
-      setStatus('error', 'Error de conexión');
+      const message = error instanceof Error ? error.message : 'Network error';
+      setStatus('error', copy.statusError);
       renderAlerts(
         snapshot,
-        `No se pudieron actualizar las cotizaciones (${message}).`,
+        isEn
+          ? `Could not refresh market quotes (${message}).`
+          : `No se pudieron actualizar las cotizaciones (${message}).`,
       );
       if (!snapshot) {
         renderBestOpportunity();
@@ -1185,6 +1435,7 @@ export function initializeFinanceDashboard(): void {
     prefs.selectedExchanges = null;
     savePreferences(prefs);
     if (snapshot) buildPlatformSelectors(snapshot);
+    entitiesController.syncSelectedPlatforms(null, null);
     recomputeAndRender();
   });
 
@@ -1205,6 +1456,7 @@ export function initializeFinanceDashboard(): void {
     prefs.selectedExchanges = localExchanges;
     savePreferences(prefs);
     buildPlatformSelectors(snapshot);
+    entitiesController.syncSelectedPlatforms(null, localExchanges);
     recomputeAndRender();
   });
 
@@ -1213,6 +1465,7 @@ export function initializeFinanceDashboard(): void {
     prefs.selectedExchanges = [];
     savePreferences(prefs);
     if (snapshot) buildPlatformSelectors(snapshot);
+    entitiesController.syncSelectedPlatforms([], []);
     recomputeAndRender();
   });
 
@@ -1236,7 +1489,13 @@ export function initializeFinanceDashboard(): void {
   }
 
   refreshBtn.addEventListener('click', () => {
-    void fetchSnapshot(true);
+    if (activeSection === 'entidades') {
+      void entitiesController.refresh();
+    } else if (activeSection === 'historico') {
+      void historyController.refresh();
+    } else {
+      void fetchSnapshot(true);
+    }
   });
 
   logoutBtn.addEventListener('click', async () => {
@@ -1247,7 +1506,7 @@ export function initializeFinanceDashboard(): void {
         credentials: 'same-origin',
       });
     } finally {
-      window.location.assign('/');
+      window.location.assign(isEn ? '/en/' : '/');
     }
   });
 
@@ -1257,7 +1516,7 @@ export function initializeFinanceDashboard(): void {
       0,
       Math.ceil((nextRefreshAtMs - Date.now()) / 1000),
     );
-    countdownEl.textContent = `Próxima: ${remaining} s`;
+    countdownEl.textContent = `${copy.nextRefreshPrefix} ${remaining} s`;
     if (remaining === 0) {
       nextRefreshAtMs = Date.now() + AUTO_REFRESH_SECONDS * 1000;
       void fetchSnapshot(false);

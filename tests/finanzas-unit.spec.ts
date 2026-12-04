@@ -6,11 +6,20 @@ import {
   resolveCryptoTransfer,
 } from '../src/lib/finanzas/arbitrage';
 import {
+  buildRegulatoryRules,
+  filterEntities,
+  mergeLiveEntityCatalog,
+} from '../src/lib/finanzas/entities-catalog';
+import {
   formatArs,
   formatBuenosAiresDateTime,
   formatPct,
   parseArgentineNumber,
 } from '../src/lib/finanzas/format';
+import {
+  buildHistoricalAnalysis,
+  buildPlatformComparisons,
+} from '../src/lib/finanzas/history';
 import type {
   CryptoQuote,
   OfficialUsdQuote,
@@ -350,4 +359,156 @@ test('rate limit: bloquea tras 5 intentos fallidos y limpia al ingresar', async 
   await clearLoginFailures(ip);
   const afterClear = await checkLoginRateLimit(ip, baseNow + 11_000);
   expect(afterClear.allowed).toBe(true);
+});
+
+test('catálogo de entidades: fusiona fuentes reales, preserva límites personalizados y filtra', () => {
+  const updatedAt = '2026-12-04T18:00:00.000Z';
+  const entities = mergeLiveEntityCatalog({
+    usdProviders: [
+      {
+        slug: 'brubank-ultra',
+        prettyName: 'Brubank',
+        isBank: true,
+        is24x7: true,
+        usdType: 'Oficial',
+        conditions: 'Solo para clientes Ultra',
+        url: 'https://www.brubank.com/?ref=comparadolar',
+      },
+      {
+        slug: 'banco-nuevo-test',
+        prettyName: 'Banco Nuevo Test',
+        isBank: true,
+        is24x7: false,
+        usdType: 'Oficial',
+        url: 'https://www.banconuevotest.com.ar/',
+      },
+    ],
+    usdtProviders: [
+      {
+        slug: 'fiwind-cripto',
+        prettyName: 'Fiwind',
+        is24x7: true,
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdcSlugs: ['fiwind-cripto'],
+    btcSlugs: ['fiwind-cripto'],
+    ethSlugs: ['fiwind-cripto'],
+    criptoyaUsdSlugs: ['fiwind', 'binance'],
+    criptoyaArsSlugs: ['fiwind', 'binance', 'exchange-nuevo'],
+    usdtFees: {
+      fiwind: { POLYGON: { withdraw: 0.5, time: 1796400000 } },
+    },
+    uvaValue: 2229.3,
+    enrichment: {
+      binanceUsdtArs: {
+        minQty: '1.0',
+        maxQty: '900000',
+        minNotional: '2000',
+        maxNotional: '900000000',
+      },
+    },
+    updatedAt,
+  });
+
+  const binance = entities.find((e) => e.id === 'binance')!;
+  expect(binance.apiEnriched).toBe(true);
+  expect(binance.limits.perOperation.status).toBe('api_live');
+  expect(binance.limits.perOperation.valueEs).toContain('2000');
+
+  const brubank = entities.find((e) => e.id === 'brubank')!;
+  expect(brubank.limits.perOperation.status).toBe('personalized');
+  expect(brubank.limits.weekly.status).toBe('not_published');
+  expect(brubank.limits.daily.sourceKind).toBe('bcra_normative');
+  expect(brubank.conditionsEs).toContain('Ultra');
+
+  // Descubre dinámicamente proveedores nuevos tanto de ComparaDólar como de CriptoYa
+  expect(entities.some((e) => e.slug === 'banco-nuevo-test')).toBe(true);
+  expect(entities.some((e) => e.slug === 'exchange-nuevo')).toBe(true);
+
+  const banksOnly = filterEntities(entities, { kind: 'bank' });
+  expect(banksOnly.every((e) => e.kind === 'bank')).toBe(true);
+
+  const searchFiwind = filterEntities(entities, { query: 'fiwind' });
+  expect(searchFiwind.some((e) => e.id === 'fiwind')).toBe(true);
+});
+
+test('normativa ARCA y BCRA: diferencia límites operativos de umbrales informativos', () => {
+  const rules = buildRegulatoryRules(
+    2229.3,
+    '2026-12-05',
+    '2026-12-04T18:00:00.000Z',
+  );
+  const bcraRules = rules.filter((r) => r.authority === 'BCRA');
+  const arcaRules = rules.filter((r) => r.authority === 'ARCA');
+
+  expect(bcraRules.length).toBeGreaterThanOrEqual(2);
+  expect(bcraRules.some((r) => r.category === 'operational_limit')).toBe(true);
+  expect(bcraRules[0].amountTextEs).toContain('15.000 UVAs');
+
+  expect(arcaRules.length).toBeGreaterThanOrEqual(2);
+  expect(arcaRules.every((r) => r.category === 'reporting_threshold')).toBe(
+    true,
+  );
+  expect(arcaRules[0].noteEs).toContain('NO es un límite operativo');
+});
+
+test('motor histórico: exige contemporaneidad, señala faltantes y calcula brecha y estadísticas', () => {
+  const now = Date.parse('2026-12-04T18:00:00.000Z');
+  const hour = 3600 * 1000;
+
+  // 4 puntos en las últimas 24h; dejamos un hueco grande al inicio para verificar missingLegs
+  const usdSeries = [
+    { epochMs: now - 3 * hour, ask: 1620, bid: 1595 },
+    { epochMs: now - 2 * hour, ask: 1625, bid: 1600 },
+    { epochMs: now - 1 * hour, ask: 1630, bid: 1605 },
+    { epochMs: now, ask: 1630, bid: 1605 },
+  ];
+  const arsSeries = [
+    { epochMs: now - 3 * hour, ask: 1765, bid: 1750 },
+    { epochMs: now - 2 * hour, ask: 1770, bid: 1755 },
+    { epochMs: now - 1 * hour, ask: 1750, bid: 1730 },
+    { epochMs: now, ask: 1775, bid: 1760 },
+  ];
+  const usdtUsdSeries = [
+    { epochMs: now - 3 * hour, ask: 1.0, bid: 0.999 },
+    { epochMs: now - 2 * hour, ask: 1.0, bid: 0.999 },
+    { epochMs: now - 1 * hour, ask: 1.0, bid: 0.999 },
+    { epochMs: now, ask: 1.0, bid: 0.999 },
+  ];
+
+  const { series, stats } = buildHistoricalAnalysis({
+    range: '24h',
+    capitalArs: 1_000_000,
+    withdrawFeeUsdt: 0,
+    currentLocalSpreadRatio: 1.05,
+    usdOficialSeries: usdSeries,
+    usdtArsSeries: arsSeries,
+    usdtUsdSeries,
+    nowMs: now,
+  });
+
+  expect(series).toHaveLength(24);
+  expect(stats.missingUsdSlots).toBeGreaterThan(0);
+  expect(stats.validArbitrageSlots).toBeGreaterThanOrEqual(4);
+  expect(stats.maxProfitPct).toBeGreaterThan(stats.minProfitPct!);
+  expect(stats.positivePct).toBeGreaterThan(0);
+
+  const missingPoint = series[0];
+  expect(missingPoint.isContemporaneous).toBe(false);
+  expect(missingPoint.profitPct).toBeNull();
+  expect(missingPoint.missingLegs).toContain('usd_oficial');
+
+  const comparisons = buildPlatformComparisons({
+    range: '24h',
+    capitalArs: 1_000_000,
+    withdrawFeeUsdt: 0,
+    currentLocalSpreadRatio: null,
+    banks: [{ slug: 'brubank-ultra', name: 'Brubank', series: usdSeries }],
+    exchanges: [{ slug: 'fiwind-cripto', name: 'Fiwind', series: arsSeries }],
+    usdtUsdSeries,
+    nowMs: now,
+  });
+  expect(comparisons).toHaveLength(1);
+  expect(comparisons[0].validObservations).toBe(stats.validArbitrageSlots);
 });

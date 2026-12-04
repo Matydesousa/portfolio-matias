@@ -1,0 +1,636 @@
+---
+import type { Locale } from '../i18n/ui';
+import Layout from '../layouts/Layout.astro';
+import { getFinanzasCopy } from '../lib/finanzas/i18n';
+import '../styles/finanzas.css';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'es' } = Astro.props;
+const t = getFinanzasCopy(locale);
+---
+
+<Layout
+  title={t.pageTitle}
+  description={t.pageDescription}
+  locale={locale}
+  noindex={true}
+  robotsContent="noindex, nofollow"
+  showRibbon={false}
+  ambientScene={false}
+  finanzasHeader={true}
+>
+  <main id="contenido" class="fin-container" tabindex="-1" data-locale={locale}>
+    <header class="fin-header">
+      <div class="fin-title-block">
+        <p class="eyebrow">{t.eyebrow}</p>
+        <h1>{t.mainTitle}</h1>
+        <p class="fin-subtitle">
+          {t.subtitleMarket}
+          <strong>{t.circuitLabel}</strong>
+        </p>
+      </div>
+      <div class="fin-toolbar">
+        <div class="fin-meta-row">
+          <span
+            id="fin-live-pill"
+            class="fin-live-pill"
+            data-state="loading"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="fin-live-dot" aria-hidden="true"></span>
+            <span id="fin-status-text">{t.statusLoading}</span>
+          </span>
+          <span id="fin-updated-at" class="fin-num">
+            {t.updatedPrefix} —
+          </span>
+          <span id="fin-countdown" class="fin-num">
+            {t.nextRefreshPrefix} 60 s
+          </span>
+        </div>
+        <div class="fin-actions-row">
+          <button
+            id="fin-refresh-btn"
+            type="button"
+            class="fin-btn fin-btn-primary"
+          >
+            {t.refreshNow}
+          </button>
+          <button
+            id="fin-logout-btn"
+            type="button"
+            class="fin-btn fin-btn-danger"
+          >
+            {t.logout}
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navegación rápida móvil/teclado sincronizada con la barra superior -->
+    <div class="fin-section-pills" aria-label={t.navAria}>
+      <button
+        type="button"
+        class="fin-section-pill"
+        data-fin-section="mercado"
+        aria-current="page"
+      >
+        {t.sectionMarket}
+      </button>
+      <button
+        type="button"
+        class="fin-section-pill"
+        data-fin-section="entidades"
+      >
+        {t.sectionEntities}
+      </button>
+      <button
+        type="button"
+        class="fin-section-pill"
+        data-fin-section="historico"
+      >
+        {t.sectionHistory}
+      </button>
+    </div>
+
+    <!-- SECCIÓN 1: MERCADO -->
+    <section
+      id="section-mercado"
+      class="fin-section-panel"
+      data-fin-panel="mercado"
+    >
+      <div id="fin-alerts" class="fin-alerts" aria-live="polite"></div>
+
+      <section
+        class="fin-card fin-controls-card"
+        aria-labelledby="fin-config-title"
+      >
+        <div class="fin-section-head">
+          <h2 id="fin-config-title">{t.paramsTitle}</h2>
+          <span id="fin-volume-info" class="fin-section-meta fin-num">
+            {t.queriedVolumePrefix} —
+          </span>
+        </div>
+
+        <div class="fin-controls-top">
+          <div class="fin-capital-box">
+            <label for="fin-capital-input">{t.capitalLabel}</label>
+            <div class="fin-capital-input-wrap">
+              <span class="fin-capital-prefix" aria-hidden="true">
+                $
+              </span>
+              <input
+                id="fin-capital-input"
+                name="capital"
+                type="text"
+                inputmode="decimal"
+                value="1.000.000"
+                aria-describedby="fin-capital-hint"
+              />
+            </div>
+            <div
+              class="fin-presets"
+              role="group"
+              aria-label={t.quickAmountsAria}
+            >
+              <button
+                type="button"
+                class="fin-chip"
+                data-capital-preset="500000"
+              >
+                $ 500.000
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-capital-preset="1000000"
+              >
+                $ 1.000.000
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-capital-preset="2000000"
+              >
+                $ 2.000.000
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-capital-preset="5000000"
+              >
+                $ 5.000.000
+              </button>
+            </div>
+            <p id="fin-capital-hint" class="fin-hint">
+              {t.capitalHint}
+            </p>
+          </div>
+
+          <fieldset class="fin-filters-group">
+            <legend>{t.filtersLegend}</legend>
+            <label class="fin-checkbox-line">
+              <input id="fin-filter-operable" type="checkbox" checked />
+              <span>{t.filterOperable}</span>
+            </label>
+            <label class="fin-checkbox-line">
+              <input id="fin-filter-p2p" type="checkbox" checked />
+              <span>{t.filterP2p}</span>
+            </label>
+            <label class="fin-checkbox-line">
+              <input id="fin-filter-profitable" type="checkbox" />
+              <span>{t.filterProfitable}</span>
+            </label>
+            <label class="fin-checkbox-line">
+              <input id="fin-filter-incompatible" type="checkbox" />
+              <span>{t.filterIncompatible}</span>
+            </label>
+          </fieldset>
+        </div>
+
+        <details class="fin-platforms-details">
+          <summary>
+            <span>{t.myPlatformsSummaryTitle}</span>
+            <span id="fin-platforms-summary" class="fin-platforms-count">
+              {t.allEnabled}
+            </span>
+          </summary>
+          <div class="fin-platforms-body">
+            <div class="fin-platforms-actions">
+              <button
+                id="fin-platforms-all"
+                type="button"
+                class="fin-btn fin-btn-sm"
+              >
+                {t.selectAll}
+              </button>
+              <button
+                id="fin-platforms-ar"
+                type="button"
+                class="fin-btn fin-btn-sm"
+              >
+                {t.onlyLocalAr}
+              </button>
+              <button
+                id="fin-platforms-none"
+                type="button"
+                class="fin-btn fin-btn-sm"
+              >
+                {t.clearSelection}
+              </button>
+            </div>
+            <div class="fin-platforms-columns">
+              <fieldset class="fin-fieldset">
+                <legend>{t.banksLegend}</legend>
+                <div id="fin-banks-list" class="fin-platform-grid"></div>
+              </fieldset>
+              <fieldset class="fin-fieldset">
+                <legend>{t.exchangesLegend}</legend>
+                <div id="fin-exchanges-list" class="fin-platform-grid"></div>
+              </fieldset>
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="fin-card fin-best-card" aria-labelledby="fin-best-title">
+        <div class="fin-section-head">
+          <h2 id="fin-best-title">{t.bestTitle}</h2>
+          <span id="fin-best-subtitle" class="fin-section-meta">
+            {t.bestSubDefault}
+          </span>
+        </div>
+        <div id="fin-best-container">
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="fin-card" aria-labelledby="fin-opps-title">
+        <div class="fin-section-head">
+          <h2 id="fin-opps-title">{t.oppsTitle}</h2>
+          <span id="fin-opps-count" class="fin-section-meta fin-num">
+            0 {t.routePlural}
+          </span>
+        </div>
+        <div id="fin-opps-container" style="margin-top: 14px;">
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="fin-card" aria-labelledby="fin-markets-title">
+        <div class="fin-section-head">
+          <h2 id="fin-markets-title">{t.marketsTitle}</h2>
+          <div class="fin-tabs" role="tablist" aria-label={t.marketsAria}>
+            <button
+              type="button"
+              class="fin-tab"
+              role="tab"
+              aria-selected="true"
+              data-market-tab="oficial"
+            >
+              {t.tabOfficial}
+            </button>
+            <button
+              type="button"
+              class="fin-tab"
+              role="tab"
+              aria-selected="false"
+              data-market-tab="usdt-usd"
+            >
+              {t.tabUsdtUsd}
+            </button>
+            <button
+              type="button"
+              class="fin-tab"
+              role="tab"
+              aria-selected="false"
+              data-market-tab="usdt-ars"
+            >
+              {t.tabUsdtArs}
+            </button>
+            <button
+              type="button"
+              class="fin-tab"
+              role="tab"
+              aria-selected="false"
+              data-market-tab="all"
+            >
+              {t.tabAll}
+            </button>
+          </div>
+        </div>
+
+        <div class="fin-markets-stack" style="margin-top: 16px;">
+          <div
+            id="panel-oficial"
+            class="fin-market-panel"
+            role="tabpanel"
+            data-market-panel="oficial"
+          >
+            <div id="fin-table-oficial"></div>
+          </div>
+          <div
+            id="panel-usdt-usd"
+            class="fin-market-panel"
+            role="tabpanel"
+            data-market-panel="usdt-usd"
+            hidden
+          >
+            <div id="fin-table-usdt-usd"></div>
+          </div>
+          <div
+            id="panel-usdt-ars"
+            class="fin-market-panel"
+            role="tabpanel"
+            data-market-panel="usdt-ars"
+            hidden
+          >
+            <div id="fin-table-usdt-ars"></div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- SECCIÓN 2: ENTIDADES -->
+    <section
+      id="section-entidades"
+      class="fin-section-panel"
+      data-fin-panel="entidades"
+      hidden
+    >
+      <section class="fin-card" aria-labelledby="fin-entities-title">
+        <div class="fin-section-head">
+          <div>
+            <h2 id="fin-entities-title">{t.entitiesTitle}</h2>
+            <p class="fin-section-meta" style="margin-top: 4px;">
+              {t.entitiesSubtitle}
+            </p>
+          </div>
+          <div class="fin-actions-row">
+            <span id="fin-entities-sync" class="fin-badge" data-tone="accent">
+              {t.entitiesSyncLabel}
+            </span>
+            <button
+              id="fin-entities-refresh"
+              type="button"
+              class="fin-btn fin-btn-sm"
+            >
+              {t.entitiesRefreshBtn}
+            </button>
+          </div>
+        </div>
+
+        <div
+          id="fin-entities-alerts"
+          class="fin-alerts"
+          style="margin-top: 14px;"
+        ></div>
+
+        <div class="fin-entities-filters" style="margin-top: 16px;">
+          <div class="fin-filter-field fin-filter-search">
+            <label for="fin-ent-search">{t.entitiesSearchLabel}</label>
+            <input
+              id="fin-ent-search"
+              type="search"
+              placeholder={t.entitiesSearchPlaceholder}
+            />
+          </div>
+          <div class="fin-filter-field">
+            <label for="fin-ent-type">{t.entitiesTypeLabel}</label>
+            <select id="fin-ent-type">
+              <option value="all">{t.entitiesTypeAll}</option>
+              <option value="bank">{t.entitiesTypeBank}</option>
+              <option value="wallet">{t.entitiesTypeWallet}</option>
+              <option value="broker">{t.entitiesTypeBroker}</option>
+              <option value="exchange">{t.entitiesTypeExchange}</option>
+            </select>
+          </div>
+          <div class="fin-filter-field">
+            <label for="fin-ent-currency">{t.entitiesCurrencyLabel}</label>
+            <select id="fin-ent-currency">
+              <option value="all">{t.entitiesCurrencyAll}</option>
+              <option value="ARS">ARS</option>
+              <option value="USD">USD</option>
+              <option value="USDT">USDT</option>
+              <option value="USDC">USDC</option>
+              <option value="BTC">BTC</option>
+              <option value="ETH">ETH</option>
+            </select>
+          </div>
+          <div class="fin-filter-field">
+            <label for="fin-ent-op">{t.entitiesOpLabel}</label>
+            <select id="fin-ent-op">
+              <option value="all">{t.entitiesOpAll}</option>
+              <option value="usd_oficial">{t.entitiesOpUsdOficial}</option>
+              <option value="usd_mep_ccl">{t.entitiesOpMepCcl}</option>
+              <option value="crypto_trade">{t.entitiesOpCrypto}</option>
+              <option value="p2p">{t.entitiesOpP2p}</option>
+              <option value="deposit_withdraw">
+                {t.entitiesOpDepositWithdraw}
+              </option>
+              <option value="transfers">{t.entitiesOpTransfers}</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fin-entities-subbar">
+          <label class="fin-checkbox-line">
+            <input id="fin-ent-only-mine" type="checkbox" />
+            <span>{t.entitiesOnlyMine}</span>
+          </label>
+          <span id="fin-entities-count" class="fin-section-meta fin-num">
+            0 {t.entitiesCountSuffix}
+          </span>
+        </div>
+
+        <div id="fin-entities-grid" class="fin-entities-grid">
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="fin-card" aria-labelledby="fin-normative-title">
+        <div class="fin-section-head">
+          <div>
+            <h2 id="fin-normative-title">{t.normativeTitle}</h2>
+            <p class="fin-section-meta" style="margin-top: 4px;">
+              {t.normativeSubtitle}
+            </p>
+          </div>
+          <span id="fin-uva-badge" class="fin-badge" data-tone="accent">
+            {t.normativeUvaLabel} —
+          </span>
+        </div>
+        <div
+          id="fin-regulations-list"
+          class="fin-reg-grid"
+          style="margin-top: 16px;"
+        >
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- SECCIÓN 3: HISTÓRICO -->
+    <section
+      id="section-historico"
+      class="fin-section-panel"
+      data-fin-panel="historico"
+      hidden
+    >
+      <section class="fin-card" aria-labelledby="fin-history-title">
+        <div class="fin-section-head">
+          <div>
+            <h2 id="fin-history-title">{t.historyTitle}</h2>
+            <p class="fin-section-meta" style="margin-top: 4px;">
+              {t.historySubtitle}
+            </p>
+          </div>
+          <button
+            id="fin-history-refresh"
+            type="button"
+            class="fin-btn fin-btn-sm"
+          >
+            {t.historyRefreshBtn}
+          </button>
+        </div>
+
+        <div class="fin-history-controls" style="margin-top: 16px;">
+          <div class="fin-filter-field">
+            <span>{t.historyRangeLabel}</span>
+            <div
+              class="fin-presets"
+              role="group"
+              aria-label={t.historyRangeLabel}
+            >
+              <button
+                type="button"
+                class="fin-chip"
+                data-history-range="24h"
+                aria-pressed="false"
+              >
+                {t.historyRange24h}
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-history-range="7d"
+                aria-pressed="false"
+              >
+                {t.historyRange7d}
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-history-range="15d"
+                aria-pressed="false"
+              >
+                {t.historyRange15d}
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-history-range="30d"
+                aria-pressed="true"
+              >
+                {t.historyRange30d}
+              </button>
+            </div>
+          </div>
+
+          <div class="fin-filter-field">
+            <label for="fin-hist-bank">{t.historyBankLabel}</label>
+            <select id="fin-hist-bank">
+              <option value="brubank-ultra">Brubank</option>
+              <option value="banco-nacion">Banco Nación</option>
+              <option value="icbc">ICBC</option>
+              <option value="uala">Ualá</option>
+            </select>
+          </div>
+
+          <div class="fin-filter-field">
+            <label for="fin-hist-exchange">{t.historyExchangeLabel}</label>
+            <select id="fin-hist-exchange">
+              <option value="fiwind-cripto">Fiwind</option>
+              <option value="belo">Belo</option>
+              <option value="lemoncash">Lemon Cash</option>
+              <option value="binance">Binance (Spot)</option>
+            </select>
+          </div>
+
+          <div class="fin-filter-field">
+            <label for="fin-hist-capital">{t.historyCapitalLabel}</label>
+            <div class="fin-capital-input-wrap">
+              <span class="fin-capital-prefix" aria-hidden="true">
+                $
+              </span>
+              <input
+                id="fin-hist-capital"
+                type="text"
+                inputmode="decimal"
+                value="1.000.000"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top: 12px;">
+          <label class="fin-checkbox-line">
+            <input id="fin-hist-estimate" type="checkbox" />
+            <span>{t.historyEstimateToggle}</span>
+          </label>
+        </div>
+
+        <div
+          id="fin-history-alerts"
+          class="fin-alerts"
+          style="margin-top: 14px;"
+        ></div>
+
+        <div
+          id="fin-history-kpis"
+          class="fin-kpis fin-kpis-history"
+          style="margin-top: 16px;"
+        >
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <section class="fin-card" aria-labelledby="fin-chart-quotes-title">
+        <div class="fin-section-head">
+          <h2 id="fin-chart-quotes-title">{t.historyChartQuotesTitle}</h2>
+          <span
+            id="fin-chart-quotes-meta"
+            class="fin-section-meta fin-num"
+          ></span>
+        </div>
+        <div id="fin-chart-quotes" class="fin-chart-host">
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <div class="fin-history-charts-2col">
+        <section class="fin-card" aria-labelledby="fin-chart-usdtusd-title">
+          <div class="fin-section-head">
+            <h2 id="fin-chart-usdtusd-title">{t.historyChartUsdtUsdTitle}</h2>
+            <span id="fin-chart-usdtusd-meta" class="fin-section-meta"></span>
+          </div>
+          <div id="fin-chart-usdtusd" class="fin-chart-host">
+            <div class="fin-skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <section class="fin-card" aria-labelledby="fin-chart-profit-title">
+          <div class="fin-section-head">
+            <h2 id="fin-chart-profit-title">{t.historyChartProfitTitle}</h2>
+            <span
+              id="fin-chart-profit-meta"
+              class="fin-section-meta fin-num"
+            ></span>
+          </div>
+          <div id="fin-chart-profit" class="fin-chart-host">
+            <div class="fin-skeleton" aria-hidden="true"></div>
+          </div>
+        </section>
+      </div>
+
+      <section class="fin-card" aria-labelledby="fin-history-comp-title">
+        <div class="fin-section-head">
+          <h2 id="fin-history-comp-title">{t.historyComparisonTitle}</h2>
+        </div>
+        <div id="fin-history-comparisons" style="margin-top: 14px;">
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+      </section>
+    </section>
+
+    <p class="fin-disclaimer">{t.disclaimer}</p>
+  </main>
+
+  <script>
+    import { initializeFinanceDashboard } from '../scripts/finance-dashboard';
+    initializeFinanceDashboard();
+  </script>
+</Layout>

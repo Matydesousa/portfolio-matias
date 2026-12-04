@@ -38,6 +38,8 @@ export function initializeFinanceAccess(): void {
   dialog.dataset.initialized = 'true';
 
   const t = getUI(documentLocale());
+  const finanzasRoute =
+    documentLocale() === 'en' ? '/en/finanzas' : '/finanzas';
 
   const setError = (message: string, markInvalid = true) => {
     errorBox.textContent = message;
@@ -128,7 +130,10 @@ export function initializeFinanceAccess(): void {
   });
 
   trigger.addEventListener('click', async () => {
-    if (window.location.pathname.startsWith('/finanzas')) {
+    if (
+      window.location.pathname.startsWith('/finanzas') ||
+      window.location.pathname.startsWith('/en/finanzas')
+    ) {
       document.getElementById('contenido')?.focus();
       return;
     }
@@ -143,7 +148,7 @@ export function initializeFinanceAccess(): void {
       if (response.ok) {
         const data = (await response.json()) as { authenticated?: boolean };
         if (data.authenticated) {
-          window.location.assign('/finanzas');
+          window.location.assign(finanzasRoute);
           return;
         }
       }
@@ -185,7 +190,7 @@ export function initializeFinanceAccess(): void {
       };
 
       if (response.ok && payload.authenticated) {
-        window.location.assign('/finanzas');
+        window.location.assign(finanzasRoute);
         return;
       }
 

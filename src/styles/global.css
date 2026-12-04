@@ -2770,3 +2770,57 @@ html[data-motion='off'] *::after {
   opacity: 0.65;
   cursor: wait;
 }
+
+/* Navegación superior de las 3 secciones de Finanzas */
+.site-header .fin-top-nav {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  max-width: 100%;
+  margin-left: auto;
+  scrollbar-width: none;
+}
+.site-header .fin-top-nav::-webkit-scrollbar {
+  display: none;
+}
+.fin-nav-btn {
+  position: relative;
+  flex: none;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fin-nav-btn:hover {
+  color: var(--text);
+  background: #8ab7f014;
+}
+.fin-nav-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fin-nav-btn[aria-current='page'] {
+  color: var(--accent);
+}
+.fin-nav-btn[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 3px;
+  border-block-end: 2px solid var(--accent);
+}
+@media (max-width: 700px) {
+  .site-header .fin-top-nav {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+}

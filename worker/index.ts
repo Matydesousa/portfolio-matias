@@ -9,7 +9,12 @@ import {
   verifyPassword,
   verifySessionToken,
 } from './auth';
-import type { WorkerEnv, WorkerHandler } from './env';
+import { getEntitiesCatalog } from './entities-service';
+import type { WorkerEnv, WorkerHandler, WorkerScheduledEvent } from './env';
+import {
+  getHistoricalSnapshot,
+  normalizeHistoryRange,
+} from './history-service';
 import { getMarketSnapshot } from './market-service';
 import {
   checkLoginRateLimit,
@@ -36,7 +41,12 @@ function jsonResponse(
 }
 
 function isProtectedFinanzasPath(pathname: string): boolean {
-  return pathname === '/finanzas' || pathname.startsWith('/finanzas/');
+  return (
+    pathname === '/finanzas' ||
+    pathname.startsWith('/finanzas/') ||
+    pathname === '/en/finanzas' ||
+    pathname.startsWith('/en/finanzas/')
+  );
 }
 
 function isHtmlNavigation(request: Request): boolean {
@@ -206,15 +216,66 @@ const handler: WorkerHandler = {
       return jsonResponse(snapshot, 200);
     }
 
+    if (pathname === '/api/finanzas/entities') {
+      if (request.method !== 'GET') {
+        return jsonResponse({ error: 'Método no permitido' }, 405, {
+          Allow: 'GET',
+        });
+      }
+      const session = await authenticateRequest(request, env);
+      if (!session.valid) {
+        return jsonResponse({ error: 'No autorizado' }, 401);
+      }
+
+      const forceRefresh = url.searchParams.get('refresh') === '1';
+      const catalog = await getEntitiesCatalog({ forceRefresh });
+      return jsonResponse(catalog, 200);
+    }
+
+    if (pathname === '/api/finanzas/history') {
+      if (request.method !== 'GET') {
+        return jsonResponse({ error: 'Método no permitido' }, 405, {
+          Allow: 'GET',
+        });
+      }
+      const session = await authenticateRequest(request, env);
+      if (!session.valid) {
+        return jsonResponse({ error: 'No autorizado' }, 401);
+      }
+
+      const range = normalizeHistoryRange(url.searchParams.get('range'));
+      const bankSlug = url.searchParams.get('bank') ?? undefined;
+      const exchangeSlug = url.searchParams.get('exchange') ?? undefined;
+      const rawCapital = Number(url.searchParams.get('capital'));
+      const capitalArs =
+        Number.isFinite(rawCapital) && rawCapital > 0
+          ? Math.min(500_000_000, Math.max(1000, rawCapital))
+          : 1_000_000;
+      const forceRefresh = url.searchParams.get('refresh') === '1';
+
+      const history = await getHistoricalSnapshot({
+        range,
+        bankSlug,
+        exchangeSlug,
+        capitalArs,
+        forceRefresh,
+      });
+      return jsonResponse(history, 200);
+    }
+
     if (pathname.startsWith('/api/')) {
       return jsonResponse({ error: 'Endpoint no encontrado' }, 404);
     }
 
     if (isProtectedFinanzasPath(pathname)) {
       const session = await authenticateRequest(request, env);
+      const isEnglish = pathname.startsWith('/en/');
       if (!session.valid) {
         if (isHtmlNavigation(request)) {
-          const redirectUrl = new URL('/?finanzas=auth', url.origin);
+          const redirectPath = isEnglish
+            ? '/en/?finanzas=auth'
+            : '/?finanzas=auth';
+          const redirectUrl = new URL(redirectPath, url.origin);
           return new Response(null, {
             status: 302,
             headers: {
@@ -227,7 +288,8 @@ const handler: WorkerHandler = {
         return jsonResponse({ error: 'No autorizado' }, 401);
       }
 
-      const assetUrl = new URL('/finanzas/', url.origin);
+      const targetAsset = isEnglish ? '/en/finanzas/' : '/finanzas/';
+      const assetUrl = new URL(targetAsset, url.origin);
       const assetResponse = await env.ASSETS.fetch(
         new Request(assetUrl.toString(), {
           method: request.method === 'HEAD' ? 'HEAD' : 'GET',
@@ -238,6 +300,13 @@ const handler: WorkerHandler = {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(
+    _event: WorkerScheduledEvent,
+    _env: WorkerEnv,
+  ): Promise<void> {
+    await getEntitiesCatalog({ forceRefresh: true });
   },
 };
 

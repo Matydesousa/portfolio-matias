@@ -7,11 +7,20 @@
   "build": {
     "command": "npm run build",
   },
+  "triggers": {
+    "crons": ["0 9 * * *"],
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "html_handling": "auto-trailing-slash",
-    "run_worker_first": ["/finanzas", "/finanzas/*", "/api/*"],
+    "run_worker_first": [
+      "/finanzas",
+      "/finanzas/*",
+      "/en/finanzas",
+      "/en/finanzas/*",
+      "/api/*",
+    ],
   },
 }

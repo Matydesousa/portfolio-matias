@@ -342,6 +342,9 @@ export function projectPath(slug: string, locale: Locale = 'es') {
   return locale === 'en' ? `/en/projects/${slug}/` : `/proyectos/${slug}/`;
 }
 export function languagePaths(pathname: string) {
+  if (/^\/(?:en\/)?finanzas\/?/.test(pathname)) {
+    return { es: '/finanzas/', en: '/en/finanzas/' };
+  }
   const project = pathname.match(/^\/(?:en\/projects|proyectos)\/([^/]+)/);
   if (project)
     return {

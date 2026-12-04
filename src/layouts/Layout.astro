@@ -8,6 +8,7 @@ import { getUI, homePath, languagePaths, type Locale } from '../i18n/ui';
 import { getDescription, getProjects } from '../i18n/content';
 import ProjectRibbon from '../components/ProjectRibbon.astro';
 import FinanceNavAccess from '../components/FinanceNavAccess.astro';
+import { getFinanzasCopy } from '../lib/finanzas/i18n';
 interface Props {
   title?: string;
   description?: string;
@@ -18,6 +19,7 @@ interface Props {
   showRibbon?: boolean;
   ambientScene?: boolean;
   minimalHeader?: boolean;
+  finanzasHeader?: boolean;
 }
 const {
   title = `${profile.name} — Full Stack Developer`,
@@ -28,7 +30,9 @@ const {
   showRibbon = true,
   ambientScene = true,
   minimalHeader = false,
+  finanzasHeader = false,
 } = Astro.props;
+const fc = getFinanzasCopy(locale);
 const effectiveRobots =
   robotsContent ?? (noindex ? 'noindex, follow' : undefined);
 const description = Astro.props.description ?? getDescription(locale);
@@ -147,29 +151,41 @@ const socialImageAlt =
       <a
         class="brand"
         href={home}
-        aria-label={minimalHeader ? t.backHome : `Matías De Sousa, ${t.home}`}
+        aria-label={
+          minimalHeader || finanzasHeader
+            ? t.backHome
+            : `Matías De Sousa, ${t.home}`
+        }
       >
         mds<span>.</span>
       </a>
-      {!minimalHeader && (
+      {finanzasHeader ? (
         <>
-          <nav aria-label={t.navigation}>
-            <a href={`${home}#proyectos`}>{t.projects}</a>
-            <a href={`${home}#sobre-mi`}>{t.about}</a>
-            <a class="nav-contact" href={`${home}#contacto`}>
-              {t.contact}
-            </a>
+          <nav class="fin-top-nav" aria-label={fc.navAria}>
+            <button
+              type="button"
+              class="fin-nav-btn"
+              data-fin-section="mercado"
+              aria-current="page"
+            >
+              {fc.sectionMarket}
+            </button>
+            <button
+              type="button"
+              class="fin-nav-btn"
+              data-fin-section="entidades"
+            >
+              {fc.sectionEntities}
+            </button>
+            <button
+              type="button"
+              class="fin-nav-btn"
+              data-fin-section="historico"
+            >
+              {fc.sectionHistory}
+            </button>
           </nav>
           <div class="header-tools">
-            <button
-              class="motion-toggle"
-              type="button"
-              hidden
-              aria-pressed="false"
-            >
-              {t.motionPause}
-            </button>
-            <FinanceNavAccess locale={locale} />
             <div class="language-switch" role="group" aria-label={t.languages}>
               <a
                 href={alternates.es}
@@ -192,6 +208,53 @@ const socialImageAlt =
             </div>
           </div>
         </>
+      ) : (
+        !minimalHeader && (
+          <>
+            <nav aria-label={t.navigation}>
+              <a href={`${home}#proyectos`}>{t.projects}</a>
+              <a href={`${home}#sobre-mi`}>{t.about}</a>
+              <a class="nav-contact" href={`${home}#contacto`}>
+                {t.contact}
+              </a>
+            </nav>
+            <div class="header-tools">
+              <button
+                class="motion-toggle"
+                type="button"
+                hidden
+                aria-pressed="false"
+              >
+                {t.motionPause}
+              </button>
+              <FinanceNavAccess locale={locale} />
+              <div
+                class="language-switch"
+                role="group"
+                aria-label={t.languages}
+              >
+                <a
+                  href={alternates.es}
+                  lang="es"
+                  hreflang="es"
+                  aria-label="Español"
+                  aria-current={locale === 'es' ? 'page' : undefined}
+                >
+                  ES
+                </a>
+                <a
+                  href={alternates.en}
+                  lang="en"
+                  hreflang="en"
+                  aria-label="English"
+                  aria-current={locale === 'en' ? 'page' : undefined}
+                >
+                  EN
+                </a>
+              </div>
+            </div>
+          </>
+        )
       )}
     </header>
     <slot />

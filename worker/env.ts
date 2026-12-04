@@ -7,6 +7,11 @@ export interface WorkerExecutionContext {
   passThroughOnException(): void;
 }
 
+export interface WorkerScheduledEvent {
+  cron: string;
+  scheduledTime: number;
+}
+
 export interface WorkerEnv {
   ASSETS: AssetFetcher;
   FINANZAS_PASSWORD?: string;
@@ -20,6 +25,11 @@ export interface WorkerHandler {
     env: WorkerEnv,
     ctx: WorkerExecutionContext,
   ): Promise<Response>;
+  scheduled?(
+    event: WorkerScheduledEvent,
+    env: WorkerEnv,
+    ctx: WorkerExecutionContext,
+  ): Promise<void>;
 }
 
 export function getDefaultCache(): Cache | null {

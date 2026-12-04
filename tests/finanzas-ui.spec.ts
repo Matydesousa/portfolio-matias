@@ -1,5 +1,342 @@
 import { test, expect } from '@playwright/test';
-import type { MarketSnapshot } from '../src/lib/finanzas/types';
+import type {
+  EntitiesCatalogSnapshot,
+  HistoricalSnapshot,
+  MarketSnapshot,
+} from '../src/lib/finanzas/types';
+
+function createMockEntities(): EntitiesCatalogSnapshot {
+  const now = '2026-12-04T18:00:00.000Z';
+  return {
+    fetchedAt: now,
+    nextRefreshAt: '2026-12-05T18:00:00.000Z',
+    cached: false,
+    refreshIntervalHours: 24,
+    uvaValue: 2229.3,
+    uvaDate: '2026-12-05',
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: now },
+    },
+    entities: [
+      {
+        id: 'brubank',
+        slug: 'brubank',
+        name: 'Brubank',
+        logoUrl: null,
+        kind: 'bank',
+        officialUrl: 'https://www.brubank.com/',
+        supportedCurrencies: ['ARS', 'USD'],
+        supportedOperations: ['usd_oficial', 'deposit_withdraw', 'transfers'],
+        limits: {
+          perOperation: {
+            status: 'personalized',
+            valueEs: 'Personalizado según perfil',
+            valueEn: 'Personalized by profile',
+            sourceKind: 'docs',
+          },
+          daily: {
+            status: 'documented',
+            valueEs: 'Piso BCRA 15.000 UVAs/día',
+            valueEn: 'BCRA 15,000 UVA/day floor',
+            sourceKind: 'bcra_normative',
+          },
+          weekly: {
+            status: 'not_published',
+            valueEs: 'No publicado',
+            valueEn: 'Not disclosed',
+            sourceKind: 'unavailable',
+          },
+          monthly: {
+            status: 'personalized',
+            valueEs: 'Según ingresos declarados',
+            valueEn: 'Based on declared income',
+            sourceKind: 'docs',
+          },
+          annual: {
+            status: 'personalized',
+            valueEs: 'Según perfil patrimonial',
+            valueEn: 'Based on net worth profile',
+            sourceKind: 'docs',
+          },
+          deposits: {
+            status: 'personalized',
+            valueEs: 'Personalizado',
+            valueEn: 'Personalized',
+            sourceKind: 'docs',
+          },
+          withdrawals: {
+            status: 'personalized',
+            valueEs: 'Personalizado',
+            valueEn: 'Personalized',
+            sourceKind: 'docs',
+          },
+          transfers: {
+            status: 'documented',
+            valueEs: '15.000 UVAs / US$ 12.500 diarios',
+            valueEn: '15,000 UVAs / US$ 12,500 daily',
+            sourceKind: 'bcra_normative',
+          },
+          conversions: {
+            status: 'personalized',
+            valueEs: 'Sujeto a normativa BCRA',
+            valueEn: 'Subject to BCRA FX rules',
+            sourceKind: 'docs',
+          },
+        },
+        commissionsEs: 'Spread en app; CBU gratuito.',
+        commissionsEn: 'Spread in app; free CBU.',
+        hoursLabel: '24/7',
+        is24x7: true,
+        conditionsEs: 'Solo para clientes Ultra.',
+        conditionsEn: 'Ultra tier only.',
+        verificationEs: 'DNI y biometría.',
+        verificationEn: 'ID and biometrics.',
+        sourceName: 'Centro de Ayuda Brubank',
+        sourceUrl: 'https://help.brubank.com/',
+        sourceType: 'official_docs',
+        updatedAt: now,
+        apiEnriched: false,
+        comparadolarSlugs: ['brubank-ultra'],
+        criptoyaSlugs: [],
+      },
+      {
+        id: 'binance',
+        slug: 'binance',
+        name: 'Binance / Binance P2P',
+        logoUrl: null,
+        kind: 'exchange',
+        officialUrl: 'https://www.binance.com/',
+        supportedCurrencies: ['ARS', 'USD', 'USDT'],
+        supportedOperations: ['crypto_trade', 'p2p', 'deposit_withdraw'],
+        limits: {
+          perOperation: {
+            status: 'api_live',
+            valueEs: 'Spot USDT/ARS: mín. 1 USDT / $ 2000 ARS',
+            valueEn: 'Spot USDT/ARS: min 1 USDT / ARS 2000',
+            sourceKind: 'api',
+          },
+          daily: {
+            status: 'personalized',
+            valueEs: 'Según nivel KYC',
+            valueEn: 'Per KYC tier',
+            sourceKind: 'docs',
+          },
+          weekly: {
+            status: 'not_published',
+            valueEs: 'No publicado',
+            valueEn: 'Not disclosed',
+            sourceKind: 'unavailable',
+          },
+          monthly: {
+            status: 'personalized',
+            valueEs: 'Según nivel KYC',
+            valueEn: 'Per KYC tier',
+            sourceKind: 'docs',
+          },
+          annual: {
+            status: 'not_published',
+            valueEs: 'No publicado',
+            valueEn: 'Not disclosed',
+            sourceKind: 'unavailable',
+          },
+          deposits: {
+            status: 'personalized',
+            valueEs: 'On-chain sin tope publicado',
+            valueEn: 'On-chain without public cap',
+            sourceKind: 'docs',
+          },
+          withdrawals: {
+            status: 'personalized',
+            valueEs: 'Según nivel KYC',
+            valueEn: 'Per KYC tier',
+            sourceKind: 'docs',
+          },
+          transfers: {
+            status: 'documented',
+            valueEs: 'Interna o on-chain',
+            valueEn: 'Internal or on-chain',
+            sourceKind: 'docs',
+          },
+          conversions: {
+            status: 'personalized',
+            valueEs: 'Según libro',
+            valueEn: 'Per order book',
+            sourceKind: 'docs',
+          },
+        },
+        commissionsEs: 'Spot 0,1%; P2P 0% taker.',
+        commissionsEn: 'Spot 0.1%; P2P 0% taker.',
+        hoursLabel: '24/7',
+        is24x7: true,
+        conditionsEs: 'Spot y P2P.',
+        conditionsEn: 'Spot & P2P.',
+        verificationEs: 'KYC obligatorio.',
+        verificationEn: 'Mandatory KYC.',
+        sourceName: 'Binance Public API',
+        sourceUrl: 'https://www.binance.com/en/fee/trading',
+        sourceType: 'official_api',
+        updatedAt: now,
+        apiEnriched: true,
+        comparadolarSlugs: ['binance'],
+        criptoyaSlugs: ['binance', 'binancep2p'],
+      },
+    ],
+    regulations: [
+      {
+        id: 'bcra-transfer-ars',
+        authority: 'BCRA',
+        category: 'operational_limit',
+        titleEs: 'Transferencias inmediatas en ARS',
+        titleEn: 'Immediate ARS transfers',
+        summaryEs: 'Piso operativo diario por cuenta.',
+        summaryEn: 'Daily per-account operational floor.',
+        amountTextEs: '15.000 UVAs diarias',
+        amountTextEn: '15,000 UVAs daily',
+        noteEs: 'Límite operativo real.',
+        noteEn: 'Real operational limit.',
+        sourceUrl: 'https://www.bcra.gob.ar/',
+        updatedAt: now,
+      },
+      {
+        id: 'arca-mensual',
+        authority: 'ARCA',
+        category: 'reporting_threshold',
+        titleEs: 'Umbral informativo mensual',
+        titleEn: 'Monthly reporting threshold',
+        summaryEs: 'Parámetro de reporte fiscal mensual.',
+        summaryEn: 'Monthly fiscal reporting parameter.',
+        amountTextEs: '$ 50.000.000 Personas humanas',
+        amountTextEn: '$ 50,000,000 Individuals',
+        noteEs: 'NO es un límite operativo.',
+        noteEn: 'NOT an operational limit.',
+        sourceUrl: 'https://www.afip.gob.ar/',
+        updatedAt: now,
+      },
+    ],
+  };
+}
+
+function createMockHistory(
+  range: '24h' | '7d' | '15d' | '30d' = '30d',
+  capitalArs = 1_000_000,
+): HistoricalSnapshot {
+  const now = Date.parse('2026-12-04T18:00:00.000Z');
+  const h = 3600 * 1000;
+  const series = [
+    {
+      timestamp: new Date(now - 24 * h).toISOString(),
+      epochMs: now - 24 * h,
+      usdOficialAsk: null,
+      usdOficialBid: null,
+      usdtArsBid: 1740,
+      usdtArsAsk: 1755,
+      usdtUsdAsk: 1.0,
+      usdtUsdEstimatedLocalAsk: null,
+      gapPct: null,
+      profitPct: null,
+      profitArs: null,
+      estimatedLocalProfitPct: null,
+      estimatedLocalProfitArs: null,
+      isContemporaneous: false,
+      missingLegs: ['usd_oficial' as const],
+    },
+    {
+      timestamp: new Date(now - 12 * h).toISOString(),
+      epochMs: now - 12 * h,
+      usdOficialAsk: 1620,
+      usdOficialBid: 1595,
+      usdtArsBid: 1750,
+      usdtArsAsk: 1765,
+      usdtUsdAsk: 1.0,
+      usdtUsdEstimatedLocalAsk: 1.05,
+      gapPct: 8.02,
+      profitPct: 8.02,
+      profitArs: (capitalArs * 8.02) / 100,
+      estimatedLocalProfitPct: 2.88,
+      estimatedLocalProfitArs: (capitalArs * 2.88) / 100,
+      isContemporaneous: true,
+      missingLegs: [],
+    },
+    {
+      timestamp: new Date(now).toISOString(),
+      epochMs: now,
+      usdOficialAsk: 1630,
+      usdOficialBid: 1605,
+      usdtArsBid: 1760,
+      usdtArsAsk: 1775,
+      usdtUsdAsk: 0.9995,
+      usdtUsdEstimatedLocalAsk: 1.0495,
+      gapPct: 7.98,
+      profitPct: 8.03,
+      profitArs: (capitalArs * 8.03) / 100,
+      estimatedLocalProfitPct: 2.89,
+      estimatedLocalProfitArs: (capitalArs * 2.89) / 100,
+      isContemporaneous: true,
+      missingLegs: [],
+    },
+  ];
+
+  return {
+    fetchedAt: new Date(now).toISOString(),
+    range,
+    capitalArs,
+    selectedBank: 'brubank-ultra',
+    selectedExchange: 'fiwind-cripto',
+    usdtUsdSource: 'kraken',
+    usdtUsdMethodologyNoteEs: 'Serie histórica USDT/USD de Kraken OHLC (1h).',
+    usdtUsdMethodologyNoteEn:
+      'USDT/USD historical series from Kraken OHLC (1h).',
+    currentLocalSpreadRatio: 1.05,
+    withdrawFeeUsdt: 0,
+    availableBanks: [{ slug: 'brubank-ultra', name: 'Brubank' }],
+    availableExchanges: [
+      { slug: 'fiwind-cripto', name: 'Fiwind', source: 'comparadolar' },
+    ],
+    series,
+    stats: {
+      totalSlots: 3,
+      validArbitrageSlots: 2,
+      missingUsdSlots: 1,
+      missingUsdtArsSlots: 0,
+      missingUsdtUsdSlots: 0,
+      coveragePct: 66.7,
+      avgProfitPct: 8.025,
+      maxProfitPct: 8.03,
+      maxProfitAt: new Date(now).toISOString(),
+      minProfitPct: 8.02,
+      minProfitAt: new Date(now - 12 * h).toISOString(),
+      positiveObservations: 2,
+      positivePct: 100,
+      avgGapPct: 8.0,
+      latestGapPct: 7.98,
+      avgProfitArs: (capitalArs * 8.025) / 100,
+      maxProfitArs: (capitalArs * 8.03) / 100,
+    },
+    comparisons: [
+      {
+        bankSlug: 'brubank-ultra',
+        bankName: 'Brubank',
+        exchangeSlug: 'fiwind-cripto',
+        exchangeName: 'Fiwind',
+        validObservations: 2,
+        coveragePct: 66.7,
+        avgUsdAsk: 1625,
+        avgUsdtArsBid: 1755,
+        avgGapPct: 8.0,
+        avgProfitPct: 8.025,
+        maxProfitPct: 8.03,
+        positivePct: 100,
+      },
+    ],
+    sources: {
+      usdOficialHistory: {
+        ok: true,
+        status: 'live',
+        updatedAt: new Date(now).toISOString(),
+      },
+    },
+  };
+}
 
 function createMockSnapshot(capitalArs = 1_000_000): MarketSnapshot {
   const nowIso = '2026-12-04T15:30:00.000Z';
@@ -310,17 +647,20 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
     page.getByRole('heading', { name: 'Finanzas de Mercado' }),
   ).toBeVisible();
 
-  // En /finanzas la barra solo conserva mds. para volver al inicio
+  // En /finanzas la barra conserva mds., las 3 secciones y ES/EN (sin links del portfolio ni icono moneda)
   await expect(page.locator('.site-header .brand')).toBeVisible();
   await expect(page.locator('.site-header .brand')).toHaveAttribute(
     'href',
     '/',
   );
-  await expect(page.locator('.site-header nav')).toHaveCount(0);
+  await expect(page.locator('.site-header .fin-top-nav button')).toHaveCount(3);
+  await expect(
+    page.locator('.site-header [data-fin-section="mercado"]'),
+  ).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.site-header [data-finance-trigger]')).toHaveCount(
     0,
   );
-  await expect(page.locator('.site-header .language-switch')).toHaveCount(0);
+  await expect(page.locator('.site-header .language-switch a')).toHaveCount(2);
 
   // Mejor oportunidad: Brubank -> Fiwind -> Let'sBit (excluye banco cerrado y stale)
   const bestCard = page.locator('.fin-best-card');
@@ -401,4 +741,97 @@ test('dashboard /finanzas: estado de error ante fallo de API', async ({
   await expect(page.locator('#fin-best-container')).toContainText(
     'Sin datos disponibles',
   );
+});
+
+test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsive', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  let lastRange = '30d';
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockSnapshot()),
+    }),
+  );
+  await page.route('**/api/finanzas/entities*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockEntities()),
+    }),
+  );
+  await page.route('**/api/finanzas/history*', (route) => {
+    const url = new URL(route.request().url());
+    lastRange = url.searchParams.get('range') ?? '30d';
+    const cap = Number(url.searchParams.get('capital')) || 1_000_000;
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockHistory(lastRange as '30d', cap)),
+    });
+  });
+
+  await page.goto('/finanzas');
+
+  // Cambiar a Entidades desde la barra superior
+  await page.locator('.site-header [data-fin-section="entidades"]').click();
+  await expect(page.locator('#section-entidades')).toBeVisible();
+  await expect(page.locator('#fin-entities-grid')).toContainText('Brubank');
+  await expect(page.locator('#fin-entities-grid')).toContainText('Binance');
+  await expect(page.locator('#fin-regulations-list')).toContainText('BCRA');
+  await expect(page.locator('#fin-regulations-list')).toContainText('ARCA');
+  await expect(page.locator('#fin-regulations-list')).toContainText(
+    'NO es un límite operativo',
+  );
+
+  // Filtrar en Entidades por búsqueda y tipo
+  await page.locator('#fin-ent-search').fill('Binance');
+  await expect(page.locator('#fin-entities-count')).toContainText('1 / 2');
+  await page.locator('#fin-ent-search').fill('');
+  await page.locator('#fin-ent-type').selectOption('bank');
+  await expect(page.locator('#fin-entities-grid')).toContainText('Brubank');
+  await expect(page.locator('#fin-entities-grid')).not.toContainText('Binance');
+
+  // Cambiar a Histórico
+  await page.locator('.site-header [data-fin-section="historico"]').click();
+  await expect(page.locator('#section-historico')).toBeVisible();
+  await expect(page.locator('#fin-history-kpis')).toContainText('8,03 %');
+  await expect(page.locator('#fin-history-alerts')).toContainText('Kraken');
+  await expect(page.locator('#fin-history-alerts')).toContainText(
+    'Datos faltantes detectados',
+  );
+  await expect(page.locator('#fin-chart-quotes svg')).toBeVisible();
+  await expect(page.locator('#fin-chart-usdtusd svg')).toBeVisible();
+  await expect(page.locator('#fin-chart-profit svg')).toBeVisible();
+  await expect(page.locator('#fin-history-comparisons')).toContainText(
+    'Brubank → Fiwind',
+  );
+
+  // Filtro temporal 7d y toggle de estimación
+  await page.locator('[data-history-range="7d"]').click();
+  await expect.poll(() => lastRange).toBe('7d');
+  await page.locator('#fin-hist-estimate').check();
+  await expect(page.locator('#fin-chart-usdtusd')).toContainText(
+    'Est. spread local',
+  );
+
+  // Responsive sin desbordamiento en Entidades e Histórico
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+
+  // Cambio a inglés /en/finanzas conservando la sección
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await expect(page).toHaveURL(/\/en\/finanzas/);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(
+    page.getByRole('heading', { name: 'Market Finance' }),
+  ).toBeVisible();
+  await expect(page.locator('#section-historico')).toBeVisible();
 });

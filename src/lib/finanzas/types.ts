@@ -114,3 +114,177 @@ export interface MarketSnapshot {
   usdtFees: UsdtFeesMap;
   opportunities: ArbitrageOpportunity[];
 }
+
+/* ---------------- ENTIDADES Y NORMATIVA ---------------- */
+
+export type EntityKind = 'bank' | 'wallet' | 'broker' | 'exchange';
+
+export type LimitStatus =
+  'api_live' | 'documented' | 'personalized' | 'not_published';
+
+export type LimitSourceKind = 'api' | 'docs' | 'bcra_normative' | 'unavailable';
+
+export interface LimitField {
+  status: LimitStatus;
+  valueEs: string;
+  valueEn: string;
+  sourceKind: LimitSourceKind;
+}
+
+export interface EntityLimits {
+  perOperation: LimitField;
+  daily: LimitField;
+  weekly: LimitField;
+  monthly: LimitField;
+  annual: LimitField;
+  deposits: LimitField;
+  withdrawals: LimitField;
+  transfers: LimitField;
+  conversions: LimitField;
+}
+
+export type EntityOperationType =
+  | 'usd_oficial'
+  | 'usd_mep_ccl'
+  | 'crypto_trade'
+  | 'p2p'
+  | 'deposit_withdraw'
+  | 'transfers';
+
+export interface EntityRecord {
+  id: string;
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  kind: EntityKind;
+  officialUrl: string | null;
+  supportedCurrencies: string[];
+  supportedOperations: EntityOperationType[];
+  limits: EntityLimits;
+  commissionsEs: string;
+  commissionsEn: string;
+  networkWithdrawFees?: Record<string, number>;
+  hoursLabel: string;
+  is24x7: boolean;
+  conditionsEs: string;
+  conditionsEn: string;
+  verificationEs: string;
+  verificationEn: string;
+  sourceName: string;
+  sourceUrl: string | null;
+  sourceType: 'official_api' | 'official_docs' | 'aggregator_api';
+  updatedAt: string;
+  apiEnriched: boolean;
+  comparadolarSlugs: string[];
+  criptoyaSlugs: string[];
+}
+
+export interface RegulatoryRule {
+  id: string;
+  authority: 'ARCA' | 'BCRA';
+  category: 'operational_limit' | 'reporting_threshold';
+  titleEs: string;
+  titleEn: string;
+  summaryEs: string;
+  summaryEn: string;
+  amountTextEs: string;
+  amountTextEn: string;
+  noteEs: string;
+  noteEn: string;
+  sourceUrl: string;
+  updatedAt: string;
+}
+
+export interface EntitiesCatalogSnapshot {
+  fetchedAt: string;
+  nextRefreshAt: string;
+  cached: boolean;
+  refreshIntervalHours: 24;
+  uvaValue: number | null;
+  uvaDate: string | null;
+  entities: EntityRecord[];
+  regulations: RegulatoryRule[];
+  sources: Record<string, SourceHealth>;
+}
+
+/* ---------------- ANÁLISIS HISTÓRICO ---------------- */
+
+export type HistoryRange = '24h' | '7d' | '15d' | '30d';
+
+export type HistoryMissingLeg = 'usd_oficial' | 'usdt_usd' | 'usdt_ars';
+
+export interface HistoricalPoint {
+  timestamp: string;
+  epochMs: number;
+  usdOficialAsk: number | null;
+  usdOficialBid: number | null;
+  usdtArsBid: number | null;
+  usdtArsAsk: number | null;
+  usdtUsdAsk: number | null;
+  usdtUsdEstimatedLocalAsk: number | null;
+  gapPct: number | null;
+  profitPct: number | null;
+  profitArs: number | null;
+  estimatedLocalProfitPct: number | null;
+  estimatedLocalProfitArs: number | null;
+  isContemporaneous: boolean;
+  missingLegs: HistoryMissingLeg[];
+}
+
+export interface HistoricalSummaryStats {
+  totalSlots: number;
+  validArbitrageSlots: number;
+  missingUsdSlots: number;
+  missingUsdtArsSlots: number;
+  missingUsdtUsdSlots: number;
+  coveragePct: number;
+  avgProfitPct: number | null;
+  maxProfitPct: number | null;
+  maxProfitAt: string | null;
+  minProfitPct: number | null;
+  minProfitAt: string | null;
+  positiveObservations: number;
+  positivePct: number | null;
+  avgGapPct: number | null;
+  latestGapPct: number | null;
+  avgProfitArs: number | null;
+  maxProfitArs: number | null;
+}
+
+export interface PlatformHistoryComparison {
+  bankSlug: string;
+  bankName: string;
+  exchangeSlug: string;
+  exchangeName: string;
+  validObservations: number;
+  coveragePct: number;
+  avgUsdAsk: number | null;
+  avgUsdtArsBid: number | null;
+  avgGapPct: number | null;
+  avgProfitPct: number | null;
+  maxProfitPct: number | null;
+  positivePct: number | null;
+}
+
+export interface HistoricalSnapshot {
+  fetchedAt: string;
+  range: HistoryRange;
+  capitalArs: number;
+  selectedBank: string;
+  selectedExchange: string;
+  usdtUsdSource: 'kraken' | 'coinbase' | 'none';
+  usdtUsdMethodologyNoteEs: string;
+  usdtUsdMethodologyNoteEn: string;
+  currentLocalSpreadRatio: number | null;
+  withdrawFeeUsdt: number;
+  availableBanks: Array<{ slug: string; name: string }>;
+  availableExchanges: Array<{
+    slug: string;
+    name: string;
+    source: 'comparadolar' | 'binance';
+  }>;
+  series: HistoricalPoint[];
+  stats: HistoricalSummaryStats;
+  comparisons: PlatformHistoryComparison[];
+  sources: Record<string, SourceHealth>;
+}
