@@ -804,18 +804,31 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await page.locator('.site-header [data-fin-section="entidades"]').click();
   await expect(page.locator('#section-entidades')).toBeVisible();
 
-  // Verificar orden visual: Catálogo -> Normativa ARCA/BCRA -> Top 10/15 al fondo
+  // Verificar orden visual: Mini nota ARCA -> Catálogo -> Top 10/15 en el medio -> Normativa ARCA/BCRA al fondo
+  const arcaMiniNote = page.locator('#fin-arca-mini-note');
+  await expect(arcaMiniNote).toBeVisible();
+  await expect(arcaMiniNote).toContainText('20 M diarios');
+  await expect(arcaMiniNote).toContainText('50 M mensuales');
+  await expect(arcaMiniNote.locator('a.fin-arca-mini-link')).toHaveAttribute(
+    'href',
+    '#fin-normative-section',
+  );
+
   const sectionOrderOk = await page.evaluate(() => {
+    const mini = document.getElementById('fin-arca-mini-note');
     const ent = document.getElementById('fin-entities-title');
-    const reg = document.getElementById('fin-normative-title');
     const hot = document.getElementById('fin-hot-title');
-    if (!ent || !reg || !hot) return false;
+    const reg = document.getElementById('fin-normative-title');
+    if (!mini || !ent || !hot || !reg) return false;
     return (
       Boolean(
-        ent.compareDocumentPosition(reg) & Node.DOCUMENT_POSITION_FOLLOWING,
+        mini.compareDocumentPosition(ent) & Node.DOCUMENT_POSITION_FOLLOWING,
       ) &&
       Boolean(
-        reg.compareDocumentPosition(hot) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ent.compareDocumentPosition(hot) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ) &&
+      Boolean(
+        hot.compareDocumentPosition(reg) & Node.DOCUMENT_POSITION_FOLLOWING,
       )
     );
   });
@@ -963,6 +976,12 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(
     page.getByRole('heading', { name: 'Top hottest market entities' }),
   ).toBeVisible();
+  await expect(page.locator('#fin-arca-mini-note')).toContainText(
+    'ARS 20M daily',
+  );
+  await expect(page.locator('#fin-arca-mini-note')).toContainText(
+    'ARS 50M monthly',
+  );
   await expect(page.locator('#fin-hot-list')).toContainText('Best route');
   await expect(
     page.locator(

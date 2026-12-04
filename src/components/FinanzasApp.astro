@@ -351,6 +351,21 @@ const t = getFinanzasCopy(locale);
       data-fin-panel="entidades"
       hidden
     >
+      <aside
+        id="fin-arca-mini-note"
+        class="fin-arca-mini-note"
+        role="note"
+        aria-label={t.arcaMiniLead}
+      >
+        <p class="fin-arca-mini-text">
+          <strong>{t.arcaMiniLead}</strong>
+          <span>{t.arcaMiniText}</span>
+        </p>
+        <a href="#fin-normative-section" class="fin-arca-mini-link">
+          {t.arcaMiniLink}
+        </a>
+      </aside>
+
       <section class="fin-card" aria-labelledby="fin-entities-title">
         <div class="fin-section-head">
           <div>
@@ -441,78 +456,6 @@ const t = getFinanzasCopy(locale);
         </div>
       </section>
 
-      <section class="fin-card" aria-labelledby="fin-normative-title">
-        <div class="fin-section-head">
-          <div>
-            <h2 id="fin-normative-title">{t.normativeTitle}</h2>
-            <p class="fin-section-meta" style="margin-top: 4px;">
-              {t.normativeSubtitle}
-            </p>
-          </div>
-          <span id="fin-uva-badge" class="fin-badge" data-tone="accent">
-            {t.normativeUvaLabel} —
-          </span>
-        </div>
-        <div
-          id="fin-regulations-list"
-          class="fin-reg-grid"
-          style="margin-top: 16px;"
-        >
-          <div class="fin-skeleton" aria-hidden="true"></div>
-        </div>
-
-        <aside
-          id="fin-practical-guide"
-          class="fin-guide-box"
-          aria-labelledby="fin-guide-title"
-        >
-          <div class="fin-guide-head">
-            <h3 id="fin-guide-title" class="fin-guide-title">
-              {t.guideTitle}
-            </h3>
-            <span class="fin-badge" data-tone="warning">
-              {t.guideBadge}
-            </span>
-          </div>
-
-          <div class="fin-guide-refs">
-            <div class="fin-guide-ref-card">
-              <span class="fin-guide-ref-label">{t.guideRefMonthlyLabel}</span>
-              <strong class="fin-guide-ref-val fin-num">
-                {t.guideRefMonthlyValue}
-              </strong>
-              <p class="fin-hint">{t.guideRefMonthlyDesc}</p>
-            </div>
-            <div class="fin-guide-ref-card">
-              <span class="fin-guide-ref-label">{t.guideRefDailyLabel}</span>
-              <strong class="fin-guide-ref-val fin-num">
-                {t.guideRefDailyValue}
-              </strong>
-              <p class="fin-hint">{t.guideRefDailyDesc}</p>
-            </div>
-          </div>
-
-          <ul class="fin-guide-list">
-            <li class="fin-guide-item">
-              <strong>{t.guidePoint1Title}</strong>
-              <span>{t.guidePoint1Body}</span>
-            </li>
-            <li class="fin-guide-item">
-              <strong>{t.guidePoint2Title}</strong>
-              <span>{t.guidePoint2Body}</span>
-            </li>
-            <li class="fin-guide-item">
-              <strong>{t.guidePoint3Title}</strong>
-              <span>{t.guidePoint3Body}</span>
-            </li>
-            <li class="fin-guide-item">
-              <strong>{t.guidePoint4Title}</strong>
-              <span>{t.guidePoint4Body}</span>
-            </li>
-          </ul>
-        </aside>
-      </section>
-
       <section class="fin-card fin-hot-section" aria-labelledby="fin-hot-title">
         <div class="fin-section-head">
           <div>
@@ -593,6 +536,82 @@ const t = getFinanzasCopy(locale);
         <p class="fin-hint" style="margin-top: 14px;">
           {t.hotMethodologyNote}
         </p>
+      </section>
+
+      <section
+        id="fin-normative-section"
+        class="fin-card"
+        aria-labelledby="fin-normative-title"
+      >
+        <div class="fin-section-head">
+          <div>
+            <h2 id="fin-normative-title">{t.normativeTitle}</h2>
+            <p class="fin-section-meta" style="margin-top: 4px;">
+              {t.normativeSubtitle}
+            </p>
+          </div>
+          <span id="fin-uva-badge" class="fin-badge" data-tone="accent">
+            {t.normativeUvaLabel} —
+          </span>
+        </div>
+        <div
+          id="fin-regulations-list"
+          class="fin-reg-grid"
+          style="margin-top: 16px;"
+        >
+          <div class="fin-skeleton" aria-hidden="true"></div>
+        </div>
+
+        <aside
+          id="fin-practical-guide"
+          class="fin-guide-box"
+          aria-labelledby="fin-guide-title"
+        >
+          <div class="fin-guide-head">
+            <h3 id="fin-guide-title" class="fin-guide-title">
+              {t.guideTitle}
+            </h3>
+            <span class="fin-badge" data-tone="warning">
+              {t.guideBadge}
+            </span>
+          </div>
+
+          <div class="fin-guide-refs">
+            <div class="fin-guide-ref-card">
+              <span class="fin-guide-ref-label">{t.guideRefMonthlyLabel}</span>
+              <strong class="fin-guide-ref-val fin-num">
+                {t.guideRefMonthlyValue}
+              </strong>
+              <p class="fin-hint">{t.guideRefMonthlyDesc}</p>
+            </div>
+            <div class="fin-guide-ref-card">
+              <span class="fin-guide-ref-label">{t.guideRefDailyLabel}</span>
+              <strong class="fin-guide-ref-val fin-num">
+                {t.guideRefDailyValue}
+              </strong>
+              <p class="fin-hint">{t.guideRefDailyDesc}</p>
+            </div>
+          </div>
+
+          <ul class="fin-guide-list">
+            <li class="fin-guide-item">
+              <strong>{t.guidePoint1Title}</strong>
+              <span>{t.guidePoint1Body}</span>
+            </li>
+            <li class="fin-guide-item">
+              <strong>{t.guidePoint2Title}</strong>
+              <span>{t.guidePoint2Body}</span>
+            </li>
+            <li class="fin-guide-item">
+              <strong>{t.guidePoint3Title}</strong>
+              <span>{t.guidePoint3Body}</span>
+            </li>
+            <li class="fin-guide-item">
+              <strong>{t.guidePoint4Title}</strong>
+              <span>{t.guidePoint4Body}</span>
+            </li>
+          </ul>
+        </aside>
       </section>
     </section>
 
