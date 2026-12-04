@@ -9,6 +9,7 @@ import {
   buildRegulatoryRules,
   filterEntities,
   mergeLiveEntityCatalog,
+  resolvePrimaryRowLimits,
 } from '../src/lib/finanzas/entities-catalog';
 import {
   formatArs,
@@ -513,6 +514,57 @@ test('catálogo de entidades: fusiona fuentes reales, preserva límites personal
     scope: 'offshore',
     monthlyThresholdArs: null,
   });
+  expect(
+    entities.find((e) => e.id === 'kraken')!.arcaReporting.monthlyShortEs,
+  ).toContain('No reporta directo (Exterior)');
+
+  // Primer límite vinculante (Diario / Mensual / Anual) para renglones principales
+  const brubankPrimary = resolvePrimaryRowLimits(brubank, 'es');
+  expect(brubankPrimary.daily.text).toContain('US$ 12.5k');
+  expect(brubankPrimary.monthly).toEqual({
+    text: '$ 50 M (ARCA)',
+    tone: 'arca-50m',
+  });
+
+  const balanzPrimary = resolvePrimaryRowLimits(
+    entities.find((e) => e.id === 'balanz')!,
+    'es',
+  );
+  expect(balanzPrimary.monthly).toEqual({
+    text: '$ 100 M (ARCA)',
+    tone: 'arca-100m',
+  });
+
+  const fiwindPrimary = resolvePrimaryRowLimits(fiwind, 'es');
+  expect(fiwindPrimary.monthly).toEqual({
+    text: 'US$ 4.500 (app)',
+    tone: 'fixed',
+  });
+  expect(fiwindPrimary.annual?.text).toBe('US$ 12.500 (base)');
+
+  const beloPrimary = resolvePrimaryRowLimits(belo, 'es');
+  expect(beloPrimary.daily.text).toContain('US$ 5.000');
+  expect(beloPrimary.monthly).toEqual({
+    text: '$ 50 M (ARCA)',
+    tone: 'arca-50m',
+  });
+  expect(beloPrimary.annual?.text).toContain('US$ 100.000');
+
+  const krakenPrimary = resolvePrimaryRowLimits(
+    entities.find((e) => e.id === 'kraken')!,
+    'es',
+  );
+  expect(krakenPrimary.monthly).toEqual({
+    text: 'Ilimitado (Exterior)',
+    tone: 'arca-offshore',
+  });
+
+  const global66Primary = resolvePrimaryRowLimits(
+    entities.find((e) => e.id === 'global66')!,
+    'es',
+  );
+  expect(global66Primary.monthly.text).toContain('US$ 10.000');
+  expect(global66Primary.monthly.text).toContain('Exterior');
 
   // Descubre dinámicamente proveedores nuevos tanto de ComparaDólar como de CriptoYa
   expect(entities.some((e) => e.slug === 'banco-nuevo-test')).toBe(true);

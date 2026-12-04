@@ -862,7 +862,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
 
   await page.locator('[data-hot-category="all"]').click();
 
-  // Renglones desplegables del catálogo: muestran umbral informativo ARCA antes de desplegar
+  // Renglones desplegables del catálogo: muestran primer límite vinculante (Diario/Mensual/Anual) y horario
   const brubankRow = page.locator(
     '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"]',
   );
@@ -872,29 +872,46 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(brubankRow).not.toHaveAttribute('open', '');
   await expect(binanceRow).not.toHaveAttribute('open', '');
   const brubankSummary = brubankRow.locator('summary.fin-entity-row-summary');
-  await expect(brubankSummary).toContainText('ARCA mensual:');
-  await expect(brubankSummary).toContainText('$ 50 M/mes (PH)');
-  await expect(brubankSummary).toContainText('ARCA diario:');
-  await expect(brubankSummary).toContainText('Sin tope diario');
-  await expect(brubankSummary).not.toContainText('~$ 33,4 M ARS');
-  await expect(brubankSummary).not.toContainText('US$ 100.000 (base)');
+  await expect(brubankSummary).toContainText('Diario:');
+  await expect(brubankSummary).toContainText('~$ 33,4 M ARS');
+  await expect(brubankSummary).toContainText('Mensual:');
+  await expect(brubankSummary).toContainText('$ 50 M (ARCA)');
+  await expect(brubankSummary).toContainText('Anual:');
+  await expect(brubankSummary).toContainText('US$ 100.000 (base)');
+  await expect(brubankSummary).toContainText('24/7');
 
-  // Desplegar y volver a contraer haciendo clic en el renglón: dentro están ARCA y límites operativos
+  // Desplegar: orden limpio ARCA -> Límites completos (sin vacíos not_published) -> Información general
   await brubankSummary.click();
   await expect(brubankRow).toHaveAttribute('open', '');
+  const detailOrderOk = await brubankRow.evaluate((row) => {
+    const arcaBox = row.querySelector('.fin-entity-arca-box');
+    const limitsBox = row.querySelector('.fin-entity-limits-box');
+    const generalBox = row.querySelector('.fin-entity-general-box');
+    if (!arcaBox || !limitsBox || !generalBox) return false;
+    return (
+      Boolean(
+        arcaBox.compareDocumentPosition(limitsBox) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      ) &&
+      Boolean(
+        limitsBox.compareDocumentPosition(generalBox) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    );
+  });
+  expect(detailOrderOk).toBe(true);
   await expect(brubankRow).toContainText(
-    'Umbral informativo ARCA (RG 5699/2025)',
+    'Límites de reporte ARCA (RG 5699/2025)',
   );
+  await expect(brubankRow).toContainText('Límites operativos completos');
+  await expect(brubankRow).toContainText('Información general');
   await expect(brubankRow).toContainText('Comisiones');
-  await expect(brubankRow).toContainText(
-    'Límites operativos propios de la entidad',
-  );
-  await expect(brubankRow).toContainText('~$ 33,4 M ARS');
   await expect(brubankRow).toContainText(
     'Referencia anual base US$ 100.000 (ampliable)',
   );
-  await expect(brubankRow).toContainText('ampliable según perfil');
+  await expect(brubankRow).toContainText('ampliable según cuenta/KYC');
   await expect(brubankRow).toContainText('Sitio oficial: Brubank');
+  await expect(brubankRow).not.toContainText('Semanal');
   await brubankSummary.click();
   await expect(brubankRow).not.toHaveAttribute('open', '');
 
@@ -951,12 +968,17 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
     page.locator(
       '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"] summary.fin-entity-row-summary',
     ),
-  ).toContainText('ARCA monthly:');
+  ).toContainText('Daily:');
   await expect(
     page.locator(
       '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"] summary.fin-entity-row-summary',
     ),
-  ).toContainText('No daily cap');
+  ).toContainText('Monthly:');
+  await expect(
+    page.locator(
+      '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"] summary.fin-entity-row-summary',
+    ),
+  ).toContainText('ARS 50M (ARCA)');
 
   // Volver a español para continuar con el flujo de Histórico
   await page.getByRole('link', { name: 'Español', exact: true }).click();

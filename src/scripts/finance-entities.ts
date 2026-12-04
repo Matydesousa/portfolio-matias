@@ -2,6 +2,7 @@ import type { Locale } from '../i18n/ui';
 import {
   buildArcaReporting,
   filterEntities,
+  resolvePrimaryRowLimits,
 } from '../lib/finanzas/entities-catalog';
 import {
   formatArs,
@@ -616,31 +617,33 @@ export function createEntitiesController(options: {
       locale === 'en' ? arca.monthlyShortEn : arca.monthlyShortEs;
     const arcaDailyText =
       locale === 'en' ? arca.dailyShortEn : arca.dailyShortEs;
-    const arcaMonthlyTone =
-      arca.scope === 'alyc_100m'
-        ? 'arca-100m'
-        : arca.scope === 'offshore'
-          ? 'arca-offshore'
-          : 'arca-50m';
 
+    const primaryLimits = resolvePrimaryRowLimits(entity, locale);
     const limitsCol = el('span', 'fin-entity-row-limits');
-    const monthlyPill = el('span', 'fin-limit-pill');
-    monthlyPill.dataset.limitTone = arcaMonthlyTone;
-    monthlyPill.appendChild(
-      el('span', 'fin-limit-pill-label', t.arcaPillMonthly),
+    const appendPrimaryPill = (label: string, text: string, tone: string) => {
+      const pill = el('span', 'fin-limit-pill');
+      pill.dataset.limitTone = tone;
+      pill.appendChild(el('span', 'fin-limit-pill-label', label));
+      pill.appendChild(el('span', 'fin-limit-pill-val fin-num', text));
+      limitsCol.appendChild(pill);
+    };
+    appendPrimaryPill(
+      t.limitShortDaily,
+      primaryLimits.daily.text,
+      primaryLimits.daily.tone,
     );
-    monthlyPill.appendChild(
-      el('span', 'fin-limit-pill-val fin-num', arcaMonthlyText),
+    appendPrimaryPill(
+      t.limitShortMonthly,
+      primaryLimits.monthly.text,
+      primaryLimits.monthly.tone,
     );
-    limitsCol.appendChild(monthlyPill);
-
-    const dailyPill = el('span', 'fin-limit-pill');
-    dailyPill.dataset.limitTone = 'arca-daily';
-    dailyPill.appendChild(el('span', 'fin-limit-pill-label', t.arcaPillDaily));
-    dailyPill.appendChild(
-      el('span', 'fin-limit-pill-val fin-num', arcaDailyText),
-    );
-    limitsCol.appendChild(dailyPill);
+    if (primaryLimits.annual) {
+      appendPrimaryPill(
+        t.limitShortAnnual,
+        primaryLimits.annual.text,
+        primaryLimits.annual.tone,
+      );
+    }
 
     const metaCol = el('span', 'fin-entity-row-meta');
     if (entity.apiEnriched) {
@@ -705,52 +708,6 @@ export function createEntitiesController(options: {
     arcaBox.append(arcaHead, arcaDetail);
     body.appendChild(arcaBox);
 
-    const metaList = el('dl', 'fin-entity-meta');
-    const addMeta = (label: string, valNode: string | HTMLElement) => {
-      const itemRow = el('div', 'fin-entity-meta-row');
-      const dt = el('dt', undefined, label);
-      const dd = el('dd');
-      if (typeof valNode === 'string') dd.textContent = valNode;
-      else dd.appendChild(valNode);
-      itemRow.append(dt, dd);
-      metaList.appendChild(itemRow);
-    };
-
-    addMeta(
-      t.entitiesFieldCommissions,
-      locale === 'en' ? entity.commissionsEn : entity.commissionsEs,
-    );
-    if (entity.networkWithdrawFees) {
-      const feeSummary = Object.entries(entity.networkWithdrawFees)
-        .slice(0, 5)
-        .map(([net, fee]) => `${net}: ${fee} USDT`)
-        .join(' · ');
-      addMeta('USDT /api/fees', feeSummary);
-    }
-    addMeta(
-      t.entitiesFieldConditions,
-      locale === 'en' ? entity.conditionsEn : entity.conditionsEs,
-    );
-    addMeta(
-      t.entitiesFieldVerification,
-      locale === 'en' ? entity.verificationEn : entity.verificationEs,
-    );
-
-    const safeSrc = sanitizeExternalUrl(entity.sourceUrl);
-    if (safeSrc) {
-      const srcLink = el('a', 'fin-ext-link', entity.sourceName);
-      srcLink.href = safeSrc;
-      srcLink.target = '_blank';
-      srcLink.rel = 'noopener noreferrer';
-      addMeta(t.entitiesFieldSource, srcLink);
-    } else {
-      addMeta(t.entitiesFieldSource, entity.sourceName);
-    }
-    addMeta(
-      t.entitiesFieldUpdated,
-      formatBuenosAiresDateTime(entity.updatedAt),
-    );
-
     const limitsBox = el('div', 'fin-entity-limits-box');
     const limitsHeading = el(
       'p',
@@ -759,19 +716,24 @@ export function createEntitiesController(options: {
     );
     const limitsNote = el('p', 'fin-hint', t.entitiesLimitsExpandableNote);
     const limitsGrid = el('dl', 'fin-limits-grid fin-limits-grid--2col');
-    const limitRows: Array<[string, LimitField]> = [
-      [t.limitPerOp, entity.limits.perOperation],
-      [t.limitDaily, entity.limits.daily],
-      [t.limitWeekly, entity.limits.weekly],
-      [t.limitMonthly, entity.limits.monthly],
-      [t.limitAnnual, entity.limits.annual],
-      [t.limitDeposits, entity.limits.deposits],
-      [t.limitWithdrawals, entity.limits.withdrawals],
-      [t.limitTransfers, entity.limits.transfers],
-      [t.limitConversions, entity.limits.conversions],
+    const limitRows: Array<{
+      label: string;
+      field: LimitField;
+      always?: boolean;
+    }> = [
+      { label: t.limitDaily, field: entity.limits.daily, always: true },
+      { label: t.limitMonthly, field: entity.limits.monthly, always: true },
+      { label: t.limitAnnual, field: entity.limits.annual },
+      { label: t.limitPerOp, field: entity.limits.perOperation },
+      { label: t.limitWeekly, field: entity.limits.weekly },
+      { label: t.limitDeposits, field: entity.limits.deposits },
+      { label: t.limitWithdrawals, field: entity.limits.withdrawals },
+      { label: t.limitTransfers, field: entity.limits.transfers },
+      { label: t.limitConversions, field: entity.limits.conversions },
     ];
 
-    for (const [label, field] of limitRows) {
+    for (const { label, field, always } of limitRows) {
+      if (!always && field.status === 'not_published') continue;
       const item = el('div', 'fin-limit-row');
       const dt = el('dt', 'fin-limit-dt');
       dt.appendChild(el('span', undefined, label));
@@ -790,7 +752,68 @@ export function createEntitiesController(options: {
     }
 
     limitsBox.append(limitsHeading, limitsNote, limitsGrid);
-    body.append(metaList, limitsBox);
+
+    const generalBox = el('div', 'fin-entity-general-box');
+    generalBox.appendChild(
+      el('p', 'fin-entity-section-title', t.entitiesGeneralHeading),
+    );
+    const metaList = el('dl', 'fin-entity-meta fin-entity-meta--compact');
+    const addMeta = (label: string, valNode: string | HTMLElement) => {
+      const itemRow = el('div', 'fin-entity-meta-row');
+      const dt = el('dt', undefined, label);
+      const dd = el('dd');
+      if (typeof valNode === 'string') dd.textContent = valNode;
+      else dd.appendChild(valNode);
+      itemRow.append(dt, dd);
+      metaList.appendChild(itemRow);
+    };
+
+    const commText =
+      locale === 'en' ? entity.commissionsEn : entity.commissionsEs;
+    if (entity.networkWithdrawFees) {
+      const feeSummary = Object.entries(entity.networkWithdrawFees)
+        .slice(0, 4)
+        .map(([net, fee]) => `${net}: ${fee} USDT`)
+        .join(' · ');
+      const commWrap = el('span');
+      commWrap.appendChild(document.createTextNode(`${commText} `));
+      commWrap.appendChild(
+        el('span', 'fin-entity-fees-inline fin-num', `(${feeSummary})`),
+      );
+      addMeta(t.entitiesFieldCommissions, commWrap);
+    } else {
+      addMeta(t.entitiesFieldCommissions, commText);
+    }
+
+    addMeta(
+      t.entitiesFieldConditions,
+      locale === 'en' ? entity.conditionsEn : entity.conditionsEs,
+    );
+    addMeta(
+      t.entitiesFieldVerification,
+      locale === 'en' ? entity.verificationEn : entity.verificationEs,
+    );
+
+    const sourceWrap = el('span', 'fin-entity-source-inline');
+    const safeSrc = sanitizeExternalUrl(entity.sourceUrl);
+    if (safeSrc) {
+      const srcLink = el('a', 'fin-ext-link', entity.sourceName);
+      srcLink.href = safeSrc;
+      srcLink.target = '_blank';
+      srcLink.rel = 'noopener noreferrer';
+      sourceWrap.appendChild(srcLink);
+    } else {
+      sourceWrap.appendChild(document.createTextNode(entity.sourceName));
+    }
+    sourceWrap.appendChild(
+      document.createTextNode(
+        ` · ${formatBuenosAiresDateTime(entity.updatedAt)}`,
+      ),
+    );
+    addMeta(t.entitiesFieldSourceUpdated, sourceWrap);
+
+    generalBox.appendChild(metaList);
+    body.append(limitsBox, generalBox);
     row.append(summary, body);
     return row;
   };

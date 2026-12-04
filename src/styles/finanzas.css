@@ -1277,10 +1277,10 @@
 }
 
 .fin-entity-row-body {
-  padding: 14px 16px 16px;
+  padding: 12px 14px 14px;
   border-top: 1px solid var(--line);
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .fin-entity-row-actions {
@@ -1390,31 +1390,68 @@
   font-size: 0.8125rem;
 }
 
+.fin-entity-meta--compact {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+}
+
 .fin-entity-meta-row {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
   gap: 8px;
+  min-width: 0;
+}
+
+.fin-entity-meta--compact .fin-entity-meta-row {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid #26355075;
+  background: #09122280;
 }
 
 .fin-entity-meta-row dt {
   color: var(--muted);
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
 .fin-entity-meta-row dd {
   margin: 0;
   color: var(--text);
+  line-height: 1.4;
   overflow-wrap: anywhere;
+}
+
+.fin-entity-fees-inline {
+  color: #cfe0fb;
+  font-size: 0.75rem;
+}
+
+.fin-entity-general-box {
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+
+.fin-entity-section-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--muted);
 }
 
 .fin-entity-arca-box {
   min-width: 0;
-  padding: 11px 13px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--fin-warning-border);
   background: var(--fin-warning-bg);
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 
 .fin-entity-arca-box[data-arca-scope='alyc_100m'] {
@@ -1467,10 +1504,10 @@
 
 .fin-entity-limits-box {
   margin: 0;
-  padding-top: 12px;
+  padding-top: 10px;
   border-top: 1px solid var(--line);
   display: grid;
-  gap: 10px;
+  gap: 8px;
 }
 
 .fin-entity-limits-title {
@@ -1483,7 +1520,7 @@
 .fin-limits-grid {
   margin: 0;
   display: grid;
-  gap: 8px;
+  gap: 7px;
 }
 
 .fin-limits-grid--2col {
@@ -1491,12 +1528,13 @@
 }
 
 .fin-limit-row {
-  padding: 9px 11px;
+  min-width: 0;
+  padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid #26355099;
   background: #091222a6;
   display: grid;
-  gap: 4px;
+  gap: 3px;
 }
 
 .fin-limit-dt {
@@ -1514,6 +1552,7 @@
   margin: 0;
   font-size: 0.8125rem;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
 /* Normativa ARCA y BCRA */
@@ -1662,7 +1701,8 @@
     grid-column: 2;
     justify-content: flex-start;
   }
-  .fin-limits-grid--2col {
+  .fin-limits-grid--2col,
+  .fin-entity-meta--compact {
     grid-template-columns: minmax(0, 1fr);
   }
 }

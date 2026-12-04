@@ -82,9 +82,9 @@ export function buildArcaReporting(
       dailyShortEs: 'Sin tope diario',
       dailyShortEn: 'No daily cap',
       detailEs:
-        'Régimen informativo ARCA RG 5699/2025 para ALyCs y agentes bursátiles: reporte automático desde $ 100.000.000/mes en tenencias u operaciones (Personas Humanas; $ 30.000.000/mes Personas Jurídicas). ARCA NO fija un tope diario. Si fondeás desde banco o billetera local, ese movimiento también computa en el umbral mensual de $ 50.000.000 de tu banco/PSP. Es un umbral informativo: no exime impuestos ni impide pedidos de origen de fondos (UIF/Compliance).',
+        'RG 5699/2025 (ALyC): reporte desde $ 100 M/mes en tenencias u operaciones (PH; $ 30 M/mes PJ), sin tope diario. Fondeos desde banco o billetera local computan en el umbral de $ 50 M de esa entidad; no exime impuestos ni controles UIF.',
       detailEn:
-        'ARCA RG 5699/2025 reporting rule for local brokers (ALyCs): automatic reporting starts at ARS 100,000,000/month in holdings or volume for individuals (ARS 30,000,000/month for entities). ARCA sets NO daily reporting cap. Funding from a local bank/wallet still counts toward that bank/PSP ARS 50M monthly threshold. This is a reporting threshold, not a tax exemption or immunity from AML checks.',
+        'RG 5699/2025 (Broker): reporting starts at ARS 100M/mo in holdings or volume (Ind.; ARS 30M PJ), with no daily cap. Transfers from a local bank/wallet still count toward that bank’s ARS 50M threshold.',
     };
   }
 
@@ -100,9 +100,9 @@ export function buildArcaReporting(
       dailyShortEs: 'Sin tope diario',
       dailyShortEn: 'No daily cap',
       detailEs:
-        'Plataforma cripto con operatoria en Argentina / registro PSAV CNV (RG 994/2024 y RG 1172/2026) y rieles ARS: referencia informativa ARCA RG 5699/2025 desde $ 50.000.000/mes en ingresos, egresos o saldo final (Personas Humanas; $ 30.000.000/mes PJ). ARCA NO fija un tope diario. No es una exención impositiva ni impide que la entidad pida respaldo de fondos (UIF/Compliance) por montos menores.',
+        'PSAV con operatoria local (CNV RG 994/2024 · RG 1172/2026): referencia ARCA desde $ 50 M/mes en ingresos, egresos o saldo (PH; $ 30 M/mes PJ), sin tope diario. No exime Ganancias ni pedidos UIF por montos menores.',
       detailEn:
-        'Crypto platform operating locally / registered as a CNV PSAV (RG 994/2024 & RG 1172/2026) with ARS rails: ARCA RG 5699/2025 reporting reference starts at ARS 50,000,000/month in inflows, outflows, or closing balance (individuals; ARS 30M for entities). ARCA sets NO daily reporting cap. It is not a tax exemption and does not prevent KYC/source-of-funds checks below that threshold.',
+        'Local crypto/PSAV platform (CNV RG 994/2024 · RG 1172/2026): ARCA threshold from ARS 50M/mo across inflows, outflows, or balance (Ind.; ARS 30M PJ), with no daily cap or tax exemption.',
     };
   }
 
@@ -115,9 +115,9 @@ export function buildArcaReporting(
       dailyShortEs: 'Sin tope diario',
       dailyShortEn: 'No daily cap',
       detailEs:
-        'Plataforma global con rieles locales ARS (CBU/CVU/PSP socio en Argentina): todo movimiento que pasa por el proveedor local computa dentro del umbral informativo ARCA RG 5699/2025 de $ 50.000.000/mes (PH; $ 30.000.000/mes PJ). ARCA NO fija un tope diario. No exime Ganancias/Bienes Personales ni controles UIF/Compliance.',
+        'App global con riel ARS local (CBU/CVU/PSP socio): el tramo en pesos computa en el umbral ARCA de $ 50 M/mes (PH; $ 30 M/mes PJ), sin tope diario. No exime impuestos ni respaldo UIF.',
       detailEn:
-        'Global wallet using local Argentine ARS rails (CBU/CVU/PSP partners): transfers routed via local Argentine rails count toward the ARS 50,000,000/month ARCA RG 5699/2025 reporting threshold (individuals; ARS 30M entities). ARCA sets NO daily reporting cap and thresholds do not exempt taxes or AML checks.',
+        'Global wallet with local ARS rails (CBU/CVU partners): ARS flows count toward the ARS 50M/mo ARCA threshold (Ind.; ARS 30M PJ), with no daily cap or tax exemption.',
     };
   }
 
@@ -125,14 +125,14 @@ export function buildArcaReporting(
     return {
       scope: 'offshore',
       monthlyThresholdArs: null,
-      monthlyShortEs: 'Exterior (sin RG local)',
-      monthlyShortEn: 'Offshore (no local RG)',
+      monthlyShortEs: 'No reporta directo (Exterior)',
+      monthlyShortEn: 'No direct report (Offshore)',
       dailyShortEs: 'Aplica al banco AR',
       dailyShortEn: 'Applies to AR bank',
       detailEs:
-        'Entidad radicada en el exterior sin reporte automático directo bajo RG 5699/2025 de ARCA. Sin embargo, cualquier ingreso o retiro que toque un banco, billetera o PSAV argentino (incluidas transferencias P2P locales) computa en el umbral mensual de $ 50.000.000 de esa entidad local. Tampoco exime tributos por residencia fiscal (Ganancias / Bienes Personales) ni acuerdos de intercambio internacional (CRS).',
+        'Plataforma del exterior sin reporte directo RG 5699/2025. Al ingresar o retirar por banco, PSP o P2P en Argentina, ese tramo sí computa en el tope mensual ($ 50 M) de la cuenta local; aplican residencia fiscal y acuerdos CRS.',
       detailEn:
-        'Foreign-domiciled platform not directly subject to ARCA RG 5699/2025 local reporting. However, any fiat flow touching an Argentine bank, PSP, or local PSAV (including local P2P rails) counts toward that local provider’s ARS 50,000,000/month threshold. Offshore status does not waive tax residence obligations or international CRS reporting.',
+        'Offshore platform outside direct ARCA RG 5699/2025 reporting. Any fiat flow touching an Argentine bank, PSP, or local P2P rail still counts toward that local entity’s ARS 50M monthly threshold (plus tax residence / CRS).',
     };
   }
 
@@ -144,9 +144,9 @@ export function buildArcaReporting(
     dailyShortEs: 'Sin tope diario',
     dailyShortEn: 'No daily cap',
     detailEs:
-      'Entidad bancaria o billetera (PSP) regulada en Argentina: bajo ARCA RG 5699/2025 informa mensualmente cuando ingresos, egresos o saldo final alcanzan $ 50.000.000/mes (Personas Humanas; $ 30.000.000/mes PJ; extracciones en efectivo desde $ 10.000.000/mes; plazos fijos desde $ 100.000.000/mes). ARCA NO fija un tope diario. Es un umbral de reporte informativo, no exime impuestos ni impide que la entidad pida origen de fondos antes.',
+      'RG 5699/2025 (banco/PSP local): reporte desde $ 50 M/mes en ingresos, egresos o saldo (PH; $ 30 M/mes PJ; $ 10 M/mes efectivo; $ 100 M/mes plazos fijos), sin tope diario. Es informativo: no exime impuestos ni evita pedidos UIF.',
     detailEn:
-      'Regulated Argentine bank or PSP wallet: under ARCA RG 5699/2025, monthly reporting triggers at ARS 50,000,000/month across inflows, outflows, or closing balance (individuals; ARS 30M legal entities; ARS 10M cash withdrawals; ARS 100M time deposits). ARCA sets NO daily reporting cap. This is a reporting threshold, not a tax exemption.',
+      'RG 5699/2025 (local bank/PSP): reporting from ARS 50M/mo across inflows, outflows, or balance (Ind.; ARS 30M PJ; ARS 10M cash; ARS 100M time deposits), with no daily cap or tax exemption.',
   };
 }
 
@@ -3345,4 +3345,114 @@ export function filterEntities(
 
     return true;
   });
+}
+
+const APP_MONTHLY_BELOW_ARCA_IDS = new Set([
+  'fiwind',
+  'astropay',
+  'takenos',
+  'wallbit',
+  'cryptomkt',
+  'grabrfi',
+  'vitawallet',
+]);
+
+export type PrimaryLimitTone =
+  'arca-50m' | 'arca-100m' | 'arca-offshore' | 'fixed' | 'unlimited' | 'kyc';
+
+export interface PrimaryLimitPill {
+  text: string;
+  tone: PrimaryLimitTone;
+}
+
+export interface PrimaryRowLimits {
+  daily: PrimaryLimitPill;
+  monthly: PrimaryLimitPill;
+  annual: PrimaryLimitPill | null;
+}
+
+function limitToneFromField(
+  field: LimitField,
+  text: string,
+): 'fixed' | 'unlimited' | 'kyc' {
+  if (/ilimitado|unlimited/i.test(text)) return 'unlimited';
+  if (field.status === 'documented' || field.status === 'api_live') {
+    return 'fixed';
+  }
+  return 'kyc';
+}
+
+export function resolvePrimaryRowLimits(
+  entity: EntityRecord,
+  locale: 'es' | 'en',
+): PrimaryRowLimits {
+  const dailyText =
+    (locale === 'en'
+      ? entity.limits.daily.shortEn
+      : entity.limits.daily.shortEs) ||
+    (locale === 'en' ? 'Per profile' : 'Según perfil');
+  const daily: PrimaryLimitPill = {
+    text: dailyText,
+    tone: limitToneFromField(entity.limits.daily, dailyText),
+  };
+
+  const arca =
+    entity.arcaReporting ??
+    buildArcaReporting(
+      entity.id,
+      entity.kind,
+      entity.supportedCurrencies.includes('ARS'),
+    );
+  const opShort =
+    (locale === 'en'
+      ? entity.limits.monthly.shortEn
+      : entity.limits.monthly.shortEs) ?? '';
+
+  let monthly: PrimaryLimitPill;
+  if (arca.scope === 'offshore') {
+    if (!opShort || /ilimitado|unlimited/i.test(opShort)) {
+      monthly = {
+        text: locale === 'en' ? 'Unlimited (Offshore)' : 'Ilimitado (Exterior)',
+        tone: 'arca-offshore',
+      };
+    } else {
+      const cleanShort = opShort.replace(/\s*\(base\)\s*/i, '').trim();
+      monthly = {
+        text: `${cleanShort} (${locale === 'en' ? 'Offshore' : 'Exterior'})`,
+        tone: limitToneFromField(entity.limits.monthly, opShort),
+      };
+    }
+  } else if (
+    APP_MONTHLY_BELOW_ARCA_IDS.has(entity.id.toLowerCase()) &&
+    opShort
+  ) {
+    const cleanShort = opShort.replace(/\s*\(base\)\s*/i, '').trim();
+    monthly = {
+      text: `${cleanShort} (app)`,
+      tone: 'fixed',
+    };
+  } else if (arca.scope === 'alyc_100m') {
+    monthly = {
+      text: locale === 'en' ? 'ARS 100M (ARCA)' : '$ 100 M (ARCA)',
+      tone: 'arca-100m',
+    };
+  } else {
+    monthly = {
+      text: locale === 'en' ? 'ARS 50M (ARCA)' : '$ 50 M (ARCA)',
+      tone: 'arca-50m',
+    };
+  }
+
+  const anShort =
+    locale === 'en'
+      ? entity.limits.annual.shortEn
+      : entity.limits.annual.shortEs;
+  const annual: PrimaryLimitPill | null = anShort
+    ? {
+        text: anShort,
+        tone: limitToneFromField(entity.limits.annual, anShort),
+      }
+    : null;
+
+  return { daily, monthly, annual };
 }
