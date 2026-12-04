@@ -249,81 +249,115 @@ function createMockEntities(): EntitiesCatalogSnapshot {
 }
 
 function createMockHistory(
-  range: '24h' | '7d' | '15d' | '30d' = '30d',
+  mode: '24h' | '30d' | 'forecast24h' = '24h',
   capitalArs = 1_000_000,
 ): HistoricalSnapshot {
   const now = Date.parse('2026-12-04T18:00:00.000Z');
   const h = 3600 * 1000;
   const series = [
     {
-      timestamp: new Date(now - 24 * h).toISOString(),
-      epochMs: now - 24 * h,
+      timestamp: new Date(now - 2 * h).toISOString(),
+      epochMs: now - 2 * h,
+      dateAr: '2026-12-04',
       usdOficialAsk: null,
       usdOficialBid: null,
-      usdtArsBid: 1740,
-      usdtArsAsk: 1755,
-      usdtUsdAsk: 1.0,
-      usdtUsdEstimatedLocalAsk: null,
+      usdtArsBid: 1735,
+      usdtArsAsk: 1752,
+      usdtUsdAsk: 1.062,
       gapPct: null,
       profitPct: null,
       profitArs: null,
-      estimatedLocalProfitPct: null,
-      estimatedLocalProfitArs: null,
       isContemporaneous: false,
       missingLegs: ['usd_oficial' as const],
     },
     {
-      timestamp: new Date(now - 12 * h).toISOString(),
-      epochMs: now - 12 * h,
-      usdOficialAsk: 1620,
-      usdOficialBid: 1595,
-      usdtArsBid: 1750,
+      timestamp: new Date(now - 1 * h).toISOString(),
+      epochMs: now - 1 * h,
+      dateAr: '2026-12-04',
+      usdOficialAsk: 1645,
+      usdOficialBid: 1605,
+      usdtArsBid: 1752,
       usdtArsAsk: 1765,
-      usdtUsdAsk: 1.0,
-      usdtUsdEstimatedLocalAsk: 1.05,
-      gapPct: 8.02,
-      profitPct: 8.02,
-      profitArs: (capitalArs * 8.02) / 100,
-      estimatedLocalProfitPct: 2.88,
-      estimatedLocalProfitArs: (capitalArs * 2.88) / 100,
+      usdtUsdAsk: 1.058,
+      gapPct: 6.5,
+      profitPct: 0.67,
+      profitArs: (capitalArs * 0.67) / 100,
       isContemporaneous: true,
       missingLegs: [],
     },
     {
       timestamp: new Date(now).toISOString(),
       epochMs: now,
-      usdOficialAsk: 1630,
+      dateAr: '2026-12-04',
+      usdOficialAsk: 1645,
       usdOficialBid: 1605,
-      usdtArsBid: 1760,
-      usdtArsAsk: 1775,
-      usdtUsdAsk: 0.9995,
-      usdtUsdEstimatedLocalAsk: 1.0495,
-      gapPct: 7.98,
-      profitPct: 8.03,
-      profitArs: (capitalArs * 8.03) / 100,
-      estimatedLocalProfitPct: 2.89,
-      estimatedLocalProfitArs: (capitalArs * 2.89) / 100,
+      usdtArsBid: 1755,
+      usdtArsAsk: 1768,
+      usdtUsdAsk: 1.056,
+      gapPct: 6.69,
+      profitPct: 1.03,
+      profitArs: (capitalArs * 1.03) / 100,
       isContemporaneous: true,
       missingLegs: [],
     },
   ];
 
+  const hourlyPoints = [4, 8, 12, 16, 20, 24].map((offsetHours) => ({
+    epochMs: now + offsetHours * h,
+    timestamp: new Date(now + offsetHours * h).toISOString(),
+    offsetHours,
+    expectedProfitPct: 0.88,
+    lowProfitPct: 0.35,
+    highProfitPct: 1.41,
+    expectedProfitArs: (capitalArs * 0.88) / 100,
+    lowProfitArs: (capitalArs * 0.35) / 100,
+    highProfitArs: (capitalArs * 1.41) / 100,
+    expectedUsdAsk: 1645,
+    expectedUsdtUsdAsk: 1.057,
+    expectedUsdtArsBid: 1754,
+  }));
+
   return {
     fetchedAt: new Date(now).toISOString(),
-    range,
+    mode,
     capitalArs,
     selectedBank: 'brubank-ultra',
-    selectedExchange: 'fiwind-cripto',
-    usdtUsdSource: 'kraken',
-    usdtUsdMethodologyNoteEs: 'Serie histórica USDT/USD de Kraken OHLC (1h).',
-    usdtUsdMethodologyNoteEn:
-      'USDT/USD historical series from Kraken OHLC (1h).',
-    currentLocalSpreadRatio: 1.05,
-    withdrawFeeUsdt: 0,
+    selectedExchange: 'fiwind',
+    collectionStatus: {
+      intradaySamplesCount: 3,
+      completedDaysCount: 1,
+      totalDaysCount: 2,
+      targetDays: 30,
+      lastSampleAt: new Date(now).toISOString(),
+      storageMode: 'kv',
+    },
+    overview: {
+      daily24h: {
+        avgProfitPct: 0.85,
+        avgProfitArs: (capitalArs * 0.85) / 100,
+        maxProfitPct: 1.03,
+        positivePct: 100,
+        observations: 2,
+      },
+      monthly30d: {
+        avgProfitPct: 0.72,
+        avgProfitArs: (capitalArs * 0.72) / 100,
+        maxProfitPct: 1.03,
+        positivePct: 85,
+        observations: 2,
+      },
+      forecast24h: {
+        expectedProfitPct: 0.88,
+        expectedProfitArs: (capitalArs * 0.88) / 100,
+        lowProfitPct: 0.35,
+        highProfitPct: 1.41,
+        positiveProbabilityPct: 92,
+        trend: 'rising',
+        confidence: 'medium',
+      },
+    },
     availableBanks: [{ slug: 'brubank-ultra', name: 'Brubank' }],
-    availableExchanges: [
-      { slug: 'fiwind-cripto', name: 'Fiwind', source: 'comparadolar' },
-    ],
+    availableExchanges: [{ slug: 'fiwind', name: 'Fiwind' }],
     series,
     stats: {
       totalSlots: 3,
@@ -332,41 +366,55 @@ function createMockHistory(
       missingUsdtArsSlots: 0,
       missingUsdtUsdSlots: 0,
       coveragePct: 66.7,
-      avgProfitPct: 8.025,
-      maxProfitPct: 8.03,
+      avgProfitPct: 0.85,
+      maxProfitPct: 1.03,
       maxProfitAt: new Date(now).toISOString(),
-      minProfitPct: 8.02,
-      minProfitAt: new Date(now - 12 * h).toISOString(),
+      minProfitPct: 0.67,
+      minProfitAt: new Date(now - 1 * h).toISOString(),
       positiveObservations: 2,
       positivePct: 100,
-      avgGapPct: 8.0,
-      latestGapPct: 7.98,
-      avgProfitArs: (capitalArs * 8.025) / 100,
-      maxProfitArs: (capitalArs * 8.03) / 100,
+      avgGapPct: 6.595,
+      latestGapPct: 6.69,
+      avgProfitArs: (capitalArs * 0.85) / 100,
+      maxProfitArs: (capitalArs * 1.03) / 100,
+    },
+    forecast: {
+      hasEnoughData: true,
+      expectedProfitPct: 0.88,
+      expectedProfitArs: (capitalArs * 0.88) / 100,
+      lowProfitPct: 0.35,
+      highProfitPct: 1.41,
+      lowProfitArs: (capitalArs * 0.35) / 100,
+      highProfitArs: (capitalArs * 1.41) / 100,
+      positiveProbabilityPct: 92,
+      trend: 'rising',
+      confidence: 'medium',
+      samplesUsed: 3,
+      daysUsed: 2,
+      bestWindowArt: {
+        label: '12:00–16:00 ART',
+        avgProfitPct: 0.91,
+        samples: 2,
+      },
+      hourlyPoints,
     },
     comparisons: [
       {
         bankSlug: 'brubank-ultra',
         bankName: 'Brubank',
-        exchangeSlug: 'fiwind-cripto',
+        exchangeSlug: 'fiwind',
         exchangeName: 'Fiwind',
         validObservations: 2,
         coveragePct: 66.7,
-        avgUsdAsk: 1625,
-        avgUsdtArsBid: 1755,
-        avgGapPct: 8.0,
-        avgProfitPct: 8.025,
-        maxProfitPct: 8.03,
+        avgUsdAsk: 1645,
+        avgUsdtUsdAsk: 1.057,
+        avgUsdtArsBid: 1753.5,
+        avgGapPct: 6.595,
+        avgProfitPct: 0.85,
+        maxProfitPct: 1.03,
         positivePct: 100,
       },
     ],
-    sources: {
-      usdOficialHistory: {
-        ok: true,
-        status: 'live',
-        updatedAt: new Date(now).toISOString(),
-      },
-    },
   };
 }
 
@@ -780,7 +828,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
-  let lastRange = '30d';
+  let lastMode = '24h';
   await page.route('**/api/finanzas/snapshot*', (route) =>
     route.fulfill({
       status: 200,
@@ -797,12 +845,14 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   );
   await page.route('**/api/finanzas/history*', (route) => {
     const url = new URL(route.request().url());
-    lastRange = url.searchParams.get('range') ?? '30d';
+    lastMode = url.searchParams.get('mode') ?? '24h';
     const cap = Number(url.searchParams.get('capital')) || 1_000_000;
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockHistory(lastRange as '30d', cap)),
+      body: JSON.stringify(
+        createMockHistory(lastMode as '24h' | '30d' | 'forecast24h', cap),
+      ),
     });
   });
 
@@ -997,13 +1047,18 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await page.waitForLoadState('load');
   await expect(page.locator('#fin-hot-list')).toContainText('#1');
 
-  // Cambiar a Histórico
+  // Cambiar a Histórico: vista Diaria (24 h), Mensual (30 d) y Estimativa (+24 h)
   await page.locator('.site-header [data-fin-section="historico"]').click();
   await expect(page.locator('#section-historico')).toBeVisible();
-  await expect(page.locator('#fin-history-kpis')).toContainText('8,03 %');
-  await expect(page.locator('#fin-history-alerts')).toContainText('Kraken');
+  const overview = page.locator('#fin-history-overview');
+  await expect(overview).toContainText('Estadística Diaria (24 h)');
+  await expect(overview).toContainText('Estadística Mensual (30 d)');
+  await expect(overview).toContainText('Estimativa próximas 24 h');
+  await expect(overview).toContainText('2/30 días reales acumulados');
+  await expect(page.locator('#fin-history-kpis')).toContainText('1,03 %');
+  await expect(page.locator('#fin-history-alerts')).toContainText('KV');
   await expect(page.locator('#fin-history-alerts')).toContainText(
-    'Datos faltantes detectados',
+    'Tramos sin cotización simultánea',
   );
   await expect(page.locator('#fin-chart-quotes svg')).toBeVisible();
   await expect(page.locator('#fin-chart-usdtusd svg')).toBeVisible();
@@ -1012,13 +1067,20 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
     'Brubank → Fiwind',
   );
 
-  // Filtro temporal 7d y toggle de estimación
-  await page.locator('[data-history-range="7d"]').click();
-  await expect.poll(() => lastRange).toBe('7d');
-  await page.locator('#fin-hist-estimate').check();
-  await expect(page.locator('#fin-chart-usdtusd')).toContainText(
-    'Est. spread local',
+  // Cambiar a Mensual (30 d) y Estimativa (+24 h)
+  await page.locator('[data-history-mode="30d"]').click();
+  await expect.poll(() => lastMode).toBe('30d');
+  await expect(page.locator('#fin-history-alerts')).toContainText(
+    '2/30 día(s) acumulados',
   );
+
+  await page.locator('[data-history-mode="forecast24h"]').click();
+  await expect.poll(() => lastMode).toBe('forecast24h');
+  await expect(page.locator('#fin-history-kpis')).toContainText('+0,88 %');
+  await expect(page.locator('#fin-history-kpis')).toContainText(
+    '12:00–16:00 ART',
+  );
+  await expect(page.locator('#fin-chart-profit svg')).toBeVisible();
 
   // Responsive sin desbordamiento en Histórico
   for (const width of [320, 390, 1440]) {
@@ -1036,4 +1098,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
     page.getByRole('heading', { name: 'Market Finance' }),
   ).toBeVisible();
   await expect(page.locator('#section-historico')).toBeVisible();
+  await expect(page.locator('#fin-history-overview')).toContainText(
+    'Next 24h Forecast',
+  );
 });

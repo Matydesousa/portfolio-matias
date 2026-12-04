@@ -12,8 +12,19 @@ export interface WorkerScheduledEvent {
   scheduledTime: number;
 }
 
+export interface KVNamespaceLike {
+  get(key: string, type?: 'text' | 'json'): Promise<unknown>;
+  put(
+    key: string,
+    value: string,
+    options?: { expirationTtl?: number },
+  ): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
 export interface WorkerEnv {
   ASSETS: AssetFetcher;
+  FINANZAS_HISTORY?: KVNamespaceLike;
   FINANZAS_PASSWORD?: string;
   FINANZAS_SESSION_SECRET?: string;
   FINANZAS_SESSION_TTL_SECONDS?: string;

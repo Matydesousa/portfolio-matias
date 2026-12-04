@@ -621,34 +621,26 @@ const t = getFinanzasCopy(locale);
               <button
                 type="button"
                 class="fin-chip"
-                data-history-range="24h"
-                aria-pressed="false"
-              >
-                {t.historyRange24h}
-              </button>
-              <button
-                type="button"
-                class="fin-chip"
-                data-history-range="7d"
-                aria-pressed="false"
-              >
-                {t.historyRange7d}
-              </button>
-              <button
-                type="button"
-                class="fin-chip"
-                data-history-range="15d"
-                aria-pressed="false"
-              >
-                {t.historyRange15d}
-              </button>
-              <button
-                type="button"
-                class="fin-chip"
-                data-history-range="30d"
+                data-history-mode="24h"
                 aria-pressed="true"
               >
-                {t.historyRange30d}
+                {t.historyMode24h}
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-history-mode="30d"
+                aria-pressed="false"
+              >
+                {t.historyMode30d}
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-history-mode="forecast24h"
+                aria-pressed="false"
+              >
+                {t.historyModeForecast}
               </button>
             </div>
           </div>
@@ -666,10 +658,12 @@ const t = getFinanzasCopy(locale);
           <div class="fin-filter-field">
             <label for="fin-hist-exchange">{t.historyExchangeLabel}</label>
             <select id="fin-hist-exchange">
-              <option value="fiwind-cripto">Fiwind</option>
-              <option value="belo">Belo</option>
+              <option value="fiwind">Fiwind</option>
               <option value="lemoncash">Lemon Cash</option>
-              <option value="binance">Binance (Spot)</option>
+              <option value="belo">Belo</option>
+              <option value="ripio">Ripio</option>
+              <option value="buenbit">Buenbit</option>
+              <option value="bitso">Bitso</option>
             </select>
           </div>
 
@@ -689,12 +683,11 @@ const t = getFinanzasCopy(locale);
           </div>
         </div>
 
-        <div style="margin-top: 12px;">
-          <label class="fin-checkbox-line">
-            <input id="fin-hist-estimate" type="checkbox" />
-            <span>{t.historyEstimateToggle}</span>
-          </label>
-        </div>
+        <div
+          id="fin-history-overview"
+          class="fin-history-overview"
+          style="margin-top: 16px;"
+        ></div>
 
         <div
           id="fin-history-alerts"

@@ -224,26 +224,130 @@ export interface EntitiesCatalogSnapshot {
   sources: Record<string, SourceHealth>;
 }
 
-/* ---------------- ANÁLISIS HISTÓRICO ---------------- */
+/* ---------------- ANÁLISIS HISTÓRICO REAL Y ESTIMACIÓN ---------------- */
 
-export type HistoryRange = '24h' | '7d' | '15d' | '30d';
+export type HistoryMode = '24h' | '30d' | 'forecast24h';
+export type HistoryRange = HistoryMode;
 
 export type HistoryMissingLeg = 'usd_oficial' | 'usdt_usd' | 'usdt_ars';
+
+export interface RecordedQuoteEntry {
+  ask: number;
+  bid: number | null;
+  name: string;
+}
+
+export interface RecordedBestRoute {
+  bankSlug: string;
+  bankName: string;
+  buyUsdtSlug: string;
+  buyUsdtName: string;
+  sellUsdtSlug: string;
+  sellUsdtName: string;
+  profitPct: number;
+  profitArs1M: number;
+}
+
+export interface RecordedMarketSample {
+  epochMs: number;
+  dateAr: string;
+  banks: Record<string, RecordedQuoteEntry>;
+  usdtUsd: Record<string, RecordedQuoteEntry>;
+  usdtArs: Record<string, RecordedQuoteEntry>;
+  bestRoute: RecordedBestRoute | null;
+}
+
+export interface RecordedDailyQuoteSummary {
+  avgAsk: number;
+  minAsk: number;
+  maxAsk: number;
+  closeAsk: number;
+  avgBid: number | null;
+  closeBid: number | null;
+  name: string;
+}
+
+export interface RecordedDailyPairSummary {
+  avgProfitPct: number;
+  maxProfitPct: number;
+  minProfitPct: number;
+  positiveCount: number;
+  totalCount: number;
+}
+
+export interface RecordedDailySummary {
+  dateAr: string;
+  epochMs: number;
+  samplesCount: number;
+  isPartialDay?: boolean;
+  banks: Record<string, RecordedDailyQuoteSummary>;
+  usdtUsd: Record<string, RecordedDailyQuoteSummary>;
+  usdtArs: Record<string, RecordedDailyQuoteSummary>;
+  pairStats: Record<string, RecordedDailyPairSummary>;
+  bestRouteAvgProfitPct: number | null;
+  bestRouteMaxProfitPct: number | null;
+  bestRouteMinProfitPct: number | null;
+  bestRoutePositivePct: number | null;
+  bestRouteLabel: string | null;
+}
+
+export interface ForecastPoint {
+  epochMs: number;
+  timestamp: string;
+  offsetHours: number;
+  expectedProfitPct: number;
+  lowProfitPct: number;
+  highProfitPct: number;
+  expectedProfitArs: number;
+  lowProfitArs: number;
+  highProfitArs: number;
+  expectedUsdAsk: number | null;
+  expectedUsdtUsdAsk: number | null;
+  expectedUsdtArsBid: number | null;
+}
+
+export interface HistoryForecast24h {
+  hasEnoughData: boolean;
+  expectedProfitPct: number | null;
+  expectedProfitArs: number | null;
+  lowProfitPct: number | null;
+  highProfitPct: number | null;
+  lowProfitArs: number | null;
+  highProfitArs: number | null;
+  positiveProbabilityPct: number | null;
+  trend: 'rising' | 'stable' | 'falling';
+  confidence: 'low' | 'medium' | 'high';
+  samplesUsed: number;
+  daysUsed: number;
+  bestWindowArt: {
+    label: string;
+    avgProfitPct: number;
+    samples: number;
+  } | null;
+  hourlyPoints: ForecastPoint[];
+}
+
+export interface HistoryOverviewCardSummary {
+  avgProfitPct: number | null;
+  avgProfitArs: number | null;
+  maxProfitPct: number | null;
+  positivePct: number | null;
+  observations: number;
+}
 
 export interface HistoricalPoint {
   timestamp: string;
   epochMs: number;
+  dateAr?: string;
+  isPartialDay?: boolean;
   usdOficialAsk: number | null;
   usdOficialBid: number | null;
   usdtArsBid: number | null;
   usdtArsAsk: number | null;
   usdtUsdAsk: number | null;
-  usdtUsdEstimatedLocalAsk: number | null;
   gapPct: number | null;
   profitPct: number | null;
   profitArs: number | null;
-  estimatedLocalProfitPct: number | null;
-  estimatedLocalProfitArs: number | null;
   isContemporaneous: boolean;
   missingLegs: HistoryMissingLeg[];
 }
@@ -276,6 +380,7 @@ export interface PlatformHistoryComparison {
   validObservations: number;
   coveragePct: number;
   avgUsdAsk: number | null;
+  avgUsdtUsdAsk: number | null;
   avgUsdtArsBid: number | null;
   avgGapPct: number | null;
   avgProfitPct: number | null;
@@ -285,25 +390,37 @@ export interface PlatformHistoryComparison {
 
 export interface HistoricalSnapshot {
   fetchedAt: string;
-  range: HistoryRange;
+  mode: HistoryMode;
   capitalArs: number;
   selectedBank: string;
   selectedExchange: string;
-  usdtUsdSource: 'kraken' | 'coinbase' | 'none';
-  usdtUsdMethodologyNoteEs: string;
-  usdtUsdMethodologyNoteEn: string;
-  currentLocalSpreadRatio: number | null;
-  withdrawFeeUsdt: number;
+  collectionStatus: {
+    intradaySamplesCount: number;
+    completedDaysCount: number;
+    totalDaysCount: number;
+    targetDays: 30;
+    lastSampleAt: string | null;
+    storageMode: 'kv' | 'memory';
+  };
+  overview: {
+    daily24h: HistoryOverviewCardSummary;
+    monthly30d: HistoryOverviewCardSummary;
+    forecast24h: {
+      expectedProfitPct: number | null;
+      expectedProfitArs: number | null;
+      lowProfitPct: number | null;
+      highProfitPct: number | null;
+      positiveProbabilityPct: number | null;
+      trend: 'rising' | 'stable' | 'falling';
+      confidence: 'low' | 'medium' | 'high';
+    };
+  };
   availableBanks: Array<{ slug: string; name: string }>;
-  availableExchanges: Array<{
-    slug: string;
-    name: string;
-    source: 'comparadolar' | 'binance';
-  }>;
+  availableExchanges: Array<{ slug: string; name: string }>;
   series: HistoricalPoint[];
   stats: HistoricalSummaryStats;
+  forecast: HistoryForecast24h;
   comparisons: PlatformHistoryComparison[];
-  sources: Record<string, SourceHealth>;
 }
 
 /* ---------------- TOP ENTIDADES MÁS CALIENTES ---------------- */

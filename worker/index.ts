@@ -13,7 +13,8 @@ import { getEntitiesCatalog } from './entities-service';
 import type { WorkerEnv, WorkerHandler, WorkerScheduledEvent } from './env';
 import {
   getHistoricalSnapshot,
-  normalizeHistoryRange,
+  normalizeHistoryMode,
+  recordMarketHistorySample,
 } from './history-service';
 import { getMarketSnapshot } from './market-service';
 import {
@@ -243,7 +244,9 @@ const handler: WorkerHandler = {
         return jsonResponse({ error: 'No autorizado' }, 401);
       }
 
-      const range = normalizeHistoryRange(url.searchParams.get('range'));
+      const mode = normalizeHistoryMode(
+        url.searchParams.get('mode') ?? url.searchParams.get('range'),
+      );
       const bankSlug = url.searchParams.get('bank') ?? undefined;
       const exchangeSlug = url.searchParams.get('exchange') ?? undefined;
       const rawCapital = Number(url.searchParams.get('capital'));
@@ -254,11 +257,12 @@ const handler: WorkerHandler = {
       const forceRefresh = url.searchParams.get('refresh') === '1';
 
       const history = await getHistoricalSnapshot({
-        range,
+        mode,
         bankSlug,
         exchangeSlug,
         capitalArs,
         forceRefresh,
+        env,
       });
       return jsonResponse(history, 200);
     }
@@ -302,11 +306,11 @@ const handler: WorkerHandler = {
     return env.ASSETS.fetch(request);
   },
 
-  async scheduled(
-    _event: WorkerScheduledEvent,
-    _env: WorkerEnv,
-  ): Promise<void> {
-    await getEntitiesCatalog({ forceRefresh: true });
+  async scheduled(event: WorkerScheduledEvent, env: WorkerEnv): Promise<void> {
+    await recordMarketHistorySample(env).catch(() => {});
+    if (event.cron === '0 9 * * *') {
+      await getEntitiesCatalog({ forceRefresh: true }).catch(() => {});
+    }
   },
 };
 

@@ -8,8 +8,14 @@
     "command": "npm run build",
   },
   "triggers": {
-    "crons": ["0 9 * * *"],
+    "crons": ["0 9 * * *", "*/30 * * * *"],
   },
+  "kv_namespaces": [
+    {
+      "binding": "FINANZAS_HISTORY",
+      "id": "5fc7a935b2d6435684e91fe049efb1e1",
+    },
+  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

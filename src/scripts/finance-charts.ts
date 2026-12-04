@@ -70,7 +70,7 @@ export function renderMultiLineChart(
   const allValues = config.series.flatMap((s) =>
     s.values.filter((v): v is number => v !== null && Number.isFinite(v)),
   );
-  if (config.timestamps.length < 2 || allValues.length === 0) {
+  if (config.timestamps.length < 1 || allValues.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'fin-empty';
     empty.textContent = config.emptyText;
@@ -100,7 +100,7 @@ export function renderMultiLineChart(
 
   const n = config.timestamps.length;
   const xFor = (i: number) =>
-    n <= 1 ? padLeft : padLeft + (i / (n - 1)) * plotW;
+    n <= 1 ? padLeft + plotW / 2 : padLeft + (i / (n - 1)) * plotW;
   const yFor = (v: number) =>
     padTop + ((maxVal - v) / (maxVal - minVal)) * plotH;
 
@@ -157,14 +157,22 @@ export function renderMultiLineChart(
   }
 
   // Eje X (5 etiquetas)
-  const spanMs = config.timestamps[n - 1] - config.timestamps[0];
+  const spanMs =
+    n > 1 ? config.timestamps[n - 1] - config.timestamps[0] : 3600 * 1000;
   const xStep = Math.max(1, Math.floor((n - 1) / 4));
   for (let i = 0; i < n; i += xStep) {
     const x = xFor(i);
     const label = svgEl('text', {
       x,
       y: height - 10,
-      'text-anchor': i === 0 ? 'start' : i + xStep >= n ? 'end' : 'middle',
+      'text-anchor':
+        n === 1
+          ? 'middle'
+          : i === 0
+            ? 'start'
+            : i + xStep >= n
+              ? 'end'
+              : 'middle',
       fill: '#a3b2ca',
       'font-size': 11,
     });
@@ -180,18 +188,22 @@ export function renderMultiLineChart(
   for (const s of config.series) {
     let d = '';
     let inSegment = false;
+    const validPts: Array<{ x: number; y: number }> = [];
     for (let i = 0; i < n; i++) {
       const val = s.values[i];
       if (val === null || !Number.isFinite(val)) {
         inSegment = false;
         continue;
       }
-      const x = xFor(i).toFixed(1);
-      const y = yFor(val).toFixed(1);
-      d += inSegment ? ` L ${x} ${y}` : ` M ${x} ${y}`;
+      const px = xFor(i);
+      const py = yFor(val);
+      validPts.push({ x: px, y: py });
+      d += inSegment
+        ? ` L ${px.toFixed(1)} ${py.toFixed(1)}`
+        : ` M ${px.toFixed(1)} ${py.toFixed(1)}`;
       inSegment = true;
     }
-    if (d) {
+    if (d && validPts.length >= 2) {
       const path = svgEl('path', {
         d: d.trim(),
         fill: 'none',
@@ -204,6 +216,18 @@ export function renderMultiLineChart(
         path.setAttribute('stroke-dasharray', '5 4');
       }
       svg.appendChild(path);
+    }
+    if (validPts.length === 1 || n <= 12) {
+      for (const pt of validPts) {
+        svg.appendChild(
+          svgEl('circle', {
+            cx: pt.x.toFixed(1),
+            cy: pt.y.toFixed(1),
+            r: validPts.length === 1 ? 5 : 3.5,
+            fill: s.color,
+          }),
+        );
+      }
     }
   }
 
@@ -228,7 +252,7 @@ export function renderMultiLineChart(
     if (rect.width <= 0) return;
     const svgX = ((clientX - rect.left) / rect.width) * width;
     const ratio = Math.min(1, Math.max(0, (svgX - padLeft) / plotW));
-    const idx = Math.round(ratio * (n - 1));
+    const idx = n <= 1 ? 0 : Math.round(ratio * (n - 1));
     const x = xFor(idx);
     crosshair.setAttribute('x1', String(x));
     crosshair.setAttribute('x2', String(x));
@@ -288,7 +312,7 @@ export function renderProfitChart(
   const validVals = config.pctValues.filter(
     (v): v is number => v !== null && Number.isFinite(v),
   );
-  if (config.timestamps.length < 2 || validVals.length === 0) {
+  if (config.timestamps.length < 1 || validVals.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'fin-empty';
     empty.textContent = config.emptyText;
@@ -407,14 +431,22 @@ export function renderProfitChart(
   }
 
   // Eje X
-  const spanMs = config.timestamps[n - 1] - config.timestamps[0];
+  const spanMs =
+    n > 1 ? config.timestamps[n - 1] - config.timestamps[0] : 3600 * 1000;
   const xStep = Math.max(1, Math.floor((n - 1) / 4));
   for (let i = 0; i < n; i += xStep) {
     const x = padLeft + (i + 0.5) * barSlotW;
     const label = svgEl('text', {
       x,
       y: height - 10,
-      'text-anchor': i === 0 ? 'start' : i + xStep >= n ? 'end' : 'middle',
+      'text-anchor':
+        n === 1
+          ? 'middle'
+          : i === 0
+            ? 'start'
+            : i + xStep >= n
+              ? 'end'
+              : 'middle',
       fill: '#a3b2ca',
       'font-size': 11,
     });
