@@ -414,6 +414,9 @@ function dailyBuckets(
   return points;
 }
 
+const MIN_FORECAST_HOURS = 6;
+const MIN_FORECAST_DAYS = 2;
+
 export function buildReturnForecast24h(params: {
   hourly24h: StatsBucketPoint[];
   daily30d: StatsBucketPoint[];
@@ -421,13 +424,18 @@ export function buildReturnForecast24h(params: {
 }): ReturnForecast24h {
   const nowMs = params.nowMs ?? Date.now();
   const { hourly24h, daily30d } = params;
+  const currentHours = hourly24h.length;
+  const daysUsed = daily30d.length;
+  const samplesUsed = hourly24h.reduce((s, p) => s + p.count, 0);
 
-  if (hourly24h.length === 0 && daily30d.length === 0) {
+  if (currentHours < MIN_FORECAST_HOURS && daysUsed < MIN_FORECAST_DAYS) {
     return {
       hasEnoughData: false,
       confidence: 'low',
-      samplesUsed: 0,
-      daysUsed: 0,
+      samplesUsed,
+      daysUsed,
+      currentHours,
+      requiredHours: MIN_FORECAST_HOURS,
       expectedMinPct: null,
       expectedAvgPct: null,
       expectedMaxPct: null,
@@ -486,7 +494,7 @@ export function buildReturnForecast24h(params: {
   const avgHalfSpread =
     spreads.length > 0
       ? spreads.reduce((a, b) => a + b, 0) / spreads.length
-      : 0.2;
+      : 0;
 
   const seriesAvgs = [
     ...hourly24h.map((p) => p.avg),
@@ -500,7 +508,7 @@ export function buildReturnForecast24h(params: {
             (seriesAvgs.length - 1),
         )
       : 0;
-  const baseBand = Math.max(0.22, avgHalfSpread, stdAvgs);
+  const baseBand = Math.max(0.02, avgHalfSpread, stdAvgs);
 
   // Ajuste por hora del día ART observada (si hay varias horas)
   const hourBias = new Map<number, number>();
@@ -541,8 +549,6 @@ export function buildReturnForecast24h(params: {
     });
   }
 
-  const samplesUsed = hourly24h.reduce((s, p) => s + p.count, 0);
-  const daysUsed = daily30d.length;
   const confidence: ReturnForecast24h['confidence'] =
     daysUsed >= 7
       ? 'high'
@@ -555,6 +561,8 @@ export function buildReturnForecast24h(params: {
     confidence,
     samplesUsed,
     daysUsed,
+    currentHours,
+    requiredHours: MIN_FORECAST_HOURS,
     expectedMinPct: Number(Math.min(...points.map((p) => p.min)).toFixed(3)),
     expectedAvgPct: Number(
       (points.reduce((s, p) => s + p.avg, 0) / points.length).toFixed(3),

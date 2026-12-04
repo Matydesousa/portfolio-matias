@@ -230,16 +230,37 @@ export function createHistoryController(options: {
       ariaLabel: t.statsChart2Title,
     });
 
-    // 3. Estimación próximas 24 h (guía estadística)
-    renderBandChart({
-      host: chartRetForecast,
-      metaHost: metaRetForecast,
-      points: retGroup.forecast24h.points,
-      formatVal: (v) => formatPct(v),
-      ariaLabel: t.statsChart3Title,
-      dashed: true,
-      extraBadge: confidenceText(retGroup.forecast24h.confidence),
-    });
+    // 3. Estimación próximas 24 h (guía estadística — exige >= 6h o >= 2 días reales)
+    const f = retGroup.forecast24h;
+    if (!f.hasEnoughData) {
+      if (metaRetForecast) {
+        metaRetForecast.replaceChildren();
+        const badgeText =
+          locale === 'en'
+            ? `Collecting (${f.currentHours}/${f.requiredHours} h)`
+            : `En recolección (${f.currentHours}/${f.requiredHours} h)`;
+        const badge = el('span', 'fin-badge', badgeText);
+        badge.dataset.tone = 'warning';
+        metaRetForecast.appendChild(badge);
+      }
+      if (chartRetForecast) {
+        const msg =
+          locale === 'en'
+            ? `Collecting real data: at least ${f.requiredHours} real hours (or 2 days) are required to forecast the next 24h. Progress: ${f.currentHours} / ${f.requiredHours} h (${f.samplesUsed} sample(s), auto-captured every 15 min).`
+            : `En recolección: se necesitan al menos ${f.requiredHours} horas reales (o 2 días) para estimar las próximas 24 h. Progreso actual: ${f.currentHours} / ${f.requiredHours} h (${f.samplesUsed} muestra(s), captura automática cada 15 min).`;
+        chartRetForecast.replaceChildren(el('div', 'fin-empty', msg));
+      }
+    } else {
+      renderBandChart({
+        host: chartRetForecast,
+        metaHost: metaRetForecast,
+        points: f.points,
+        formatVal: (v) => formatPct(v),
+        ariaLabel: t.statsChart3Title,
+        dashed: true,
+        extraBadge: confidenceText(f.confidence),
+      });
+    }
 
     // 4. Dólar Oficial (compra USD)
     const usdPoints =

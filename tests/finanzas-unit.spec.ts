@@ -833,7 +833,24 @@ test('motor estadísticas KV: registra min/prom/máx con y sin P2P, agrupa por h
   expect(stats.returns.noP2p.daily30d).toHaveLength(2);
   expect(stats.returns.noP2p.daily30d[1].isPartial).toBe(true);
 
-  // Estimativa +24h genera 12 puntos ordenados con min <= avg <= max
+  // Con solo 1 muestra / 1 día no inventa proyección estimativa
+  const earlySnap = buildMarketStatisticsSnapshot({
+    live: {
+      intraday: [makeSnap(tDay2H1A, 1645, 1.062, 1742, 1775)],
+      dayBufferDateAr: '2026-12-04',
+      dayBuffer: [makeSnap(tDay2H1A, 1645, 1.062, 1742, 1775)],
+      updatedAtMs: tDay2H1A,
+    },
+    daily: [],
+    nowMs: tDay2H1A,
+    storageMode: 'kv',
+  });
+  expect(earlySnap.returns.noP2p.forecast24h.hasEnoughData).toBe(false);
+  expect(earlySnap.returns.noP2p.forecast24h.points).toHaveLength(0);
+  expect(earlySnap.returns.noP2p.forecast24h.currentHours).toBe(1);
+  expect(earlySnap.returns.noP2p.forecast24h.requiredHours).toBe(6);
+
+  // Estimativa +24h con >= 2 días reales genera 12 puntos ordenados con min <= avg <= max
   const forecast = stats.returns.noP2p.forecast24h;
   expect(forecast.hasEnoughData).toBe(true);
   expect(forecast.points).toHaveLength(12);

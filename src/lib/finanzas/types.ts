@@ -276,6 +276,8 @@ export interface ReturnForecast24h {
   confidence: 'low' | 'medium' | 'high';
   samplesUsed: number;
   daysUsed: number;
+  currentHours: number;
+  requiredHours: number;
   expectedMinPct: number | null;
   expectedAvgPct: number | null;
   expectedMaxPct: number | null;
