@@ -934,6 +934,14 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(page.locator('#fin-regulations-list')).toContainText(
     'NO es un límite operativo',
   );
+  const guideBox = page.locator('#fin-practical-guide');
+  await expect(guideBox).toBeVisible();
+  await expect(guideBox).toContainText(
+    'Recomendaciones prácticas de referencia',
+  );
+  await expect(guideBox).toContainText('< $ 35–40 M ARS / mes');
+  await expect(guideBox).toContainText('< $ 15–20 M ARS / día');
+  await expect(guideBox).toContainText('No reemplaza asesoría contable');
 
   // Filtrar en Entidades por búsqueda y tipo
   await page.locator('#fin-ent-search').fill('Binance');
@@ -979,6 +987,9 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
       '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"] summary.fin-entity-row-summary',
     ),
   ).toContainText('ARS 50M (ARCA)');
+  await expect(page.locator('#fin-practical-guide')).toContainText(
+    'Practical operating guidelines',
+  );
 
   // Volver a español para continuar con el flujo de Histórico
   await page.getByRole('link', { name: 'Español', exact: true }).click();

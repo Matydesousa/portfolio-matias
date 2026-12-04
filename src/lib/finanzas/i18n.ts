@@ -129,6 +129,28 @@ export const finanzasCopy = {
     normativeOperationalBadge: 'Límite operativo',
     normativeThresholdBadge: 'Umbral informativo (NO es límite)',
     normativeUvaLabel: 'Valor UVA de referencia:',
+    guideTitle: 'Recomendaciones prácticas de referencia',
+    guideBadge: 'Referencia orientativa · No reemplaza asesoría contable',
+    guideRefMonthlyLabel: 'Referencia mensual prudencial (por cuenta)',
+    guideRefMonthlyValue: '< $ 35–40 M ARS / mes',
+    guideRefMonthlyDesc:
+      'Margen debajo de los $ 50 M de ARCA RG 5699/2025 (cubre variaciones del dólar y vueltas extra).',
+    guideRefDailyLabel: 'Referencia diaria prudencial (por cuenta)',
+    guideRefDailyValue: '< $ 15–20 M ARS / día',
+    guideRefDailyDesc:
+      'ARCA no tiene tope diario, pero evitar picos cerca de $ 20 M reduce alertas automáticas bancarias.',
+    guidePoint1Title: 'Cada vuelta suma al acumulado mensual:',
+    guidePoint1Body:
+      'rotar $ 5 M diez veces en la misma cuenta genera $ 50 M de ingresos y $ 50 M de egresos en el mes; los movimientos en USD también computan convertidos al BNA comprador de cierre.',
+    guidePoint2Title: 'Compliance / UIF puede actuar antes de $ 50 M:',
+    guidePoint2Body:
+      'en cuentas nuevas o con ingresos declarados bajos, un banco o exchange puede pedir origen de fondos desde $ 5 M–10 M/mes. Conviene escalar el volumen gradualmente.',
+    guidePoint3Title: 'Primero rigen los pisos propios de cada app:',
+    guidePoint3Body:
+      'varias billeteras y exchanges tienen topes base menores a $ 50 M (indicados como (app) en el catálogo, p. ej. Fiwind, CryptoMKT, Takenos, Belo) hasta ampliar KYC.',
+    guidePoint4Title: 'Comprobantes e impuestos reales:',
+    guidePoint4Body:
+      'guardar boletos de compra/venta USD y cripto permite demostrar que la ganancia real es el spread y no el capital rotado. No pasar $ 50 M no exime Ganancias ni reemplaza consultar a un contador.',
 
     /* Top entidades más calientes */
     hotTitle: 'Top entidades más calientes del mercado',
@@ -329,6 +351,28 @@ export const finanzasCopy = {
     normativeOperationalBadge: 'Operational limit',
     normativeThresholdBadge: 'Reporting threshold (NOT a limit)',
     normativeUvaLabel: 'Reference UVA index:',
+    guideTitle: 'Practical operating guidelines',
+    guideBadge: 'Reference only · Not tax advice',
+    guideRefMonthlyLabel: 'Prudential monthly reference (per account)',
+    guideRefMonthlyValue: '< ARS 35–40M / month',
+    guideRefMonthlyDesc:
+      'Buffer below ARCA RG 5699/2025 ARS 50M threshold (covers FX shifts and extra loops).',
+    guideRefDailyLabel: 'Prudential daily reference (per account)',
+    guideRefDailyValue: '< ARS 15–20M / day',
+    guideRefDailyDesc:
+      'ARCA has no daily cap, but avoiding ~ARS 20M daily spikes reduces automated bank security flags.',
+    guidePoint1Title: 'Every loop adds to the monthly total:',
+    guidePoint1Body:
+      'rotating ARS 5M ten times in one account counts as ARS 50M in inflows and ARS 50M in outflows for the month; USD activity also counts converted at month-end BNA bid.',
+    guidePoint2Title: 'Compliance / AML may trigger below ARS 50M:',
+    guidePoint2Body:
+      'on newer accounts or lower declared income, a bank or exchange can request source-of-funds proof from ARS 5M–10M/month. Scale volume gradually.',
+    guidePoint3Title: 'App-specific caps bind first:',
+    guidePoint3Body:
+      'several wallets and exchanges start below ARS 50M (labeled (app) in the catalog, e.g. Fiwind, CryptoMKT, Takenos, Belo) until KYC limits are raised.',
+    guidePoint4Title: 'Receipts and real taxes:',
+    guidePoint4Body:
+      'keeping USD FX and crypto trade receipts proves your real gain is the spread rather than rotated principal. Staying under ARS 50M does not waive taxes or replace a CPA.',
 
     /* Top hottest market entities */
     hotTitle: 'Top hottest market entities',
