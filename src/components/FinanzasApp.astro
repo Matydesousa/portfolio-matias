@@ -596,7 +596,7 @@ const t = getFinanzasCopy(locale);
       </section>
     </section>
 
-    <!-- SECCIÓN 3: HISTÓRICO -->
+    <!-- SECCIÓN 3: ESTADÍSTICAS -->
     <section
       id="section-historico"
       class="fin-section-panel"
@@ -611,155 +611,192 @@ const t = getFinanzasCopy(locale);
               {t.historySubtitle}
             </p>
           </div>
-          <button
-            id="fin-history-refresh"
-            type="button"
-            class="fin-btn fin-btn-sm"
-          >
-            {t.historyRefreshBtn}
-          </button>
-        </div>
-
-        <div class="fin-history-controls" style="margin-top: 16px;">
-          <div class="fin-filter-field">
-            <span>{t.historyRangeLabel}</span>
-            <div
-              class="fin-presets"
-              role="group"
-              aria-label={t.historyRangeLabel}
-            >
+          <div class="fin-stats-toolbar">
+            <div class="fin-presets" role="group" aria-label={t.statsP2pLabel}>
               <button
                 type="button"
                 class="fin-chip"
-                data-history-mode="24h"
+                data-stats-p2p="false"
                 aria-pressed="true"
               >
-                {t.historyMode24h}
+                {t.statsP2pNo}
               </button>
               <button
                 type="button"
                 class="fin-chip"
-                data-history-mode="30d"
+                data-stats-p2p="true"
                 aria-pressed="false"
               >
-                {t.historyMode30d}
-              </button>
-              <button
-                type="button"
-                class="fin-chip"
-                data-history-mode="forecast24h"
-                aria-pressed="false"
-              >
-                {t.historyModeForecast}
+                {t.statsP2pYes}
               </button>
             </div>
-          </div>
-
-          <div class="fin-filter-field">
-            <label for="fin-hist-bank">{t.historyBankLabel}</label>
-            <select id="fin-hist-bank">
-              <option value="brubank-ultra">Brubank</option>
-              <option value="banco-nacion">Banco Nación</option>
-              <option value="icbc">ICBC</option>
-              <option value="uala">Ualá</option>
-            </select>
-          </div>
-
-          <div class="fin-filter-field">
-            <label for="fin-hist-exchange">{t.historyExchangeLabel}</label>
-            <select id="fin-hist-exchange">
-              <option value="fiwind">Fiwind</option>
-              <option value="lemoncash">Lemon Cash</option>
-              <option value="belo">Belo</option>
-              <option value="ripio">Ripio</option>
-              <option value="buenbit">Buenbit</option>
-              <option value="bitso">Bitso</option>
-            </select>
-          </div>
-
-          <div class="fin-filter-field">
-            <label for="fin-hist-capital">{t.historyCapitalLabel}</label>
-            <div class="fin-capital-input-wrap">
-              <span class="fin-capital-prefix" aria-hidden="true">
-                $
-              </span>
-              <input
-                id="fin-hist-capital"
-                type="text"
-                inputmode="decimal"
-                value="1.000.000"
-              />
-            </div>
+            <button
+              id="fin-history-refresh"
+              type="button"
+              class="fin-btn fin-btn-sm"
+            >
+              {t.historyRefreshBtn}
+            </button>
           </div>
         </div>
-
-        <div
-          id="fin-history-overview"
-          class="fin-history-overview"
-          style="margin-top: 16px;"
-        ></div>
 
         <div
           id="fin-history-alerts"
           class="fin-alerts"
           style="margin-top: 14px;"
         ></div>
-
-        <div
-          id="fin-history-kpis"
-          class="fin-kpis fin-kpis-history"
-          style="margin-top: 16px;"
-        >
-          <div class="fin-skeleton" aria-hidden="true"></div>
-        </div>
       </section>
 
-      <section class="fin-card" aria-labelledby="fin-chart-quotes-title">
-        <div class="fin-section-head">
-          <h2 id="fin-chart-quotes-title">{t.historyChartQuotesTitle}</h2>
-          <span
-            id="fin-chart-quotes-meta"
-            class="fin-section-meta fin-num"
-          ></span>
+      <div class="fin-stats-group">
+        <div class="fin-stats-group-head">
+          <h3>{t.statsGroupReturns}</h3>
         </div>
-        <div id="fin-chart-quotes" class="fin-chart-host">
-          <div class="fin-skeleton" aria-hidden="true"></div>
+        <div class="fin-stats-cards-grid">
+          <section class="fin-card" aria-labelledby="fin-ret-24h-title">
+            <div class="fin-section-head">
+              <h2 id="fin-ret-24h-title">{t.statsChart1Title}</h2>
+              <div id="fin-meta-ret-24h" class="fin-chart-summary-pills"></div>
+            </div>
+            <div id="fin-chart-ret-24h" class="fin-chart-host">
+              <div class="fin-skeleton" aria-hidden="true"></div>
+            </div>
+          </section>
+
+          <section class="fin-card" aria-labelledby="fin-ret-30d-title">
+            <div class="fin-section-head">
+              <h2 id="fin-ret-30d-title">{t.statsChart2Title}</h2>
+              <div id="fin-meta-ret-30d" class="fin-chart-summary-pills"></div>
+            </div>
+            <div id="fin-chart-ret-30d" class="fin-chart-host">
+              <div class="fin-skeleton" aria-hidden="true"></div>
+            </div>
+          </section>
+
+          <section class="fin-card" aria-labelledby="fin-ret-forecast-title">
+            <div class="fin-section-head">
+              <div class="fin-stats-title-stack">
+                <h2 id="fin-ret-forecast-title">{t.statsChart3Title}</h2>
+                <span class="fin-badge" data-tone="accent">
+                  {t.statsForecastBadge}
+                </span>
+              </div>
+              <div
+                id="fin-meta-ret-forecast"
+                class="fin-chart-summary-pills"
+              ></div>
+            </div>
+            <div id="fin-chart-ret-forecast" class="fin-chart-host">
+              <div class="fin-skeleton" aria-hidden="true"></div>
+            </div>
+          </section>
         </div>
-      </section>
-
-      <div class="fin-history-charts-2col">
-        <section class="fin-card" aria-labelledby="fin-chart-usdtusd-title">
-          <div class="fin-section-head">
-            <h2 id="fin-chart-usdtusd-title">{t.historyChartUsdtUsdTitle}</h2>
-            <span id="fin-chart-usdtusd-meta" class="fin-section-meta"></span>
-          </div>
-          <div id="fin-chart-usdtusd" class="fin-chart-host">
-            <div class="fin-skeleton" aria-hidden="true"></div>
-          </div>
-        </section>
-
-        <section class="fin-card" aria-labelledby="fin-chart-profit-title">
-          <div class="fin-section-head">
-            <h2 id="fin-chart-profit-title">{t.historyChartProfitTitle}</h2>
-            <span
-              id="fin-chart-profit-meta"
-              class="fin-section-meta fin-num"
-            ></span>
-          </div>
-          <div id="fin-chart-profit" class="fin-chart-host">
-            <div class="fin-skeleton" aria-hidden="true"></div>
-          </div>
-        </section>
       </div>
 
-      <section class="fin-card" aria-labelledby="fin-history-comp-title">
-        <div class="fin-section-head">
-          <h2 id="fin-history-comp-title">{t.historyComparisonTitle}</h2>
+      <div class="fin-stats-group">
+        <div class="fin-stats-group-head">
+          <h3>{t.statsGroupPrices}</h3>
         </div>
-        <div id="fin-history-comparisons" style="margin-top: 14px;">
-          <div class="fin-skeleton" aria-hidden="true"></div>
+        <div class="fin-stats-cards-grid">
+          <section class="fin-card" aria-labelledby="fin-price-usd-title">
+            <div class="fin-section-head">
+              <h2 id="fin-price-usd-title">{t.statsChart4Title}</h2>
+              <div class="fin-chart-head-right">
+                <div
+                  id="fin-meta-price-usd"
+                  class="fin-chart-summary-pills"
+                ></div>
+                <div class="fin-presets fin-range-switch" role="group">
+                  <button
+                    type="button"
+                    class="fin-chip"
+                    data-price-range="usd:24h"
+                    aria-pressed="true"
+                  >
+                    {t.statsRange24h}
+                  </button>
+                  <button
+                    type="button"
+                    class="fin-chip"
+                    data-price-range="usd:30d"
+                    aria-pressed="false"
+                  >
+                    {t.statsRange30d}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="fin-chart-price-usd" class="fin-chart-host">
+              <div class="fin-skeleton" aria-hidden="true"></div>
+            </div>
+          </section>
+
+          <section class="fin-card" aria-labelledby="fin-price-usdtusd-title">
+            <div class="fin-section-head">
+              <h2 id="fin-price-usdtusd-title">{t.statsChart5Title}</h2>
+              <div class="fin-chart-head-right">
+                <div
+                  id="fin-meta-price-usdtusd"
+                  class="fin-chart-summary-pills"
+                ></div>
+                <div class="fin-presets fin-range-switch" role="group">
+                  <button
+                    type="button"
+                    class="fin-chip"
+                    data-price-range="usdtusd:24h"
+                    aria-pressed="true"
+                  >
+                    {t.statsRange24h}
+                  </button>
+                  <button
+                    type="button"
+                    class="fin-chip"
+                    data-price-range="usdtusd:30d"
+                    aria-pressed="false"
+                  >
+                    {t.statsRange30d}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="fin-chart-price-usdtusd" class="fin-chart-host">
+              <div class="fin-skeleton" aria-hidden="true"></div>
+            </div>
+          </section>
+
+          <section class="fin-card" aria-labelledby="fin-price-usdtars-title">
+            <div class="fin-section-head">
+              <h2 id="fin-price-usdtars-title">{t.statsChart6Title}</h2>
+              <div class="fin-chart-head-right">
+                <div
+                  id="fin-meta-price-usdtars"
+                  class="fin-chart-summary-pills"
+                ></div>
+                <div class="fin-presets fin-range-switch" role="group">
+                  <button
+                    type="button"
+                    class="fin-chip"
+                    data-price-range="usdtars:24h"
+                    aria-pressed="true"
+                  >
+                    {t.statsRange24h}
+                  </button>
+                  <button
+                    type="button"
+                    class="fin-chip"
+                    data-price-range="usdtars:30d"
+                    aria-pressed="false"
+                  >
+                    {t.statsRange30d}
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div id="fin-chart-price-usdtars" class="fin-chart-host">
+              <div class="fin-skeleton" aria-hidden="true"></div>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </section>
 
     <p class="fin-disclaimer">{t.disclaimer}</p>

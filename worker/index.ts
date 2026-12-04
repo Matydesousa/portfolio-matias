@@ -13,7 +13,6 @@ import { getEntitiesCatalog } from './entities-service';
 import type { WorkerEnv, WorkerHandler, WorkerScheduledEvent } from './env';
 import {
   getHistoricalSnapshot,
-  normalizeHistoryMode,
   recordMarketHistorySample,
 } from './history-service';
 import { getMarketSnapshot } from './market-service';
@@ -244,23 +243,9 @@ const handler: WorkerHandler = {
         return jsonResponse({ error: 'No autorizado' }, 401);
       }
 
-      const mode = normalizeHistoryMode(
-        url.searchParams.get('mode') ?? url.searchParams.get('range'),
-      );
-      const bankSlug = url.searchParams.get('bank') ?? undefined;
-      const exchangeSlug = url.searchParams.get('exchange') ?? undefined;
-      const rawCapital = Number(url.searchParams.get('capital'));
-      const capitalArs =
-        Number.isFinite(rawCapital) && rawCapital > 0
-          ? Math.min(500_000_000, Math.max(1000, rawCapital))
-          : 1_000_000;
       const forceRefresh = url.searchParams.get('refresh') === '1';
 
       const history = await getHistoricalSnapshot({
-        mode,
-        bankSlug,
-        exchangeSlug,
-        capitalArs,
         forceRefresh,
         env,
       });

@@ -1691,80 +1691,66 @@
   font-weight: 650;
 }
 
-/* Histórico y gráficos */
-.fin-history-overview {
+/* Estadísticas y gráficos */
+.fin-stats-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.fin-stats-group {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
-.fin-overview-card {
-  min-width: 0;
-  text-align: left;
-  padding: 13px 14px;
-  border-radius: 12px;
-  border: 1px solid var(--line);
-  background: #091222b8;
-  display: grid;
-  gap: 4px;
-  cursor: pointer;
-  transition:
-    border-color 160ms ease,
-    background-color 160ms ease;
-}
-
-.fin-overview-card:hover {
-  border-color: #6ea8ff99;
-}
-
-.fin-overview-card[data-active='true'] {
-  border-color: var(--accent);
-  background: #10213d;
-}
-
-.fin-overview-card[data-tone='positive'] .fin-overview-value {
-  color: var(--fin-positive);
-}
-
-.fin-overview-card[data-tone='negative'] .fin-overview-value {
-  color: var(--fin-negative);
-}
-
-.fin-overview-label {
-  font-size: 0.75rem;
+.fin-stats-group-head h3 {
+  margin: 0;
+  font-size: 0.9375rem;
   font-weight: 650;
-  color: var(--muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
-.fin-overview-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.fin-overview-sub {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--text);
-  overflow-wrap: anywhere;
-}
-
-.fin-overview-foot {
-  margin-top: 2px;
-  font-size: 0.75rem;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-
-.fin-kpis-history {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.fin-history-charts-2col {
+.fin-stats-cards-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+.fin-stats-title-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.fin-chart-head-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 12px;
+}
+
+.fin-chart-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fin-stat-pill {
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1px solid #354b70;
+  background: #091222b8;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #dbeafe;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .fin-chart-host {
@@ -1861,9 +1847,11 @@
   .fin-limits-grid--2col,
   .fin-entity-meta--compact,
   .fin-guide-refs,
-  .fin-guide-list,
-  .fin-history-overview {
+  .fin-guide-list {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .fin-chart-head-right {
+    justify-content: flex-start;
   }
 }
 

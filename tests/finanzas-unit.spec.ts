@@ -20,12 +20,11 @@ import {
   parseArgentineNumber,
 } from '../src/lib/finanzas/format';
 import {
-  appendSampleAndRollup,
-  buildForecast24h,
-  buildRecordedHistoryAnalysis,
-  buildSampleFromMarketSnapshot,
+  appendStatsSampleAndRollup,
+  buildMarketStatisticsSnapshot,
+  buildStatsSampleFromMarket,
   toBuenosAiresDateKey,
-  type HistoryLiveState,
+  type StatsLiveState,
 } from '../src/lib/finanzas/history';
 import { computeHotEntitiesRanking } from '../src/lib/finanzas/hot-ranking';
 import type {
@@ -695,21 +694,23 @@ test('normativa ARCA y BCRA: diferencia límites operativos de umbrales informat
   expect(arcaRules[0].noteEs).toContain('NO es un límite operativo');
 });
 
-test('motor histórico KV: registra muestras reales, consolida días ART y proyecta próximas 24h', () => {
-  // Día 1 ART (2026-12-03 19:00 ART = 22:00 UTC) y Día 2 ART (2026-12-04 11:00..15:00 ART)
+test('motor estadísticas KV: registra min/prom/máx con y sin P2P, agrupa por hora y consolida 30 días ART', () => {
+  // Día 1 ART (2026-12-03 19:00 ART = 22:00 UTC) y Día 2 ART (2026-12-04 11:00, 11:30, 14:00 ART)
   const tDay1 = Date.parse('2026-12-03T22:00:00.000Z');
-  const tDay2A = Date.parse('2026-12-04T14:00:00.000Z');
-  const tDay2B = Date.parse('2026-12-04T18:00:00.000Z');
+  const tDay2H1A = Date.parse('2026-12-04T14:00:00.000Z');
+  const tDay2H1B = Date.parse('2026-12-04T14:30:00.000Z');
+  const tDay2H2 = Date.parse('2026-12-04T17:00:00.000Z');
   expect(toBuenosAiresDateKey(tDay1)).toBe('2026-12-03');
-  expect(toBuenosAiresDateKey(tDay2A)).toBe('2026-12-04');
+  expect(toBuenosAiresDateKey(tDay2H1A)).toBe('2026-12-04');
 
-  const buildSnapshotSample = (
+  const makeSnap = (
     epochMs: number,
     bankAsk: number,
-    usdtUsdAsk: number,
-    usdtArsBid: number,
+    usdtUsdCbu: number,
+    usdtArsCbu: number,
+    usdtArsP2p: number,
   ) =>
-    buildSampleFromMarketSnapshot(
+    buildStatsSampleFromMarket(
       {
         fetchedAt: new Date(epochMs).toISOString(),
         capitalArs: 1_000_000,
@@ -723,16 +724,36 @@ test('motor histórico KV: registra muestras reales, consolida días ART y proye
           fees: { ok: true, status: 'live', updatedAt: null },
         },
         officialUsd: [
-          makeBank({ slug: 'brubank-ultra', name: 'Brubank', ask: bankAsk }),
+          makeBank({
+            slug: 'brubank',
+            name: 'Brubank',
+            ask: bankAsk,
+            is24x7: true,
+            marketStatus: 'open',
+          }),
+          makeBank({
+            slug: 'bna',
+            name: 'Banco Nación',
+            ask: bankAsk + 10,
+            is24x7: true,
+            marketStatus: 'open',
+          }),
+          makeBank({
+            slug: 'supervielle-stale',
+            name: 'Supervielle Stale',
+            ask: 1500,
+            isStale: true,
+            marketStatus: 'closed',
+          }),
         ],
         usdtUsd: [
           makeCrypto({
             slug: 'fiwind',
             name: 'Fiwind',
-            ask: usdtUsdAsk,
-            totalAsk: usdtUsdAsk,
-            bid: usdtUsdAsk - 0.008,
-            totalBid: usdtUsdAsk - 0.008,
+            ask: usdtUsdCbu,
+            totalAsk: usdtUsdCbu,
+            bid: usdtUsdCbu - 0.008,
+            totalBid: usdtUsdCbu - 0.008,
             usdDepositMethod: 'cbu_ar',
           }),
         ],
@@ -740,109 +761,86 @@ test('motor histórico KV: registra muestras reales, consolida días ART y proye
           makeCrypto({
             slug: 'fiwind',
             name: 'Fiwind',
-            ask: usdtArsBid + 15,
-            totalAsk: usdtArsBid + 15,
-            bid: usdtArsBid,
-            totalBid: usdtArsBid,
+            ask: usdtArsCbu + 15,
+            totalAsk: usdtArsCbu + 15,
+            bid: usdtArsCbu,
+            totalBid: usdtArsCbu,
             arsWithdrawMethod: 'cvu_cbu',
           }),
+          makeCrypto({
+            slug: 'binancep2p',
+            name: 'Binance P2P',
+            ask: usdtArsP2p + 10,
+            totalAsk: usdtArsP2p + 10,
+            bid: usdtArsP2p,
+            totalBid: usdtArsP2p,
+            arsWithdrawMethod: 'p2p',
+          }),
         ],
-        usdtFees: {},
+        usdtFees: {
+          fiwind: { POLYGON: { withdraw: 0.5, time: 1 } },
+          binancep2p: { POLYGON: { withdraw: 0, time: 1 } },
+        },
         opportunities: [],
       },
       epochMs,
     );
 
-  let live: HistoryLiveState = {
+  let live: StatsLiveState = {
     intraday: [],
     dayBufferDateAr: null,
     dayBuffer: [],
     updatedAtMs: 0,
   };
-  let daily: ReturnType<typeof appendSampleAndRollup>['daily'] = [];
+  let daily: ReturnType<typeof appendStatsSampleAndRollup>['daily'] = [];
 
-  const r1 = appendSampleAndRollup({
+  for (const s of [
+    makeSnap(tDay1, 1640, 1.06, 1745, 1770),
+    makeSnap(tDay2H1A, 1645, 1.062, 1742, 1775),
+    makeSnap(tDay2H1B, 1645, 1.058, 1750, 1782),
+    makeSnap(tDay2H2, 1650, 1.056, 1756, 1790),
+  ]) {
+    const res = appendStatsSampleAndRollup({ live, daily, sample: s });
+    live = res.live;
+    daily = res.daily;
+  }
+
+  expect(daily).toHaveLength(1);
+  expect(daily[0].dateAr).toBe('2026-12-03');
+
+  const stats = buildMarketStatisticsSnapshot({
     live,
     daily,
-    sample: buildSnapshotSample(tDay1, 1640, 1.06, 1745),
-  });
-  expect(r1.rolledOverDaily).toBe(false);
-  live = r1.live;
-  daily = r1.daily;
-
-  const r2 = appendSampleAndRollup({
-    live,
-    daily,
-    sample: buildSnapshotSample(tDay2A, 1645, 1.062, 1735),
-  });
-  expect(r2.rolledOverDaily).toBe(true);
-  expect(r2.daily).toHaveLength(1);
-  expect(r2.daily[0].dateAr).toBe('2026-12-03');
-  live = r2.live;
-  daily = r2.daily;
-
-  const r3 = appendSampleAndRollup({
-    live,
-    daily,
-    sample: buildSnapshotSample(tDay2B, 1645, 1.058, 1752),
-  });
-  expect(r3.rolledOverDaily).toBe(false);
-  live = r3.live;
-  daily = r3.daily;
-
-  const analysis24h = buildRecordedHistoryAnalysis({
-    mode: '24h',
-    intraday: live.intraday,
-    dayBufferDateAr: live.dayBufferDateAr,
-    dayBuffer: live.dayBuffer,
-    daily,
-    bankSlug: 'brubank-ultra',
-    exchangeSlug: 'fiwind',
-    capitalArs: 1_000_000,
-    nowMs: tDay2B,
+    nowMs: tDay2H2,
     storageMode: 'kv',
   });
 
-  // Usa USDT/USD local real (~1.06), no Kraken 1:1 -> rentabilidad realista (~0.3% - 1.2%)
-  expect(analysis24h.collectionStatus.intradaySamplesCount).toBe(3);
-  expect(analysis24h.collectionStatus.completedDaysCount).toBe(1);
-  expect(analysis24h.collectionStatus.totalDaysCount).toBe(2);
-  expect(analysis24h.stats.avgProfitPct).not.toBeNull();
-  expect(analysis24h.stats.avgProfitPct!).toBeGreaterThan(-1);
-  expect(analysis24h.stats.avgProfitPct!).toBeLessThan(2);
-  expect(analysis24h.comparisons).toHaveLength(1);
-  expect(analysis24h.comparisons[0].avgUsdtUsdAsk).toBeCloseTo(1.06, 2);
+  // Excluyó Supervielle stale (1500) y calculó min/avg/max de Brubank + BNA
+  expect(stats.prices.usdOficial.hourly24h.length).toBeGreaterThanOrEqual(2);
+  const firstUsdBucket = stats.prices.usdOficial.hourly24h[0];
+  expect(firstUsdBucket.min).toBeGreaterThanOrEqual(1640);
+  expect(firstUsdBucket.max).toBeGreaterThan(firstUsdBucket.min);
 
-  // Vista 30d incluye el día consolidado y el día parcial en curso
-  const analysis30d = buildRecordedHistoryAnalysis({
-    mode: '30d',
-    intraday: live.intraday,
-    dayBufferDateAr: live.dayBufferDateAr,
-    dayBuffer: live.dayBuffer,
-    daily,
-    bankSlug: 'brubank-ultra',
-    exchangeSlug: 'fiwind',
-    capitalArs: 1_000_000,
-    nowMs: tDay2B,
-    storageMode: 'kv',
-  });
-  expect(analysis30d.series).toHaveLength(2);
-  expect(analysis30d.series[1].isPartialDay).toBe(true);
+  // Con P2P vs Sin P2P refleja mayor rendimiento y mayor precio USDT/ARS
+  expect(stats.returns.withP2p.hourly24h[0].avg).toBeGreaterThan(
+    stats.returns.noP2p.hourly24h[0].avg,
+  );
+  expect(stats.prices.usdtArs.withP2p.hourly24h[0].max).toBeGreaterThan(
+    stats.prices.usdtArs.noP2p.hourly24h[0].max,
+  );
 
-  // Estimativa próximas 24 h
-  const forecast = buildForecast24h({
-    intraday: live.intraday,
-    daily: [...daily],
-    bankSlug: 'brubank-ultra',
-    exchangeSlug: 'fiwind',
-    capitalArs: 1_000_000,
-    nowMs: tDay2B,
-  });
+  // Mensual 30d incluye el día consolidado + el día parcial en curso
+  expect(stats.returns.noP2p.daily30d).toHaveLength(2);
+  expect(stats.returns.noP2p.daily30d[1].isPartial).toBe(true);
+
+  // Estimativa +24h genera 12 puntos ordenados con min <= avg <= max
+  const forecast = stats.returns.noP2p.forecast24h;
   expect(forecast.hasEnoughData).toBe(true);
-  expect(forecast.hourlyPoints).toHaveLength(6);
-  expect(forecast.highProfitPct!).toBeGreaterThan(forecast.lowProfitPct!);
-  expect(forecast.bestWindowArt).not.toBeNull();
-  expect(forecast.positiveProbabilityPct).toBeGreaterThan(0);
+  expect(forecast.points).toHaveLength(12);
+  for (const pt of forecast.points) {
+    expect(pt.min).toBeLessThanOrEqual(pt.avg);
+    expect(pt.avg).toBeLessThanOrEqual(pt.max);
+  }
 });
 
 test('ranking entidades calientes: top 10/15, filtros, agrupación, datos stale y respaldo fuera de horario', () => {

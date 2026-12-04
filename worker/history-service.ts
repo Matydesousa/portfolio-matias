@@ -1,40 +1,32 @@
 import {
-  appendSampleAndRollup,
-  buildRecordedHistoryAnalysis,
-  buildSampleFromMarketSnapshot,
-  type HistoryLiveState,
+  appendStatsSampleAndRollup,
+  buildMarketStatisticsSnapshot,
+  buildStatsSampleFromMarket,
+  type StatsLiveState,
 } from '../src/lib/finanzas/history';
 import type {
-  HistoricalSnapshot,
-  HistoryMode,
-  RecordedDailySummary,
+  MarketStatisticsSnapshot,
+  RecordedDailyStats,
 } from '../src/lib/finanzas/types';
 import type { WorkerEnv } from './env';
 import { getMarketSnapshot } from './market-service';
 
-const KV_LIVE_KEY = 'history:live:v1';
-const KV_DAILY_KEY = 'history:daily:v1';
-const SAMPLE_STALE_INTERVAL_MS = 25 * 60 * 1000;
+const KV_LIVE_KEY = 'stats:live:v2';
+const KV_DAILY_KEY = 'stats:daily:v2';
+const SAMPLE_STALE_INTERVAL_MS = 14 * 60 * 1000;
 const MANUAL_RECORD_COOLDOWN_MS = 60 * 1000;
 
-let memoryLiveState: HistoryLiveState = {
+let memoryLiveState: StatsLiveState = {
   intraday: [],
   dayBufferDateAr: null,
   dayBuffer: [],
   updatedAtMs: 0,
 };
-let memoryDailyState: RecordedDailySummary[] = [];
+let memoryDailyState: RecordedDailyStats[] = [];
 
-export function normalizeHistoryMode(raw: string | null): HistoryMode {
-  if (raw === '24h' || raw === '30d' || raw === 'forecast24h') {
-    return raw;
-  }
-  return '24h';
-}
-
-async function loadStoredHistoryState(env: WorkerEnv): Promise<{
-  live: HistoryLiveState;
-  daily: RecordedDailySummary[];
+async function loadStoredStatsState(env: WorkerEnv): Promise<{
+  live: StatsLiveState;
+  daily: RecordedDailyStats[];
   storageMode: 'kv' | 'memory';
 }> {
   const kv = env.FINANZAS_HISTORY;
@@ -52,20 +44,20 @@ async function loadStoredHistoryState(env: WorkerEnv): Promise<{
       kv.get(KV_DAILY_KEY, 'json'),
     ]);
 
-    const live: HistoryLiveState =
+    const live: StatsLiveState =
       rawLive &&
       typeof rawLive === 'object' &&
-      Array.isArray((rawLive as HistoryLiveState).intraday)
+      Array.isArray((rawLive as StatsLiveState).intraday)
         ? {
-            intraday: (rawLive as HistoryLiveState).intraday,
+            intraday: (rawLive as StatsLiveState).intraday,
             dayBufferDateAr:
-              typeof (rawLive as HistoryLiveState).dayBufferDateAr === 'string'
-                ? (rawLive as HistoryLiveState).dayBufferDateAr
+              typeof (rawLive as StatsLiveState).dayBufferDateAr === 'string'
+                ? (rawLive as StatsLiveState).dayBufferDateAr
                 : null,
-            dayBuffer: Array.isArray((rawLive as HistoryLiveState).dayBuffer)
-              ? (rawLive as HistoryLiveState).dayBuffer
+            dayBuffer: Array.isArray((rawLive as StatsLiveState).dayBuffer)
+              ? (rawLive as StatsLiveState).dayBuffer
               : [],
-            updatedAtMs: Number((rawLive as HistoryLiveState).updatedAtMs) || 0,
+            updatedAtMs: Number((rawLive as StatsLiveState).updatedAtMs) || 0,
           }
         : {
             intraday: [],
@@ -74,8 +66,8 @@ async function loadStoredHistoryState(env: WorkerEnv): Promise<{
             updatedAtMs: 0,
           };
 
-    const daily: RecordedDailySummary[] = Array.isArray(rawDaily)
-      ? (rawDaily as RecordedDailySummary[])
+    const daily: RecordedDailyStats[] = Array.isArray(rawDaily)
+      ? (rawDaily as RecordedDailyStats[])
       : [];
 
     memoryLiveState = live;
@@ -90,10 +82,10 @@ async function loadStoredHistoryState(env: WorkerEnv): Promise<{
   }
 }
 
-async function saveStoredHistoryState(
+async function saveStoredStatsState(
   env: WorkerEnv,
-  live: HistoryLiveState,
-  daily: RecordedDailySummary[],
+  live: StatsLiveState,
+  daily: RecordedDailyStats[],
   saveDaily: boolean,
 ): Promise<void> {
   memoryLiveState = live;
@@ -112,24 +104,24 @@ export async function recordMarketHistorySample(
   env: WorkerEnv,
   options: { nowMs?: number } = {},
 ): Promise<{
-  live: HistoryLiveState;
-  daily: RecordedDailySummary[];
+  live: StatsLiveState;
+  daily: RecordedDailyStats[];
   storageMode: 'kv' | 'memory';
 }> {
   const nowMs = options.nowMs ?? Date.now();
   const [stored, snapshot] = await Promise.all([
-    loadStoredHistoryState(env),
+    loadStoredStatsState(env),
     getMarketSnapshot({ capitalArs: 1_000_000, forceRefresh: true, nowMs }),
   ]);
 
-  const sample = buildSampleFromMarketSnapshot(snapshot, nowMs);
-  const rolled = appendSampleAndRollup({
+  const sample = buildStatsSampleFromMarket(snapshot, nowMs);
+  const rolled = appendStatsSampleAndRollup({
     live: stored.live,
     daily: stored.daily,
     sample,
   });
 
-  await saveStoredHistoryState(
+  await saveStoredStatsState(
     env,
     rolled.live,
     rolled.daily,
@@ -145,24 +137,16 @@ export async function recordMarketHistorySample(
 
 export async function getHistoricalSnapshot(
   options: {
-    mode?: HistoryMode;
-    bankSlug?: string;
-    exchangeSlug?: string;
-    capitalArs?: number;
     forceRefresh?: boolean;
     nowMs?: number;
     env?: WorkerEnv;
   } = {},
-): Promise<HistoricalSnapshot> {
+): Promise<MarketStatisticsSnapshot> {
   const nowMs = options.nowMs ?? Date.now();
-  const mode = options.mode ?? '24h';
-  const capitalArs = Number.isFinite(options.capitalArs)
-    ? Math.min(500_000_000, Math.max(1000, Math.round(options.capitalArs!)))
-    : 1_000_000;
   const forceRefresh = Boolean(options.forceRefresh);
   const env = options.env ?? ({} as WorkerEnv);
 
-  let state = await loadStoredHistoryState(env);
+  let state = await loadStoredStatsState(env);
   const latestSampleMs =
     state.live.intraday.length > 0
       ? state.live.intraday[state.live.intraday.length - 1].epochMs
@@ -175,19 +159,13 @@ export async function getHistoricalSnapshot(
     try {
       state = await recordMarketHistorySample(env, { nowMs });
     } catch {
-      /* Si falla el upstream momentáneamente, devolvemos las series guardadas sin perder historial. */
+      /* Si falla algún upstream momentáneamente, devolvemos lo ya guardado sin perder datos. */
     }
   }
 
-  return buildRecordedHistoryAnalysis({
-    mode,
-    intraday: state.live.intraday,
-    dayBufferDateAr: state.live.dayBufferDateAr,
-    dayBuffer: state.live.dayBuffer,
+  return buildMarketStatisticsSnapshot({
+    live: state.live,
     daily: state.daily,
-    bankSlug: options.bankSlug,
-    exchangeSlug: options.exchangeSlug,
-    capitalArs,
     nowMs,
     storageMode: state.storageMode,
   });
