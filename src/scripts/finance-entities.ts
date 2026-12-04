@@ -1,6 +1,13 @@
 import type { Locale } from '../i18n/ui';
 import { filterEntities } from '../lib/finanzas/entities-catalog';
-import { formatArs, formatBuenosAiresDateTime } from '../lib/finanzas/format';
+import {
+  formatArs,
+  formatBuenosAiresDateTime,
+  formatPct,
+  formatUsd,
+  formatUsdt,
+} from '../lib/finanzas/format';
+import { computeHotEntitiesRanking } from '../lib/finanzas/hot-ranking';
 import { getFinanzasCopy } from '../lib/finanzas/i18n';
 import { sanitizeExternalUrl } from '../lib/finanzas/platforms';
 import type {
@@ -8,8 +15,11 @@ import type {
   EntityKind,
   EntityOperationType,
   EntityRecord,
+  HotEntityCategoryFilter,
+  HotEntityRankItem,
   LimitField,
   LimitStatus,
+  MarketSnapshot,
 } from '../lib/finanzas/types';
 
 export interface EntitiesController {
@@ -18,6 +28,10 @@ export interface EntitiesController {
   syncSelectedPlatforms: (
     selectedBanks: string[] | null,
     selectedExchanges: string[] | null,
+  ) => void;
+  setMarketSnapshot: (
+    snapshot: MarketSnapshot | null,
+    capitalArs: number,
   ) => void;
 }
 
@@ -69,9 +83,20 @@ export function createEntitiesController(options: {
     selectedBanks: string[] | null;
     selectedExchanges: string[] | null;
   };
+  onAddEntityPlatforms?: (bankSlugs: string[], exchangeSlugs: string[]) => void;
 }): EntitiesController {
-  const { locale, getSelectedPlatforms } = options;
+  const { locale, getSelectedPlatforms, onAddEntityPlatforms } = options;
   const t = getFinanzasCopy(locale);
+
+  const hotListEl = document.getElementById('fin-hot-list');
+  const hotMetaEl = document.getElementById('fin-hot-meta');
+  const hotNoticeEl = document.getElementById('fin-hot-notice');
+  const hotCategoryBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-hot-category]'),
+  );
+  const hotLimitBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-hot-limit]'),
+  );
 
   const searchInput = document.getElementById(
     'fin-ent-search',
@@ -95,11 +120,304 @@ export function createEntitiesController(options: {
   const countEl = document.getElementById('fin-entities-count');
   const alertsEl = document.getElementById('fin-entities-alerts');
   const gridEl = document.getElementById('fin-entities-grid');
+  const entitiesTitleEl = document.getElementById('fin-entities-title');
   const uvaBadge = document.getElementById('fin-uva-badge');
   const regListEl = document.getElementById('fin-regulations-list');
 
   let catalog: EntitiesCatalogSnapshot | null = null;
+  let marketSnapshot: MarketSnapshot | null = null;
+  let marketCapitalArs = 1_000_000;
+  let hotCategory: HotEntityCategoryFilter = 'all';
+  let hotLimit: 10 | 15 = 10;
   let isLoading = false;
+
+  const inspectCatalogEntity = (entityName: string) => {
+    if (typeSelect) typeSelect.value = 'all';
+    if (currencySelect) currencySelect.value = 'all';
+    if (opSelect) opSelect.value = 'all';
+    if (onlyMineCheckbox) onlyMineCheckbox.checked = false;
+    if (searchInput) searchInput.value = entityName;
+    renderCatalog();
+    const targetEl = entitiesTitleEl ?? gridEl;
+    if (targetEl) {
+      const reducedMotion = window.matchMedia(
+        '(prefers-reduced-motion: reduce)',
+      ).matches;
+      targetEl.scrollIntoView({
+        behavior: reducedMotion ? 'auto' : 'smooth',
+        block: 'start',
+      });
+    }
+  };
+
+  const renderHotCard = (
+    item: HotEntityRankItem,
+    selectedBanks: string[] | null,
+    selectedExchanges: string[] | null,
+  ): HTMLElement => {
+    const li = el('li', 'fin-hot-item');
+    const card = el('article', 'fin-hot-card');
+    if (item.rank <= 3) {
+      card.dataset.podium = String(item.rank);
+    }
+
+    const head = el('header', 'fin-hot-head');
+    const rankBadge = el('span', 'fin-hot-rank fin-num', `#${item.rank}`);
+    head.appendChild(rankBadge);
+
+    const identity = el('div', 'fin-entity-identity');
+    if (item.logoUrl) {
+      const img = document.createElement('img');
+      img.className = 'fin-entity-logo';
+      img.src = item.logoUrl;
+      img.alt = '';
+      img.width = 36;
+      img.height = 36;
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      identity.appendChild(img);
+    } else {
+      const mono = el(
+        'span',
+        'fin-entity-monogram',
+        item.name.slice(0, 2).toUpperCase(),
+      );
+      mono.setAttribute('aria-hidden', 'true');
+      identity.appendChild(mono);
+    }
+
+    const titleWrap = el('div', 'fin-entity-title-wrap');
+    const title = el('h3', 'fin-entity-name');
+    const safeUrl = sanitizeExternalUrl(item.officialUrl);
+    if (safeUrl) {
+      const link = el('a', 'fin-ext-link', item.name);
+      link.href = safeUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      title.appendChild(link);
+    } else {
+      title.textContent = item.name;
+    }
+
+    const kindBadge = el('span', 'fin-badge', kindLabel(item.kind, locale));
+    kindBadge.dataset.tone = 'accent';
+    titleWrap.append(title, kindBadge);
+    identity.appendChild(titleWrap);
+    head.appendChild(identity);
+
+    const scoreWrap = el('div', 'fin-hot-score-wrap');
+    const scoreValue = el(
+      'span',
+      'fin-hot-score-val fin-num',
+      `${item.heatScore}/100`,
+    );
+    const bar = el('div', 'fin-heat-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    const fill = el('div', 'fin-heat-fill');
+    fill.style.width = `${item.heatScore}%`;
+    bar.appendChild(fill);
+    scoreWrap.append(scoreValue, bar);
+    head.appendChild(scoreWrap);
+
+    const body = el('div', 'fin-hot-body');
+    const tags = el('div', 'fin-entity-badges');
+
+    if (item.roles.includes('usd_buy')) {
+      const b = el('span', 'fin-badge', t.hotRoleUsdBuy);
+      b.dataset.tone = 'accent';
+      tags.appendChild(b);
+    }
+    if (item.roles.includes('usdt_buy') && item.roles.includes('usdt_sell')) {
+      const b = el('span', 'fin-badge', t.hotRoleFullCircuit);
+      b.dataset.tone = 'positive';
+      tags.appendChild(b);
+    } else {
+      if (item.roles.includes('usdt_buy')) {
+        tags.appendChild(el('span', 'fin-badge', t.hotRoleUsdtBuy));
+      }
+      if (item.roles.includes('usdt_sell')) {
+        tags.appendChild(el('span', 'fin-badge', t.hotRoleUsdtSell));
+      }
+    }
+
+    const railBadge = el(
+      'span',
+      'fin-badge',
+      item.hasLocalFiatRail
+        ? t.hotRailLocal
+        : item.isP2pOnly
+          ? t.hotRailP2p
+          : t.hotRailIntl,
+    );
+    if (item.hasLocalFiatRail) railBadge.dataset.tone = 'positive';
+    else if (item.isP2pOnly) railBadge.dataset.tone = 'warning';
+    tags.appendChild(railBadge);
+
+    if (item.is24x7) {
+      const hoursBadge = el('span', 'fin-badge', '24/7');
+      hoursBadge.dataset.tone = 'positive';
+      tags.appendChild(hoursBadge);
+    }
+    if (item.hasStaleOnly) {
+      const staleBadge = el('span', 'fin-badge', t.hotStaleBadge);
+      staleBadge.dataset.tone = 'warning';
+      tags.appendChild(staleBadge);
+    }
+
+    const metrics = el('dl', 'fin-hot-metrics');
+    const addMetric = (
+      label: string,
+      value: string,
+      tone?: 'positive' | 'negative',
+    ) => {
+      const box = el('div', 'fin-hot-metric');
+      box.appendChild(el('dt', undefined, label));
+      const dd = el('dd', 'fin-num', value);
+      if (tone === 'positive') dd.classList.add('fin-profit-pos');
+      if (tone === 'negative') dd.classList.add('fin-profit-neg');
+      box.appendChild(dd);
+      metrics.appendChild(box);
+    };
+
+    if (item.bestUsdOficialAsk !== null) {
+      addMetric(t.hotPriceUsdLabel, formatArs(item.bestUsdOficialAsk));
+    }
+    if (item.bestUsdtUsdAsk !== null) {
+      addMetric(t.hotPriceUsdtUsdLabel, formatUsd(item.bestUsdtUsdAsk, 4));
+    }
+    if (item.bestUsdtArsBid !== null) {
+      addMetric(t.hotPriceUsdtArsLabel, formatArs(item.bestUsdtArsBid));
+    }
+    if (item.minWithdrawFeeUsdt !== null) {
+      addMetric(t.hotFeeLabel, formatUsdt(item.minWithdrawFeeUsdt, 2));
+    }
+    if (item.bestRouteProfitPct !== null) {
+      addMetric(
+        t.hotBestRouteLabel,
+        formatPct(item.bestRouteProfitPct),
+        item.bestRouteProfitPct > 0 ? 'positive' : 'negative',
+      );
+    }
+
+    const routesText =
+      item.topRoutesCount === 1
+        ? `1 ${t.hotInTopRoutesSingular}`
+        : `${item.topRoutesCount} ${t.hotInTopRoutesPlural}`;
+    addMetric('Top 25', routesText);
+
+    body.append(tags, metrics);
+
+    const footer = el('footer', 'fin-hot-footer');
+    const statusGroup = el('div', 'fin-hot-footer-status');
+
+    const hasCustomFilter =
+      selectedBanks !== null || selectedExchanges !== null;
+    if (hasCustomFilter) {
+      const missingBankSlugs =
+        selectedBanks === null
+          ? []
+          : item.bankSlugs.filter((s) => !selectedBanks.includes(s));
+      const missingExSlugs =
+        selectedExchanges === null
+          ? []
+          : item.exchangeSlugs.filter((s) => !selectedExchanges.includes(s));
+
+      const anyOwned =
+        (item.bankSlugs.length > 0 &&
+          (selectedBanks === null ||
+            item.bankSlugs.some((s) => selectedBanks.includes(s)))) ||
+        (item.exchangeSlugs.length > 0 &&
+          (selectedExchanges === null ||
+            item.exchangeSlugs.some((s) => selectedExchanges.includes(s))));
+
+      const hasMissing =
+        missingBankSlugs.length > 0 || missingExSlugs.length > 0;
+
+      const ownBadge = el(
+        'span',
+        'fin-badge',
+        anyOwned && !hasMissing ? t.hotOwnedBadge : t.hotMissingBadge,
+      );
+      ownBadge.dataset.tone = anyOwned && !hasMissing ? 'positive' : 'warning';
+      statusGroup.appendChild(ownBadge);
+
+      if (hasMissing && onAddEntityPlatforms) {
+        const addBtn = el('button', 'fin-btn fin-btn-sm', t.hotAddAccountBtn);
+        addBtn.type = 'button';
+        addBtn.addEventListener('click', () => {
+          onAddEntityPlatforms(missingBankSlugs, missingExSlugs);
+        });
+        statusGroup.appendChild(addBtn);
+      }
+    }
+
+    const inspectBtn = el('button', 'fin-inspect-btn', t.hotInspectBtn);
+    inspectBtn.type = 'button';
+    inspectBtn.addEventListener('click', () => {
+      inspectCatalogEntity(item.name);
+    });
+
+    footer.append(statusGroup, inspectBtn);
+    card.append(head, body, footer);
+    li.appendChild(card);
+    return li;
+  };
+
+  const renderHotRanking = () => {
+    if (!hotListEl) return;
+
+    if (!marketSnapshot) {
+      if (hotNoticeEl) {
+        hotNoticeEl.setAttribute('hidden', '');
+        hotNoticeEl.replaceChildren();
+      }
+      const li = el('li', 'fin-hot-skeleton-item');
+      const box = el('div', 'fin-empty', t.hotLoading);
+      li.appendChild(box);
+      hotListEl.replaceChildren(li);
+      return;
+    }
+
+    const result = computeHotEntitiesRanking({
+      snapshot: marketSnapshot,
+      entities: catalog?.entities ?? [],
+      capitalArs: marketCapitalArs,
+      category: hotCategory,
+      limit: hotLimit,
+    });
+
+    if (hotMetaEl) {
+      const limitLabel = hotLimit === 15 ? t.hotTop15 : t.hotTop10;
+      hotMetaEl.textContent = `${t.hotMetaPrefix} ${limitLabel} (${result.items.length}/${result.totalCandidates})`;
+    }
+
+    if (hotNoticeEl) {
+      hotNoticeEl.replaceChildren();
+      if (result.usedOffHoursFallback) {
+        hotNoticeEl.removeAttribute('hidden');
+        const box = el('div', 'fin-alert', t.hotOffHoursNotice);
+        box.dataset.tone = 'info';
+        hotNoticeEl.appendChild(box);
+      } else {
+        hotNoticeEl.setAttribute('hidden', '');
+      }
+    }
+
+    hotListEl.replaceChildren();
+    if (result.items.length === 0) {
+      const li = el('li', 'fin-hot-skeleton-item');
+      li.appendChild(el('div', 'fin-empty', t.hotEmpty));
+      hotListEl.appendChild(li);
+      return;
+    }
+
+    const { selectedBanks, selectedExchanges } = getSelectedPlatforms();
+    for (const item of result.items) {
+      hotListEl.appendChild(
+        renderHotCard(item, selectedBanks, selectedExchanges),
+      );
+    }
+  };
 
   const renderCatalog = () => {
     if (!gridEl || !regListEl || !catalog) return;
@@ -375,6 +693,7 @@ export function createEntitiesController(options: {
       }
       catalog = (await response.json()) as EntitiesCatalogSnapshot;
       renderCatalog();
+      renderHotRanking();
     } catch (error) {
       if (alertsEl) {
         const box = el('div', 'fin-alert');
@@ -395,6 +714,37 @@ export function createEntitiesController(options: {
     }
   };
 
+  for (const btn of hotCategoryBtns) {
+    btn.addEventListener('click', () => {
+      const cat = btn.dataset.hotCategory as
+        HotEntityCategoryFilter | undefined;
+      if (cat !== 'all' && cat !== 'banks' && cat !== 'exchanges') return;
+      hotCategory = cat;
+      for (const item of hotCategoryBtns) {
+        item.setAttribute(
+          'aria-pressed',
+          item.dataset.hotCategory === cat ? 'true' : 'false',
+        );
+      }
+      renderHotRanking();
+    });
+  }
+
+  for (const btn of hotLimitBtns) {
+    btn.addEventListener('click', () => {
+      const nextLimit = Number(btn.dataset.hotLimit);
+      if (nextLimit !== 10 && nextLimit !== 15) return;
+      hotLimit = nextLimit;
+      for (const item of hotLimitBtns) {
+        item.setAttribute(
+          'aria-pressed',
+          Number(item.dataset.hotLimit) === nextLimit ? 'true' : 'false',
+        );
+      }
+      renderHotRanking();
+    });
+  }
+
   searchInput?.addEventListener('input', renderCatalog);
   typeSelect?.addEventListener('change', renderCatalog);
   currencySelect?.addEventListener('change', renderCatalog);
@@ -406,6 +756,7 @@ export function createEntitiesController(options: {
 
   return {
     ensureLoaded: async () => {
+      renderHotRanking();
       if (!catalog) await fetchCatalog(false);
       else renderCatalog();
     },
@@ -413,9 +764,15 @@ export function createEntitiesController(options: {
       await fetchCatalog(true);
     },
     syncSelectedPlatforms: () => {
+      renderHotRanking();
       if (catalog && onlyMineCheckbox?.checked) {
         renderCatalog();
       }
+    },
+    setMarketSnapshot: (nextSnapshot, capitalArs) => {
+      marketSnapshot = nextSnapshot;
+      marketCapitalArs = capitalArs;
+      renderHotRanking();
     },
   };
 }

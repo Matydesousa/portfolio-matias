@@ -776,9 +776,40 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
 
   await page.goto('/finanzas');
 
-  // Cambiar a Entidades desde la barra superior
+  // Cambiar a Entidades desde la barra superior y verificar Top entidades más calientes
   await page.locator('.site-header [data-fin-section="entidades"]').click();
   await expect(page.locator('#section-entidades')).toBeVisible();
+
+  const hotList = page.locator('#fin-hot-list');
+  await expect(hotList).toContainText('#1');
+  await expect(hotList).toContainText('/100');
+  await expect(hotList).toContainText('Fiwind');
+
+  // Probar controles Top 10 / Top 15 y categorías Bancos / Exchanges
+  await page.locator('[data-hot-limit="15"]').click();
+  await expect(page.locator('[data-hot-limit="15"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.locator('[data-hot-category="banks"]').click();
+  await expect(page.locator('[data-hot-category="banks"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(hotList).toContainText('Brubank');
+  await expect(hotList).not.toContainText("Let'sBit");
+
+  await page.locator('[data-hot-category="exchanges"]').click();
+  await expect(hotList).toContainText("Let'sBit");
+  await expect(hotList).not.toContainText('Brubank');
+
+  await page.locator('[data-hot-category="all"]').click();
+
+  // Salto rápido "Ver ficha" hacia el catálogo inferior
+  await hotList.getByRole('button', { name: 'Ver ficha' }).first().click();
+  await expect(page.locator('#fin-ent-search')).not.toHaveValue('');
+  await page.locator('#fin-ent-search').fill('');
+
   await expect(page.locator('#fin-entities-grid')).toContainText('Brubank');
   await expect(page.locator('#fin-entities-grid')).toContainText('Binance');
   await expect(page.locator('#fin-regulations-list')).toContainText('BCRA');
@@ -794,6 +825,29 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await page.locator('#fin-ent-type').selectOption('bank');
   await expect(page.locator('#fin-entities-grid')).toContainText('Brubank');
   await expect(page.locator('#fin-entities-grid')).not.toContainText('Binance');
+
+  // Responsive sin desbordamiento en Entidades (incluyendo Top 10/15)
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+
+  // Cambio a inglés /en/finanzas conservando la sección Entidades
+  await page.getByRole('link', { name: 'English', exact: true }).click();
+  await expect(page).toHaveURL(/\/en\/finanzas\/?\?seccion=entidades/);
+  await page.waitForLoadState('load');
+  await expect(
+    page.getByRole('heading', { name: 'Top hottest market entities' }),
+  ).toBeVisible();
+  await expect(page.locator('#fin-hot-list')).toContainText('Best route');
+
+  // Volver a español para continuar con el flujo de Histórico
+  await page.getByRole('link', { name: 'Español', exact: true }).click();
+  await expect(page).toHaveURL(/\/finanzas\/?\?seccion=entidades/);
+  await page.waitForLoadState('load');
+  await expect(page.locator('#fin-hot-list')).toContainText('#1');
 
   // Cambiar a Histórico
   await page.locator('.site-header [data-fin-section="historico"]').click();
@@ -818,7 +872,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
     'Est. spread local',
   );
 
-  // Responsive sin desbordamiento en Entidades e Histórico
+  // Responsive sin desbordamiento en Histórico
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(

@@ -288,3 +288,48 @@ export interface HistoricalSnapshot {
   comparisons: PlatformHistoryComparison[];
   sources: Record<string, SourceHealth>;
 }
+
+/* ---------------- TOP ENTIDADES MÁS CALIENTES ---------------- */
+
+export type HotEntityRole = 'usd_buy' | 'usdt_buy' | 'usdt_sell';
+
+export type HotEntityCategoryFilter = 'all' | 'banks' | 'exchanges';
+
+export interface HotEntityRankItem {
+  rank: number;
+  entityId: string;
+  name: string;
+  kind: EntityKind;
+  logoUrl: string | null;
+  officialUrl: string | null;
+  heatScore: number;
+  breakdown: {
+    priceScore: number;
+    arbitrageScore: number;
+    versatilityScore: number;
+    availabilityScore: number;
+  };
+  roles: HotEntityRole[];
+  is24x7: boolean;
+  isOpenNow: boolean;
+  hasStaleOnly: boolean;
+  hasLocalFiatRail: boolean;
+  isP2pOnly: boolean;
+  bestUsdOficialAsk: number | null;
+  bestUsdtUsdAsk: number | null;
+  bestUsdtArsBid: number | null;
+  minWithdrawFeeUsdt: number | null;
+  bestRouteProfitPct: number | null;
+  topRoutesCount: number;
+  bankSlugs: string[];
+  exchangeSlugs: string[];
+  catalogEntityId: string | null;
+}
+
+export interface HotEntitiesRankingResult {
+  computedAt: string;
+  evaluatedRoutesCount: number;
+  usedOffHoursFallback: boolean;
+  totalCandidates: number;
+  items: HotEntityRankItem[];
+}

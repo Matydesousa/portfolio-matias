@@ -269,6 +269,38 @@ export function initializeFinanceDashboard(): void {
       selectedBanks: prefs.selectedBanks,
       selectedExchanges: prefs.selectedExchanges,
     }),
+    onAddEntityPlatforms: (bankSlugs, exchangeSlugs) => {
+      let changed = false;
+      if (prefs.selectedBanks !== null && bankSlugs.length > 0) {
+        const next = new Set(prefs.selectedBanks);
+        for (const s of bankSlugs) {
+          if (!next.has(s)) {
+            next.add(s);
+            changed = true;
+          }
+        }
+        prefs.selectedBanks = Array.from(next);
+      }
+      if (prefs.selectedExchanges !== null && exchangeSlugs.length > 0) {
+        const next = new Set(prefs.selectedExchanges);
+        for (const s of exchangeSlugs) {
+          if (!next.has(s)) {
+            next.add(s);
+            changed = true;
+          }
+        }
+        prefs.selectedExchanges = Array.from(next);
+      }
+      if (changed) {
+        savePreferences(prefs);
+        if (snapshot) buildPlatformSelectors(snapshot);
+        entitiesController.syncSelectedPlatforms(
+          prefs.selectedBanks,
+          prefs.selectedExchanges,
+        );
+        recomputeAndRender();
+      }
+    },
   });
 
   const historyController = createHistoryController({
@@ -1343,6 +1375,7 @@ export function initializeFinanceDashboard(): void {
       renderCryptoTable(tableUsdtUsdEl!, data.usdtUsd, 'usd');
       renderCryptoTable(tableUsdtArsEl!, data.usdtArs, 'ars');
       recomputeAndRender();
+      entitiesController.setMarketSnapshot(data, prefs.capitalArs);
     } catch (error) {
       if ((error as Error)?.name === 'AbortError') return;
       if (activeFetchController === controller) {
@@ -1374,6 +1407,9 @@ export function initializeFinanceDashboard(): void {
     savePreferences(prefs);
     syncPresetButtons();
     recomputeAndRender();
+    if (snapshot) {
+      entitiesController.setMarketSnapshot(snapshot, clamped);
+    }
 
     if (triggerServerCheck) {
       if (capitalDebounceTimer !== null) {

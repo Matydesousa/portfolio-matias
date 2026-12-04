@@ -120,6 +120,47 @@ export const finanzasCopy = {
     normativeThresholdBadge: 'Umbral informativo (NO es límite)',
     normativeUvaLabel: 'Valor UVA de referencia:',
 
+    /* Top entidades más calientes */
+    hotTitle: 'Top entidades más calientes del mercado',
+    hotSubtitle:
+      'Ranking en vivo de las mejores apps para tener cuenta según precios actuales, presencia en las mejores rutas de arbitraje, comisiones y disponibilidad.',
+    hotTop10: 'Top 10',
+    hotTop15: 'Top 15',
+    hotFilterAll: 'Todos',
+    hotFilterBanks: 'Bancos y billeteras',
+    hotFilterExchanges: 'Exchanges cripto',
+    hotCategoryAria: 'Categoría de ranking',
+    hotLimitAria: 'Cantidad de posiciones',
+    hotMetaPrefix: 'Índice de calor en vivo ·',
+    hotMethodologyNote:
+      'Índice 0–100 calculado con cotizaciones reales del mercado: 40 % competitividad de precio en su pata, 35 % presencia y rentabilidad en el Top 25 de rutas de arbitraje, 15 % rieles locales (CBU/CVU) y costos de retiro, y 10 % disponibilidad horaria y frescura del dato.',
+    hotOffHoursNotice:
+      'Fuera de horario bancario o fin de semana: el ranking incluye cotizaciones de bancos cerrados como referencia teórica para evaluar dónde conviene abrir cuenta.',
+    hotLoading:
+      'Calculando ranking en vivo con las cotizaciones del mercado...',
+    hotEmpty:
+      'No hay suficientes cotizaciones activas para armar este ranking.',
+    hotScoreLabel: 'Índice',
+    hotBestRouteLabel: 'Mejor ruta',
+    hotInTopRoutesSingular: 'ruta top',
+    hotInTopRoutesPlural: 'rutas top',
+    hotRoleUsdBuy: 'USD Oficial',
+    hotRoleUsdtBuy: 'Compra USDT',
+    hotRoleUsdtSell: 'Venta USDT',
+    hotRoleFullCircuit: 'Circuito cripto completo',
+    hotRailLocal: 'CBU/CVU directo',
+    hotRailP2p: 'Solo P2P',
+    hotRailIntl: 'Internacional',
+    hotStaleBadge: 'Desactualizada',
+    hotOwnedBadge: 'En tus cuentas',
+    hotMissingBadge: 'Sin marcar',
+    hotAddAccountBtn: '+ Agregar a mis cuentas',
+    hotInspectBtn: 'Ver ficha',
+    hotPriceUsdLabel: 'USD Of. compra',
+    hotPriceUsdtUsdLabel: 'USDT / USD',
+    hotPriceUsdtArsLabel: 'USDT / ARS venta',
+    hotFeeLabel: 'Retiro mín. USDT',
+
     /* Histórico */
     historyTitle: 'Análisis histórico (últimos 30 días)',
     historySubtitle:
@@ -268,6 +309,45 @@ export const finanzasCopy = {
     normativeOperationalBadge: 'Operational limit',
     normativeThresholdBadge: 'Reporting threshold (NOT a limit)',
     normativeUvaLabel: 'Reference UVA index:',
+
+    /* Top hottest market entities */
+    hotTitle: 'Top hottest market entities',
+    hotSubtitle:
+      'Live ranking of the best apps to hold an account in based on current quotes, presence in top arbitrage routes, fees, and availability.',
+    hotTop10: 'Top 10',
+    hotTop15: 'Top 15',
+    hotFilterAll: 'All',
+    hotFilterBanks: 'Banks & wallets',
+    hotFilterExchanges: 'Crypto exchanges',
+    hotCategoryAria: 'Ranking category',
+    hotLimitAria: 'Ranking size',
+    hotMetaPrefix: 'Live heat score ·',
+    hotMethodologyNote:
+      '0–100 score built from live market quotes: 40% price competitiveness in each leg, 35% presence & return across the Top 25 arbitrage routes, 15% local rails (CBU/CVU) & withdrawal costs, and 10% operating hours & quote freshness.',
+    hotOffHoursNotice:
+      'Outside banking hours or weekend: the ranking includes closed banks as reference so you can still see where opening an account pays off.',
+    hotLoading: 'Computing live ranking from market quotes...',
+    hotEmpty: 'Not enough active quotes to build this ranking yet.',
+    hotScoreLabel: 'Score',
+    hotBestRouteLabel: 'Best route',
+    hotInTopRoutesSingular: 'top route',
+    hotInTopRoutesPlural: 'top routes',
+    hotRoleUsdBuy: 'Official USD',
+    hotRoleUsdtBuy: 'Buy USDT',
+    hotRoleUsdtSell: 'Sell USDT',
+    hotRoleFullCircuit: 'Full crypto leg',
+    hotRailLocal: 'Direct CBU/CVU',
+    hotRailP2p: 'P2P only',
+    hotRailIntl: 'International',
+    hotStaleBadge: 'Stale quote',
+    hotOwnedBadge: 'In your accounts',
+    hotMissingBadge: 'Not added',
+    hotAddAccountBtn: '+ Add to my accounts',
+    hotInspectBtn: 'View details',
+    hotPriceUsdLabel: 'Off. USD ask',
+    hotPriceUsdtUsdLabel: 'USDT / USD',
+    hotPriceUsdtArsLabel: 'USDT / ARS bid',
+    hotFeeLabel: 'Min USDT withdraw',
 
     /* History */
     historyTitle: 'Historical analysis (last 30 days)',

@@ -20,8 +20,10 @@ import {
   buildHistoricalAnalysis,
   buildPlatformComparisons,
 } from '../src/lib/finanzas/history';
+import { computeHotEntitiesRanking } from '../src/lib/finanzas/hot-ranking';
 import type {
   CryptoQuote,
+  MarketSnapshot,
   OfficialUsdQuote,
   UsdtFeesMap,
 } from '../src/lib/finanzas/types';
@@ -511,4 +513,159 @@ test('motor histórico: exige contemporaneidad, señala faltantes y calcula brec
   });
   expect(comparisons).toHaveLength(1);
   expect(comparisons[0].validObservations).toBe(stats.validArbitrageSlots);
+});
+
+test('ranking entidades calientes: top 10/15, filtros, agrupación, datos stale y respaldo fuera de horario', () => {
+  const banks: OfficialUsdQuote[] = Array.from({ length: 9 }, (_, i) =>
+    makeBank({
+      slug: `banco-${i + 1}`,
+      name: `Banco ${i + 1}`,
+      ask: 1600 + i * 15,
+      is24x7: i < 5,
+      marketStatus: 'open',
+      isStale: i === 8,
+    }),
+  );
+
+  const usdtUsd: CryptoQuote[] = [
+    makeCrypto({
+      slug: 'fiwind',
+      name: 'Fiwind',
+      ask: 1.03,
+      totalAsk: 1.035,
+      usdDepositMethod: 'cbu_ar',
+    }),
+    makeCrypto({
+      slug: 'binance',
+      name: 'Binance',
+      ask: 1.0,
+      totalAsk: 1.001,
+      usdDepositMethod: 'international',
+    }),
+    makeCrypto({
+      slug: 'bybit',
+      name: 'Bybit',
+      ask: 1.01,
+      totalAsk: 1.015,
+      usdDepositMethod: 'international',
+    }),
+    makeCrypto({
+      slug: 'okexp2p',
+      name: 'OKX P2P',
+      ask: 1.04,
+      totalAsk: 1.045,
+      usdDepositMethod: 'p2p',
+    }),
+  ];
+
+  const usdtArs: CryptoQuote[] = Array.from({ length: 8 }, (_, i) => {
+    const slug =
+      i === 0 ? 'fiwind' : i === 1 ? 'binancep2p' : `exchange-${i + 1}`;
+    return makeCrypto({
+      slug,
+      name: i === 0 ? 'Fiwind' : i === 1 ? 'Binance P2P' : `Exchange ${i + 1}`,
+      bid: 1780 - i * 12,
+      totalBid: 1775 - i * 12,
+      arsWithdrawMethod: slug.includes('p2p') ? 'p2p' : 'cvu_cbu',
+    });
+  });
+
+  const snapshot: MarketSnapshot = {
+    fetchedAt: '2026-12-04T15:00:00.000Z',
+    capitalArs: 1_000_000,
+    volumeUsdt: 625,
+    referenceUsdAsk: 1600,
+    cached: false,
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: null },
+      usdtUsd: { ok: true, status: 'live', updatedAt: null },
+      usdtArs: { ok: true, status: 'live', updatedAt: null },
+      fees: { ok: true, status: 'live', updatedAt: null },
+    },
+    officialUsd: banks,
+    usdtUsd,
+    usdtArs,
+    usdtFees: {
+      fiwind: { POLYGON: { withdraw: 0.5, time: 1 } },
+      binance: { POLYGON: { withdraw: 0.5, time: 1 } },
+      binancep2p: { POLYGON: { withdraw: 0, time: 1 } },
+    },
+    opportunities: [],
+  };
+
+  const top10 = computeHotEntitiesRanking({ snapshot, limit: 10 });
+  const top15 = computeHotEntitiesRanking({ snapshot, limit: 15 });
+
+  expect(top10.items).toHaveLength(10);
+  expect(top15.items).toHaveLength(15);
+  expect(top15.totalCandidates).toBeGreaterThanOrEqual(16);
+  expect(top10.usedOffHoursFallback).toBe(false);
+
+  // Orden descendente estricto y puntajes acotados 0..100
+  for (let i = 0; i < top15.items.length; i++) {
+    expect(top15.items[i].rank).toBe(i + 1);
+    expect(top15.items[i].heatScore).toBeGreaterThanOrEqual(0);
+    expect(top15.items[i].heatScore).toBeLessThanOrEqual(100);
+    if (i > 0) {
+      expect(top15.items[i - 1].heatScore).toBeGreaterThanOrEqual(
+        top15.items[i].heatScore,
+      );
+    }
+  }
+
+  // Binance y Binance P2P deben consolidarse en una misma entidad canónica
+  const binanceItems = top15.items.filter(
+    (item) => item.entityId === 'binance',
+  );
+  expect(binanceItems).toHaveLength(1);
+  expect(binanceItems[0].exchangeSlugs).toEqual(
+    expect.arrayContaining(['binance', 'binancep2p']),
+  );
+
+  // Fiwind opera circuito cripto completo + CBU/CVU directo -> puntaje superior a exchanges caros
+  const fiwindRank = top15.items.find((item) => item.entityId === 'fiwind')!;
+  expect(fiwindRank.roles).toEqual(
+    expect.arrayContaining(['usdt_buy', 'usdt_sell']),
+  );
+  expect(fiwindRank.hasLocalFiatRail).toBe(true);
+  expect(fiwindRank.heatScore).toBeGreaterThan(70);
+
+  // Filtro por bancos vs exchanges
+  const banksOnly = computeHotEntitiesRanking({
+    snapshot,
+    category: 'banks',
+    limit: 15,
+  });
+  expect(banksOnly.items.length).toBe(9);
+  expect(banksOnly.items[0].entityId).toBe('banco-1');
+  const staleBank = banksOnly.items.find((b) => b.entityId === 'banco-9')!;
+  expect(staleBank.hasStaleOnly).toBe(true);
+  expect(staleBank.heatScore).toBeLessThan(banksOnly.items[0].heatScore);
+
+  const exchangesOnly = computeHotEntitiesRanking({
+    snapshot,
+    category: 'exchanges',
+    limit: 15,
+  });
+  expect(
+    exchangesOnly.items.every(
+      (e) => e.roles.includes('usdt_buy') || e.roles.includes('usdt_sell'),
+    ),
+  ).toBe(true);
+
+  // Respaldo fuera de horario cuando todos los bancos están cerrados
+  const closedSnapshot: MarketSnapshot = {
+    ...snapshot,
+    officialUsd: banks.map((b) => ({
+      ...b,
+      is24x7: false,
+      marketStatus: 'closed',
+    })),
+  };
+  const offHoursResult = computeHotEntitiesRanking({
+    snapshot: closedSnapshot,
+    limit: 10,
+  });
+  expect(offHoursResult.usedOffHoursFallback).toBe(true);
+  expect(offHoursResult.evaluatedRoutesCount).toBeGreaterThan(0);
 });
