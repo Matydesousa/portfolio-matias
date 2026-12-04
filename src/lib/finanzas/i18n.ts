@@ -100,6 +100,8 @@ export const finanzasCopy = {
     entitiesFieldUpdated: 'Actualizado',
     entitiesLimitsSummary:
       'Ver límites operativos (por operación, diarios, mensuales, depósitos, retiros y conversiones)',
+    entitiesLimitsHeading: 'Límites operativos',
+    entitiesOpenSite: 'Abrir sitio oficial',
     limitPerOp: 'Por operación',
     limitDaily: 'Diario',
     limitWeekly: 'Semanal',
@@ -290,6 +292,8 @@ export const finanzasCopy = {
     entitiesFieldUpdated: 'Updated',
     entitiesLimitsSummary:
       'View operating limits (per transaction, daily, monthly, deposits, withdrawals, conversions)',
+    entitiesLimitsHeading: 'Operating limits',
+    entitiesOpenSite: 'Open official website',
     limitPerOp: 'Per transaction',
     limitDaily: 'Daily',
     limitWeekly: 'Weekly',

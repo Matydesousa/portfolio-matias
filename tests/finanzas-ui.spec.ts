@@ -805,9 +805,33 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
 
   await page.locator('[data-hot-category="all"]').click();
 
-  // Salto rápido "Ver ficha" hacia el catálogo inferior
-  await hotList.getByRole('button', { name: 'Ver ficha' }).first().click();
-  await expect(page.locator('#fin-ent-search')).not.toHaveValue('');
+  // Renglones desplegables del catálogo: inician contraídos cuando hay múltiples entidades
+  const brubankRow = page.locator(
+    '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"]',
+  );
+  const binanceRow = page.locator(
+    '#fin-entities-grid details.fin-entity-row[data-entity-id="binance"]',
+  );
+  await expect(brubankRow).not.toHaveAttribute('open', '');
+  await expect(binanceRow).not.toHaveAttribute('open', '');
+
+  // Desplegar y volver a contraer haciendo clic en el renglón
+  await brubankRow.locator('summary.fin-entity-row-summary').click();
+  await expect(brubankRow).toHaveAttribute('open', '');
+  await expect(brubankRow).toContainText('Comisiones');
+  await expect(brubankRow).toContainText('Límites operativos');
+  await expect(brubankRow).toContainText('Sitio oficial: Brubank');
+  await brubankRow.locator('summary.fin-entity-row-summary').click();
+  await expect(brubankRow).not.toHaveAttribute('open', '');
+
+  // Salto rápido "Ver ficha" desde Top 10/15: filtra y despliega automáticamente la fila coincidente
+  const brubankHotCard = hotList
+    .locator('article.fin-hot-card')
+    .filter({ hasText: 'Brubank' })
+    .first();
+  await brubankHotCard.getByRole('button', { name: 'Ver ficha' }).click();
+  await expect(page.locator('#fin-ent-search')).toHaveValue('Brubank');
+  await expect(brubankRow).toHaveAttribute('open', '');
   await page.locator('#fin-ent-search').fill('');
 
   await expect(page.locator('#fin-entities-grid')).toContainText('Brubank');
@@ -826,7 +850,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(page.locator('#fin-entities-grid')).toContainText('Brubank');
   await expect(page.locator('#fin-entities-grid')).not.toContainText('Binance');
 
-  // Responsive sin desbordamiento en Entidades (incluyendo Top 10/15)
+  // Responsive sin desbordamiento en Entidades (con Top 10/15 y renglón desplegado en 320px/390px/1440px)
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(

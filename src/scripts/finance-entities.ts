@@ -138,7 +138,13 @@ export function createEntitiesController(options: {
     if (onlyMineCheckbox) onlyMineCheckbox.checked = false;
     if (searchInput) searchInput.value = entityName;
     renderCatalog();
-    const targetEl = entitiesTitleEl ?? gridEl;
+    const firstRow = gridEl?.querySelector<HTMLDetailsElement>(
+      'details.fin-entity-row',
+    );
+    if (firstRow) {
+      firstRow.open = true;
+    }
+    const targetEl = firstRow ?? entitiesTitleEl ?? gridEl;
     if (targetEl) {
       const reducedMotion = window.matchMedia(
         '(prefers-reduced-motion: reduce)',
@@ -454,7 +460,7 @@ export function createEntitiesController(options: {
       gridEl.appendChild(empty);
     } else {
       for (const entity of visible) {
-        gridEl.appendChild(renderEntityCard(entity));
+        gridEl.appendChild(renderEntityRow(entity, visible.length === 1));
       }
     }
 
@@ -515,54 +521,54 @@ export function createEntitiesController(options: {
     }
   };
 
-  const renderEntityCard = (entity: EntityRecord): HTMLElement => {
-    const card = el('article', 'fin-entity-card');
+  const renderEntityRow = (
+    entity: EntityRecord,
+    openByDefault = false,
+  ): HTMLDetailsElement => {
+    const row = el('details', 'fin-entity-row');
+    row.dataset.entityId = entity.id;
+    if (openByDefault) {
+      row.open = true;
+    }
 
-    const top = el('div', 'fin-entity-top');
-    const identity = el('div', 'fin-entity-identity');
+    const summary = el('summary', 'fin-entity-row-summary');
 
+    const mainCol = el('span', 'fin-entity-row-main');
     if (entity.logoUrl) {
       const img = document.createElement('img');
-      img.className = 'fin-entity-logo';
+      img.className = 'fin-entity-logo fin-entity-logo--sm';
       img.src = entity.logoUrl;
       img.alt = '';
-      img.width = 36;
-      img.height = 36;
+      img.width = 28;
+      img.height = 28;
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
-      identity.appendChild(img);
+      mainCol.appendChild(img);
     } else {
       const mono = el(
         'span',
-        'fin-entity-monogram',
+        'fin-entity-monogram fin-entity-monogram--sm',
         entity.name.slice(0, 2).toUpperCase(),
       );
       mono.setAttribute('aria-hidden', 'true');
-      identity.appendChild(mono);
+      mainCol.appendChild(mono);
     }
 
-    const titleWrap = el('div', 'fin-entity-title-wrap');
-    const title = el('h3', 'fin-entity-name');
-    const safeUrl = sanitizeExternalUrl(entity.officialUrl);
-    if (safeUrl) {
-      const a = el('a', 'fin-ext-link', entity.name);
-      a.href = safeUrl;
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-      title.appendChild(a);
-    } else {
-      title.textContent = entity.name;
-    }
-
-    const badges = el('div', 'fin-entity-badges');
+    const nameSpan = el('span', 'fin-entity-row-name', entity.name);
     const kindBadge = el('span', 'fin-badge', kindLabel(entity.kind, locale));
     kindBadge.dataset.tone = 'accent';
-    badges.appendChild(kindBadge);
+    mainCol.append(nameSpan, kindBadge);
 
+    const currenciesCol = el('span', 'fin-entity-row-currencies');
+    for (const c of entity.supportedCurrencies) {
+      currenciesCol.appendChild(el('span', 'fin-currency-tag', c));
+    }
+
+    const metaCol = el('span', 'fin-entity-row-meta');
     if (entity.apiEnriched) {
       const apiBadge = el('span', 'fin-badge', t.limitBadgeApi);
       apiBadge.dataset.tone = 'positive';
-      badges.appendChild(apiBadge);
+      metaCol.appendChild(apiBadge);
     }
     const hoursBadge = el(
       'span',
@@ -570,26 +576,36 @@ export function createEntitiesController(options: {
       entity.is24x7 ? '24/7' : entity.hoursLabel,
     );
     hoursBadge.dataset.tone = entity.is24x7 ? 'positive' : 'neutral';
-    badges.appendChild(hoursBadge);
+    metaCol.appendChild(hoursBadge);
 
-    titleWrap.append(title, badges);
-    identity.appendChild(titleWrap);
-    top.appendChild(identity);
+    summary.append(mainCol, currenciesCol, metaCol);
 
-    const currenciesRow = el('div', 'fin-entity-currencies');
-    for (const c of entity.supportedCurrencies) {
-      currenciesRow.appendChild(el('span', 'fin-currency-tag', c));
+    const body = el('div', 'fin-entity-row-body');
+
+    const safeUrl = sanitizeExternalUrl(entity.officialUrl);
+    if (safeUrl) {
+      const actions = el('div', 'fin-entity-row-actions');
+      const siteLink = el(
+        'a',
+        'fin-ext-link fin-entity-site-link',
+        `${t.entitiesFieldWebsite}: ${entity.name} ↗`,
+      );
+      siteLink.href = safeUrl;
+      siteLink.target = '_blank';
+      siteLink.rel = 'noopener noreferrer';
+      actions.appendChild(siteLink);
+      body.appendChild(actions);
     }
 
     const metaList = el('dl', 'fin-entity-meta');
     const addMeta = (label: string, valNode: string | HTMLElement) => {
-      const row = el('div', 'fin-entity-meta-row');
+      const itemRow = el('div', 'fin-entity-meta-row');
       const dt = el('dt', undefined, label);
       const dd = el('dd');
       if (typeof valNode === 'string') dd.textContent = valNode;
       else dd.appendChild(valNode);
-      row.append(dt, dd);
-      metaList.appendChild(row);
+      itemRow.append(dt, dd);
+      metaList.appendChild(itemRow);
     };
 
     addMeta(
@@ -627,11 +643,13 @@ export function createEntitiesController(options: {
       formatBuenosAiresDateTime(entity.updatedAt),
     );
 
-    const limitsDetails = el('details', 'fin-entity-limits');
-    const summary = el('summary', undefined, t.entitiesLimitsSummary);
-    limitsDetails.appendChild(summary);
-
-    const limitsGrid = el('dl', 'fin-limits-grid');
+    const limitsBox = el('div', 'fin-entity-limits-box');
+    const limitsHeading = el(
+      'p',
+      'fin-entity-limits-title',
+      t.entitiesLimitsHeading,
+    );
+    const limitsGrid = el('dl', 'fin-limits-grid fin-limits-grid--2col');
     const limitRows: Array<[string, LimitField]> = [
       [t.limitPerOp, entity.limits.perOperation],
       [t.limitDaily, entity.limits.daily],
@@ -662,9 +680,10 @@ export function createEntitiesController(options: {
       limitsGrid.appendChild(item);
     }
 
-    limitsDetails.appendChild(limitsGrid);
-    card.append(top, currenciesRow, metaList, limitsDetails);
-    return card;
+    limitsBox.append(limitsHeading, limitsGrid);
+    body.append(metaList, limitsBox);
+    row.append(summary, body);
+    return row;
   };
 
   const fetchCatalog = async (forceRefresh = false) => {
