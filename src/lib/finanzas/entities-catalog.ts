@@ -1,6 +1,7 @@
 import { formatArs } from './format';
 import { formatFallbackExchangeName, sanitizeExternalUrl } from './platforms';
 import type {
+  ArcaReportingInfo,
   EntityKind,
   EntityLimits,
   EntityOperationType,
@@ -9,6 +10,145 @@ import type {
   RegulatoryRule,
   UsdtFeesMap,
 } from './types';
+
+const ALYC_IDS = new Set(['balanz', 'plus', 'tiendadolar']);
+
+const PSAV_LOCAL_IDS = new Set([
+  'fiwind',
+  'ripio',
+  'bitso',
+  'buenbit',
+  'cryptomkt',
+  'letsbit',
+  'satoshitango',
+  'decrypto',
+  'tiendacrypto',
+  'cocoscrypto',
+  'binance',
+  'eluter',
+  'universalcoins',
+  'saldoar',
+  'bybit',
+  'okx',
+  'bitget',
+]);
+
+const LOCAL_RAIL_IDS = new Set([
+  'astropay',
+  'takenos',
+  'wallbit',
+  'grabrfi',
+  'vitawallet',
+  'airtm',
+  'peanut',
+]);
+
+const OFFSHORE_IDS = new Set([
+  'xapo',
+  'kraken',
+  'bitfinex',
+  'nexo',
+  'mexc',
+  'bingx',
+  'htx',
+  'kucoin',
+  'weex',
+  'buda',
+  'global66',
+  'foxbit',
+  'brasilbitcoin',
+  'mercadobitcoin',
+  'bitcointoyou',
+  'banexcoin',
+  'x4t',
+  'vibrant',
+  'eldoradop2p',
+  'p2pme',
+]);
+
+export function buildArcaReporting(
+  entityId: string,
+  kind: EntityKind,
+  hasLocalArs = false,
+): ArcaReportingInfo {
+  const id = entityId.toLowerCase();
+
+  if (ALYC_IDS.has(id) || kind === 'broker') {
+    return {
+      scope: 'alyc_100m',
+      monthlyThresholdArs: 100_000_000,
+      monthlyShortEs: '$ 100 M/mes (ALyC)',
+      monthlyShortEn: 'ARS 100M/mo (ALyC)',
+      dailyShortEs: 'Sin tope diario',
+      dailyShortEn: 'No daily cap',
+      detailEs:
+        'Régimen informativo ARCA RG 5699/2025 para ALyCs y agentes bursátiles: reporte automático desde $ 100.000.000/mes en tenencias u operaciones (Personas Humanas; $ 30.000.000/mes Personas Jurídicas). ARCA NO fija un tope diario. Si fondeás desde banco o billetera local, ese movimiento también computa en el umbral mensual de $ 50.000.000 de tu banco/PSP. Es un umbral informativo: no exime impuestos ni impide pedidos de origen de fondos (UIF/Compliance).',
+      detailEn:
+        'ARCA RG 5699/2025 reporting rule for local brokers (ALyCs): automatic reporting starts at ARS 100,000,000/month in holdings or volume for individuals (ARS 30,000,000/month for entities). ARCA sets NO daily reporting cap. Funding from a local bank/wallet still counts toward that bank/PSP ARS 50M monthly threshold. This is a reporting threshold, not a tax exemption or immunity from AML checks.',
+    };
+  }
+
+  if (
+    PSAV_LOCAL_IDS.has(id) ||
+    (kind === 'exchange' && hasLocalArs && !OFFSHORE_IDS.has(id))
+  ) {
+    return {
+      scope: 'psav_local_50m',
+      monthlyThresholdArs: 50_000_000,
+      monthlyShortEs: '$ 50 M/mes (PSAV)',
+      monthlyShortEn: 'ARS 50M/mo (PSAV)',
+      dailyShortEs: 'Sin tope diario',
+      dailyShortEn: 'No daily cap',
+      detailEs:
+        'Plataforma cripto con operatoria en Argentina / registro PSAV CNV (RG 994/2024 y RG 1172/2026) y rieles ARS: referencia informativa ARCA RG 5699/2025 desde $ 50.000.000/mes en ingresos, egresos o saldo final (Personas Humanas; $ 30.000.000/mes PJ). ARCA NO fija un tope diario. No es una exención impositiva ni impide que la entidad pida respaldo de fondos (UIF/Compliance) por montos menores.',
+      detailEn:
+        'Crypto platform operating locally / registered as a CNV PSAV (RG 994/2024 & RG 1172/2026) with ARS rails: ARCA RG 5699/2025 reporting reference starts at ARS 50,000,000/month in inflows, outflows, or closing balance (individuals; ARS 30M for entities). ARCA sets NO daily reporting cap. It is not a tax exemption and does not prevent KYC/source-of-funds checks below that threshold.',
+    };
+  }
+
+  if (LOCAL_RAIL_IDS.has(id)) {
+    return {
+      scope: 'local_rail_50m',
+      monthlyThresholdArs: 50_000_000,
+      monthlyShortEs: '$ 50 M/mes (riel AR)',
+      monthlyShortEn: 'ARS 50M/mo (AR rail)',
+      dailyShortEs: 'Sin tope diario',
+      dailyShortEn: 'No daily cap',
+      detailEs:
+        'Plataforma global con rieles locales ARS (CBU/CVU/PSP socio en Argentina): todo movimiento que pasa por el proveedor local computa dentro del umbral informativo ARCA RG 5699/2025 de $ 50.000.000/mes (PH; $ 30.000.000/mes PJ). ARCA NO fija un tope diario. No exime Ganancias/Bienes Personales ni controles UIF/Compliance.',
+      detailEn:
+        'Global wallet using local Argentine ARS rails (CBU/CVU/PSP partners): transfers routed via local Argentine rails count toward the ARS 50,000,000/month ARCA RG 5699/2025 reporting threshold (individuals; ARS 30M entities). ARCA sets NO daily reporting cap and thresholds do not exempt taxes or AML checks.',
+    };
+  }
+
+  if (OFFSHORE_IDS.has(id) || kind === 'exchange') {
+    return {
+      scope: 'offshore',
+      monthlyThresholdArs: null,
+      monthlyShortEs: 'Exterior (sin RG local)',
+      monthlyShortEn: 'Offshore (no local RG)',
+      dailyShortEs: 'Aplica al banco AR',
+      dailyShortEn: 'Applies to AR bank',
+      detailEs:
+        'Entidad radicada en el exterior sin reporte automático directo bajo RG 5699/2025 de ARCA. Sin embargo, cualquier ingreso o retiro que toque un banco, billetera o PSAV argentino (incluidas transferencias P2P locales) computa en el umbral mensual de $ 50.000.000 de esa entidad local. Tampoco exime tributos por residencia fiscal (Ganancias / Bienes Personales) ni acuerdos de intercambio internacional (CRS).',
+      detailEn:
+        'Foreign-domiciled platform not directly subject to ARCA RG 5699/2025 local reporting. However, any fiat flow touching an Argentine bank, PSP, or local PSAV (including local P2P rails) counts toward that local provider’s ARS 50,000,000/month threshold. Offshore status does not waive tax residence obligations or international CRS reporting.',
+    };
+  }
+
+  return {
+    scope: 'local_50m',
+    monthlyThresholdArs: 50_000_000,
+    monthlyShortEs: '$ 50 M/mes (PH)',
+    monthlyShortEn: 'ARS 50M/mo (Ind.)',
+    dailyShortEs: 'Sin tope diario',
+    dailyShortEn: 'No daily cap',
+    detailEs:
+      'Entidad bancaria o billetera (PSP) regulada en Argentina: bajo ARCA RG 5699/2025 informa mensualmente cuando ingresos, egresos o saldo final alcanzan $ 50.000.000/mes (Personas Humanas; $ 30.000.000/mes PJ; extracciones en efectivo desde $ 10.000.000/mes; plazos fijos desde $ 100.000.000/mes). ARCA NO fija un tope diario. Es un umbral de reporte informativo, no exime impuestos ni impide que la entidad pida origen de fondos antes.',
+    detailEn:
+      'Regulated Argentine bank or PSP wallet: under ARCA RG 5699/2025, monthly reporting triggers at ARS 50,000,000/month across inflows, outflows, or closing balance (individuals; ARS 30M legal entities; ARS 10M cash withdrawals; ARS 100M time deposits). ARCA sets NO daily reporting cap. This is a reporting threshold, not a tax exemption.',
+  };
+}
 
 function formatCompactArs(amount: number): string {
   if (!Number.isFinite(amount) || amount <= 0) return '—';
@@ -2704,21 +2844,22 @@ export function buildRegulatoryRules(
       id: 'arca-mensual-psp-bancos',
       authority: 'ARCA',
       category: 'reporting_threshold',
-      titleEs: 'Umbral informativo mensual (ingresos, egresos y saldos)',
+      titleEs:
+        'Umbral informativo mensual RG 5699/2025 (bancos, billeteras, PSAV y ALyC)',
       titleEn:
-        'Monthly fiscal reporting threshold (inflows, outflows & balance)',
+        'Monthly reporting threshold RG 5699/2025 (banks, PSPs, PSAVs & brokers)',
       summaryEs:
-        'Bancos y billeteras virtuales (PSP) informan mensualmente a ARCA cuando los movimientos o saldos finales mensuales alcanzan o superan estos montos.',
+        'ARCA NO fija un tope diario: el régimen informativo evalúa montos acumulados o saldos finales por mes calendario. Bancos, PSP y PSAV informan desde $ 50 M/mes (PH) y $ 30 M/mes (PJ); ALyCs y plazos fijos desde $ 100 M/mes (PH); extracciones en efectivo desde $ 10 M/mes.',
       summaryEn:
-        'Banks and digital wallets (PSPs) report monthly totals to ARCA only when monthly flows or closing balances reach these thresholds.',
+        'ARCA sets NO daily cap: reporting evaluates monthly totals or closing balances. Banks/PSPs/PSAVs report from ARS 50M/month (individuals) / ARS 30M (entities); ALyCs & time deposits from ARS 100M/month (individuals); cash withdrawals from ARS 10M/month.',
       amountTextEs:
-        '$ 50.000.000 (Personas humanas) · $ 30.000.000 (Personas jurídicas)',
+        '$ 50.000.000/mes bancos/PSP (PH) · $ 100.000.000/mes ALyC · Sin tope diario ARCA',
       amountTextEn:
-        '$ 50,000,000 ARS (Individuals) · $ 30,000,000 ARS (Legal entities)',
+        'ARS 50M/mo banks/PSP (Ind.) · ARS 100M/mo brokers · No daily ARCA cap',
       noteEs:
-        'NO es un límite operativo ni prohíbe operar: es un parámetro de reporte informativo fiscal (RG 4614/2019 y actualizaciones).',
+        'NO es un límite operativo ni exención impositiva (Ganancias cedular aplica según resultado neto y el banco puede pedir respaldo UIF por montos inferiores).',
       noteEn:
-        'NOT an operational limit and does not block accounts: purely a fiscal reporting threshold (RG 4614/2019 & updates).',
+        'NOT an operational cap or tax exemption (capital gains tax depends on net profit and AML/source-of-funds checks may happen below the threshold).',
       sourceUrl: 'https://www.afip.gob.ar/',
       updatedAt,
     },
@@ -2726,20 +2867,20 @@ export function buildRegulatoryRules(
       id: 'arca-transferencias-individuales',
       authority: 'ARCA',
       category: 'reporting_threshold',
-      titleEs: 'Parámetro de transferencias individuales y cuentas propias',
-      titleEn: 'Individual transfer parameter & own-account moves',
+      titleEs: 'Transferencias entre cuentas propias y respaldo documental',
+      titleEn: 'Same-owner transfers & supporting documentation',
       summaryEs:
-        'Parámetro individual de transferencia bancaria/virtual; su reporte se activa de forma concurrente con los umbrales mensuales. Mover dinero entre cuentas del mismo titular no constituye ingreso gravado, aunque las entidades pueden pedir respaldo documental por Compliance/UIF.',
+        'Con la RG 5699/2025 se eliminaron reportes automáticos por operaciones menores sueltas (el parámetro anterior de $ 2.500.000 quedó subsumido al umbral mensual de $ 50 M / $ 100 M). Mover dinero entre cuentas del mismo titular no es ingreso gravado, aunque UIF/Compliance pueden pedir respaldo.',
       summaryEn:
-        'Individual transfer parameter; reporting triggers concurrently with monthly thresholds. Transfers between same-owner accounts are not taxable income, though AML/compliance teams may request proof of funds.',
+        'Under RG 5699/2025 small standalone transfer reporting was consolidated into the monthly ARS 50M / 100M thresholds. Same-owner transfers are not taxable income, though AML/compliance teams may request proof of funds.',
       amountTextEs:
-        '$ 2.500.000 por transferencia individual (concurrente con tope mensual)',
+        'Sin tope diario ARCA · Cómputo mensual unificado ($ 50 M PSP/bancos · $ 100 M ALyC)',
       amountTextEn:
-        '$ 2,500,000 ARS per individual transfer (concurrent with monthly cap)',
+        'No daily ARCA cap · Unified monthly tracking (ARS 50M PSP/banks · ARS 100M ALyC)',
       noteEs:
-        'NO es un límite operativo. Conservar comprobantes de licitud (recibos, facturas, boletos de cambio) ante eventuales pedidos de cumplimiento.',
+        'Conservar comprobantes de licitud (recibos, facturas, boletos de compra/venta USD y movimientos cripto) ante eventuales pedidos de cumplimiento o fiscales.',
       noteEn:
-        'NOT an operational limit. Keep supporting income/FX receipts for potential compliance requests.',
+        'Keep supporting income, FX, and crypto transaction receipts for potential compliance or tax audits.',
       sourceUrl: 'https://www.afip.gob.ar/',
       updatedAt,
     },
@@ -2946,6 +3087,11 @@ export function mergeLiveEntityCatalog(params: {
       officialUrl: sanitizeExternalUrl(seed.officialUrl),
       supportedCurrencies: Array.from(currencies),
       supportedOperations: Array.from(operations),
+      arcaReporting: buildArcaReporting(
+        seed.id,
+        seed.kind,
+        currencies.has('ARS'),
+      ),
       limits: apiResult.limits,
       commissionsEs: seed.commissionsEs,
       commissionsEn: seed.commissionsEn,
@@ -3003,6 +3149,7 @@ export function mergeLiveEntityCatalog(params: {
       officialUrl: sanitizeExternalUrl(p.url),
       supportedCurrencies: currencies,
       supportedOperations: ops,
+      arcaReporting: buildArcaReporting(key, kind, true),
       limits: defaultLimits(kind, uvaValue),
       commissionsEs:
         'Spread incluido en las cotizaciones reportadas vía API pública.',
@@ -3071,6 +3218,7 @@ export function mergeLiveEntityCatalog(params: {
         'USDT',
       ],
       supportedOperations: ops,
+      arcaReporting: buildArcaReporting(key, 'exchange', cyArsSet.has(key)),
       limits: defaultLimits('exchange', uvaValue),
       commissionsEs:
         'Comisiones de trading incluidas en totalAsk/totalBid de CriptoYa; retiros por red según /api/fees.',
@@ -3181,6 +3329,10 @@ export function filterEntities(
         entity.slug,
         entity.kind,
         entity.supportedCurrencies.join(' '),
+        entity.arcaReporting.monthlyShortEs,
+        entity.arcaReporting.monthlyShortEn,
+        entity.arcaReporting.dailyShortEs,
+        entity.arcaReporting.detailEs,
         entity.conditionsEs,
         entity.conditionsEn,
         entity.commissionsEs,

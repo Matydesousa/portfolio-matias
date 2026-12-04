@@ -484,11 +484,35 @@ test('catálogo de entidades: fusiona fuentes reales, preserva límites personal
   expect(entities.filter((e) => e.id === 'saldoar')).toHaveLength(1);
   expect(entities.some((e) => e.id === 'cy-saldo')).toBe(false);
 
-  // 100% de las entidades cuentan con resumen corto Diario y Mensual
+  // 100% de las entidades cuentan con resumen corto Diario/Mensual y umbral ARCA
   for (const entity of entities) {
     expect(entity.limits.daily.shortEs?.trim().length).toBeGreaterThan(0);
     expect(entity.limits.monthly.shortEs?.trim().length).toBeGreaterThan(0);
+    expect(entity.arcaReporting.monthlyShortEs.trim().length).toBeGreaterThan(
+      0,
+    );
+    expect(entity.arcaReporting.dailyShortEs.trim().length).toBeGreaterThan(0);
+    expect(entity.arcaReporting.detailEs.trim().length).toBeGreaterThan(0);
   }
+
+  expect(brubank.arcaReporting.scope).toBe('local_50m');
+  expect(brubank.arcaReporting.monthlyThresholdArs).toBe(50_000_000);
+  expect(fiwind.arcaReporting.scope).toBe('psav_local_50m');
+  expect(fiwind.arcaReporting.monthlyThresholdArs).toBe(50_000_000);
+  expect(entities.find((e) => e.id === 'balanz')!.arcaReporting).toMatchObject({
+    scope: 'alyc_100m',
+    monthlyThresholdArs: 100_000_000,
+  });
+  expect(
+    entities.find((e) => e.id === 'astropay')!.arcaReporting,
+  ).toMatchObject({
+    scope: 'local_rail_50m',
+    monthlyThresholdArs: 50_000_000,
+  });
+  expect(entities.find((e) => e.id === 'kraken')!.arcaReporting).toMatchObject({
+    scope: 'offshore',
+    monthlyThresholdArs: null,
+  });
 
   // Descubre dinámicamente proveedores nuevos tanto de ComparaDólar como de CriptoYa
   expect(entities.some((e) => e.slug === 'banco-nuevo-test')).toBe(true);
@@ -499,6 +523,12 @@ test('catálogo de entidades: fusiona fuentes reales, preserva límites personal
 
   const searchFiwind = filterEntities(entities, { query: 'fiwind' });
   expect(searchFiwind.some((e) => e.id === 'fiwind')).toBe(true);
+
+  const search100m = filterEntities(entities, { query: '100 M' });
+  expect(search100m.some((e) => e.id === 'balanz')).toBe(true);
+
+  const searchOffshore = filterEntities(entities, { query: 'Exterior' });
+  expect(searchOffshore.some((e) => e.id === 'kraken')).toBe(true);
 });
 
 test('normativa ARCA y BCRA: diferencia límites operativos de umbrales informativos', () => {
@@ -518,6 +548,7 @@ test('normativa ARCA y BCRA: diferencia límites operativos de umbrales informat
   expect(arcaRules.every((r) => r.category === 'reporting_threshold')).toBe(
     true,
   );
+  expect(arcaRules[0].amountTextEs).toContain('Sin tope diario ARCA');
   expect(arcaRules[0].noteEs).toContain('NO es un límite operativo');
 });
 

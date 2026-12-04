@@ -1230,8 +1230,42 @@
   background: var(--fin-warning-bg);
 }
 
-.fin-limit-pill[data-limit-tone='kyc'] .fin-limit-pill-val {
+.fin-limit-pill[data-limit-tone='kyc'] .fin-limit-pill-val,
+.fin-limit-pill[data-limit-tone='arca-50m'] .fin-limit-pill-val {
   color: #fde68a;
+}
+
+.fin-limit-pill[data-limit-tone='arca-50m'] {
+  border-color: var(--fin-warning-border);
+  background: var(--fin-warning-bg);
+}
+
+.fin-limit-pill[data-limit-tone='arca-100m'] {
+  border-color: #8ab7f055;
+  background: #8ab7f01a;
+}
+
+.fin-limit-pill[data-limit-tone='arca-100m'] .fin-limit-pill-val {
+  color: #dbeafe;
+}
+
+.fin-limit-pill[data-limit-tone='arca-offshore'] {
+  border-color: var(--fin-positive-border);
+  background: var(--fin-positive-bg);
+}
+
+.fin-limit-pill[data-limit-tone='arca-offshore'] .fin-limit-pill-val {
+  color: var(--fin-positive);
+}
+
+.fin-limit-pill[data-limit-tone='arca-daily'] {
+  border-color: #354b70;
+  background: #091222b3;
+}
+
+.fin-limit-pill[data-limit-tone='arca-daily'] .fin-limit-pill-val {
+  color: #cbd5e1;
+  font-weight: 550;
 }
 
 .fin-entity-row-meta {
@@ -1369,6 +1403,64 @@
 
 .fin-entity-meta-row dd {
   margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.fin-entity-arca-box {
+  min-width: 0;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--fin-warning-border);
+  background: var(--fin-warning-bg);
+  display: grid;
+  gap: 8px;
+}
+
+.fin-entity-arca-box[data-arca-scope='alyc_100m'] {
+  border-color: #8ab7f055;
+  background: #8ab7f012;
+}
+
+.fin-entity-arca-box[data-arca-scope='offshore'] {
+  border-color: var(--fin-positive-border);
+  background: var(--fin-positive-bg);
+}
+
+.fin-entity-arca-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.fin-entity-arca-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: #fde68a;
+}
+
+.fin-entity-arca-box[data-arca-scope='alyc_100m'] .fin-entity-arca-title {
+  color: #dbeafe;
+}
+
+.fin-entity-arca-box[data-arca-scope='offshore'] .fin-entity-arca-title {
+  color: var(--fin-positive);
+}
+
+.fin-entity-arca-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fin-entity-arca-detail {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   color: var(--text);
   overflow-wrap: anywhere;
 }

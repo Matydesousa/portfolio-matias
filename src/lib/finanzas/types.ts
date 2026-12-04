@@ -153,6 +153,20 @@ export type EntityOperationType =
   | 'deposit_withdraw'
   | 'transfers';
 
+export type ArcaReportingScope =
+  'local_50m' | 'alyc_100m' | 'psav_local_50m' | 'local_rail_50m' | 'offshore';
+
+export interface ArcaReportingInfo {
+  scope: ArcaReportingScope;
+  monthlyThresholdArs: number | null;
+  monthlyShortEs: string;
+  monthlyShortEn: string;
+  dailyShortEs: string;
+  dailyShortEn: string;
+  detailEs: string;
+  detailEn: string;
+}
+
 export interface EntityRecord {
   id: string;
   slug: string;
@@ -162,6 +176,7 @@ export interface EntityRecord {
   officialUrl: string | null;
   supportedCurrencies: string[];
   supportedOperations: EntityOperationType[];
+  arcaReporting: ArcaReportingInfo;
   limits: EntityLimits;
   commissionsEs: string;
   commissionsEn: string;

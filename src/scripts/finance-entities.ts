@@ -1,5 +1,8 @@
 import type { Locale } from '../i18n/ui';
-import { filterEntities } from '../lib/finanzas/entities-catalog';
+import {
+  buildArcaReporting,
+  filterEntities,
+} from '../lib/finanzas/entities-catalog';
 import {
   formatArs,
   formatBuenosAiresDateTime,
@@ -154,12 +157,6 @@ export function createEntitiesController(options: {
         block: 'start',
       });
     }
-  };
-
-  const formatLimitShort = (field: LimitField): string => {
-    const explicit = locale === 'en' ? field.shortEn : field.shortEs;
-    if (explicit) return explicit;
-    return limitBadgeInfo(field.status, locale).label;
   };
 
   const renderHotRow = (
@@ -608,30 +605,42 @@ export function createEntitiesController(options: {
     kindBadge.dataset.tone = 'accent';
     mainCol.append(nameSpan, kindBadge);
 
+    const arca =
+      entity.arcaReporting ??
+      buildArcaReporting(
+        entity.id,
+        entity.kind,
+        entity.supportedCurrencies.includes('ARS'),
+      );
+    const arcaMonthlyText =
+      locale === 'en' ? arca.monthlyShortEn : arca.monthlyShortEs;
+    const arcaDailyText =
+      locale === 'en' ? arca.dailyShortEn : arca.dailyShortEs;
+    const arcaMonthlyTone =
+      arca.scope === 'alyc_100m'
+        ? 'arca-100m'
+        : arca.scope === 'offshore'
+          ? 'arca-offshore'
+          : 'arca-50m';
+
     const limitsCol = el('span', 'fin-entity-row-limits');
-    const addSummaryLimit = (label: string, field: LimitField) => {
-      const text = formatLimitShort(field);
-      const chip = el('span', 'fin-limit-pill');
-      if (/ilimitado|unlimited/i.test(text)) {
-        chip.dataset.limitTone = 'unlimited';
-      } else if (field.status === 'documented' || field.status === 'api_live') {
-        chip.dataset.limitTone = 'fixed';
-      } else {
-        chip.dataset.limitTone = 'kyc';
-      }
-      chip.appendChild(el('span', 'fin-limit-pill-label', label));
-      chip.appendChild(el('span', 'fin-limit-pill-val fin-num', text));
-      limitsCol.appendChild(chip);
-    };
-    addSummaryLimit(t.limitShortDaily, entity.limits.daily);
-    addSummaryLimit(t.limitShortMonthly, entity.limits.monthly);
-    const annualShort =
-      locale === 'en'
-        ? entity.limits.annual.shortEn
-        : entity.limits.annual.shortEs;
-    if (annualShort) {
-      addSummaryLimit(t.limitShortAnnual, entity.limits.annual);
-    }
+    const monthlyPill = el('span', 'fin-limit-pill');
+    monthlyPill.dataset.limitTone = arcaMonthlyTone;
+    monthlyPill.appendChild(
+      el('span', 'fin-limit-pill-label', t.arcaPillMonthly),
+    );
+    monthlyPill.appendChild(
+      el('span', 'fin-limit-pill-val fin-num', arcaMonthlyText),
+    );
+    limitsCol.appendChild(monthlyPill);
+
+    const dailyPill = el('span', 'fin-limit-pill');
+    dailyPill.dataset.limitTone = 'arca-daily';
+    dailyPill.appendChild(el('span', 'fin-limit-pill-label', t.arcaPillDaily));
+    dailyPill.appendChild(
+      el('span', 'fin-limit-pill-val fin-num', arcaDailyText),
+    );
+    limitsCol.appendChild(dailyPill);
 
     const metaCol = el('span', 'fin-entity-row-meta');
     if (entity.apiEnriched) {
@@ -670,6 +679,31 @@ export function createEntitiesController(options: {
     }
     actions.appendChild(currenciesRow);
     body.appendChild(actions);
+
+    const arcaBox = el('div', 'fin-entity-arca-box');
+    arcaBox.dataset.arcaScope = arca.scope;
+    const arcaHead = el('div', 'fin-entity-arca-head');
+    arcaHead.appendChild(el('p', 'fin-entity-arca-title', t.arcaBoxTitle));
+    const arcaBadges = el('div', 'fin-entity-arca-badges');
+    const arcaBadgeMonth = el('span', 'fin-badge fin-num', arcaMonthlyText);
+    arcaBadgeMonth.dataset.tone =
+      arca.scope === 'alyc_100m'
+        ? 'accent'
+        : arca.scope === 'offshore'
+          ? 'positive'
+          : 'warning';
+    const arcaBadgeDay = el('span', 'fin-badge', arcaDailyText);
+    arcaBadgeDay.dataset.tone = 'neutral';
+    arcaBadges.append(arcaBadgeMonth, arcaBadgeDay);
+    arcaHead.appendChild(arcaBadges);
+
+    const arcaDetail = el(
+      'p',
+      'fin-entity-arca-detail',
+      locale === 'en' ? arca.detailEn : arca.detailEs,
+    );
+    arcaBox.append(arcaHead, arcaDetail);
+    body.appendChild(arcaBox);
 
     const metaList = el('dl', 'fin-entity-meta');
     const addMeta = (label: string, valNode: string | HTMLElement) => {

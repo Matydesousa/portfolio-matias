@@ -27,6 +27,18 @@ function createMockEntities(): EntitiesCatalogSnapshot {
         officialUrl: 'https://www.brubank.com/',
         supportedCurrencies: ['ARS', 'USD'],
         supportedOperations: ['usd_oficial', 'deposit_withdraw', 'transfers'],
+        arcaReporting: {
+          scope: 'local_50m',
+          monthlyThresholdArs: 50_000_000,
+          monthlyShortEs: '$ 50 M/mes (PH)',
+          monthlyShortEn: 'ARS 50M/mo (Ind.)',
+          dailyShortEs: 'Sin tope diario',
+          dailyShortEn: 'No daily cap',
+          detailEs:
+            'Entidad bancaria local: ARCA RG 5699/2025 informa desde $ 50.000.000/mes (PH). ARCA no fija tope diario.',
+          detailEn:
+            'Local bank: ARCA RG 5699/2025 reports from ARS 50,000,000/month (Ind.). ARCA sets no daily cap.',
+        },
         limits: {
           perOperation: {
             status: 'personalized',
@@ -116,6 +128,18 @@ function createMockEntities(): EntitiesCatalogSnapshot {
         officialUrl: 'https://www.binance.com/',
         supportedCurrencies: ['ARS', 'USD', 'USDT'],
         supportedOperations: ['crypto_trade', 'p2p', 'deposit_withdraw'],
+        arcaReporting: {
+          scope: 'psav_local_50m',
+          monthlyThresholdArs: 50_000_000,
+          monthlyShortEs: '$ 50 M/mes (PSAV)',
+          monthlyShortEn: 'ARS 50M/mo (PSAV)',
+          dailyShortEs: 'Sin tope diario',
+          dailyShortEn: 'No daily cap',
+          detailEs:
+            'Plataforma cripto con operatoria local / PSAV: ARCA RG 5699/2025 desde $ 50.000.000/mes. Sin tope diario ARCA.',
+          detailEn:
+            'Crypto platform operating locally / PSAV: ARCA RG 5699/2025 from ARS 50,000,000/month. No daily ARCA cap.',
+        },
         limits: {
           perOperation: {
             status: 'api_live',
@@ -838,7 +862,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
 
   await page.locator('[data-hot-category="all"]').click();
 
-  // Renglones desplegables del catálogo: muestran límites Diario/Mensual antes de desplegar
+  // Renglones desplegables del catálogo: muestran umbral informativo ARCA antes de desplegar
   const brubankRow = page.locator(
     '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"]',
   );
@@ -847,30 +871,31 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   );
   await expect(brubankRow).not.toHaveAttribute('open', '');
   await expect(binanceRow).not.toHaveAttribute('open', '');
-  await expect(
-    brubankRow.locator('summary.fin-entity-row-summary'),
-  ).toContainText('Diario:');
-  await expect(
-    brubankRow.locator('summary.fin-entity-row-summary'),
-  ).toContainText('~$ 33,4 M ARS');
-  await expect(
-    brubankRow.locator('summary.fin-entity-row-summary'),
-  ).toContainText('Mensual:');
-  await expect(
-    brubankRow.locator('summary.fin-entity-row-summary'),
-  ).toContainText('Anual:');
-  await expect(
-    brubankRow.locator('summary.fin-entity-row-summary'),
-  ).toContainText('US$ 100.000 (base)');
+  const brubankSummary = brubankRow.locator('summary.fin-entity-row-summary');
+  await expect(brubankSummary).toContainText('ARCA mensual:');
+  await expect(brubankSummary).toContainText('$ 50 M/mes (PH)');
+  await expect(brubankSummary).toContainText('ARCA diario:');
+  await expect(brubankSummary).toContainText('Sin tope diario');
+  await expect(brubankSummary).not.toContainText('~$ 33,4 M ARS');
+  await expect(brubankSummary).not.toContainText('US$ 100.000 (base)');
 
-  // Desplegar y volver a contraer haciendo clic en el renglón
-  await brubankRow.locator('summary.fin-entity-row-summary').click();
+  // Desplegar y volver a contraer haciendo clic en el renglón: dentro están ARCA y límites operativos
+  await brubankSummary.click();
   await expect(brubankRow).toHaveAttribute('open', '');
+  await expect(brubankRow).toContainText(
+    'Umbral informativo ARCA (RG 5699/2025)',
+  );
   await expect(brubankRow).toContainText('Comisiones');
-  await expect(brubankRow).toContainText('Límites operativos');
-  await expect(brubankRow).toContainText('ampliarlos según perfil');
+  await expect(brubankRow).toContainText(
+    'Límites operativos propios de la entidad',
+  );
+  await expect(brubankRow).toContainText('~$ 33,4 M ARS');
+  await expect(brubankRow).toContainText(
+    'Referencia anual base US$ 100.000 (ampliable)',
+  );
+  await expect(brubankRow).toContainText('ampliable según perfil');
   await expect(brubankRow).toContainText('Sitio oficial: Brubank');
-  await brubankRow.locator('summary.fin-entity-row-summary').click();
+  await brubankSummary.click();
   await expect(brubankRow).not.toHaveAttribute('open', '');
 
   // Salto rápido "Ver ficha" desde un renglón del Top 10/15 hacia el catálogo superior
@@ -922,6 +947,16 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
     page.getByRole('heading', { name: 'Top hottest market entities' }),
   ).toBeVisible();
   await expect(page.locator('#fin-hot-list')).toContainText('Best route');
+  await expect(
+    page.locator(
+      '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"] summary.fin-entity-row-summary',
+    ),
+  ).toContainText('ARCA monthly:');
+  await expect(
+    page.locator(
+      '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"] summary.fin-entity-row-summary',
+    ),
+  ).toContainText('No daily cap');
 
   // Volver a español para continuar con el flujo de Histórico
   await page.getByRole('link', { name: 'Español', exact: true }).click();
