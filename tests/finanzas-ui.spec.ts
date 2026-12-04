@@ -813,6 +813,11 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
     'href',
     '#fin-normative-section',
   );
+  const jumpHotBtn = page.locator('#fin-jump-hot-btn');
+  await expect(jumpHotBtn).toBeVisible();
+  await expect(jumpHotBtn).toContainText('Ir al Top entidades');
+  await expect(jumpHotBtn).toHaveAttribute('href', '#fin-hot-section');
+  await expect(page.locator('#fin-hot-section')).toBeVisible();
 
   const sectionOrderOk = await page.evaluate(() => {
     const mini = document.getElementById('fin-arca-mini-note');
@@ -981,6 +986,9 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   );
   await expect(page.locator('#fin-arca-mini-note')).toContainText(
     'ARS 50M monthly',
+  );
+  await expect(page.locator('#fin-jump-hot-btn')).toContainText(
+    'Jump to Top entities',
   );
   await expect(page.locator('#fin-hot-list')).toContainText('Best route');
   await expect(

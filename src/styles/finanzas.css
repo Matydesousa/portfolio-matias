@@ -1053,6 +1053,27 @@
   font-weight: 650;
 }
 
+.fin-arca-mini-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.fin-jump-hot-btn {
+  text-decoration: none;
+  border-color: #8ab7f066;
+  background: #172b45;
+  color: #dbeafe;
+}
+
+.fin-jump-hot-btn:hover {
+  border-color: var(--accent);
+  background: #233b60;
+  color: var(--text);
+}
+
 .fin-arca-mini-link {
   color: var(--accent);
   font-size: 0.75rem;
@@ -1071,6 +1092,7 @@
   border-radius: 4px;
 }
 
+#fin-hot-section,
 #fin-normative-section {
   scroll-margin-top: 84px;
 }

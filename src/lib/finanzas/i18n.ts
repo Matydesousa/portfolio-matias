@@ -134,6 +134,7 @@ export const finanzasCopy = {
     arcaMiniText:
       'mantenete por debajo de $ 20 M diarios y $ 50 M mensuales por cuenta.',
     arcaMiniLink: 'Ver normativa y guía ↓',
+    entitiesJumpHotBtn: 'Ir al Top entidades ↓',
     guideTitle: 'Recomendaciones prácticas de referencia',
     guideBadge: 'Referencia orientativa · No reemplaza asesoría contable',
     guideRefMonthlyLabel: 'Referencia mensual prudencial (por cuenta)',
@@ -359,6 +360,7 @@ export const finanzasCopy = {
     arcaMiniLead: 'ARCA reference:',
     arcaMiniText: 'stay below ARS 20M daily and ARS 50M monthly per account.',
     arcaMiniLink: 'View regulations & guide ↓',
+    entitiesJumpHotBtn: 'Jump to Top entities ↓',
     guideTitle: 'Practical operating guidelines',
     guideBadge: 'Reference only · Not tax advice',
     guideRefMonthlyLabel: 'Prudential monthly reference (per account)',

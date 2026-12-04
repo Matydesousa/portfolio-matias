@@ -361,9 +361,18 @@ const t = getFinanzasCopy(locale);
           <strong>{t.arcaMiniLead}</strong>
           <span>{t.arcaMiniText}</span>
         </p>
-        <a href="#fin-normative-section" class="fin-arca-mini-link">
-          {t.arcaMiniLink}
-        </a>
+        <div class="fin-arca-mini-actions">
+          <a
+            id="fin-jump-hot-btn"
+            href="#fin-hot-section"
+            class="fin-btn fin-btn-sm fin-jump-hot-btn"
+          >
+            {t.entitiesJumpHotBtn}
+          </a>
+          <a href="#fin-normative-section" class="fin-arca-mini-link">
+            {t.arcaMiniLink}
+          </a>
+        </div>
       </aside>
 
       <section class="fin-card" aria-labelledby="fin-entities-title">
@@ -456,7 +465,11 @@ const t = getFinanzasCopy(locale);
         </div>
       </section>
 
-      <section class="fin-card fin-hot-section" aria-labelledby="fin-hot-title">
+      <section
+        id="fin-hot-section"
+        class="fin-card fin-hot-section"
+        aria-labelledby="fin-hot-title"
+      >
         <div class="fin-section-head">
           <div>
             <h2 id="fin-hot-title">{t.hotTitle}</h2>
