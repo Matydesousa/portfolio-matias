@@ -247,4 +247,13 @@ Configurar estos valores:
 
 Para un dominio propio: agregar el dominio en el proveedor elegido, aplicar los registros DNS indicados por ese proveedor y comprobar HTTPS y redirección a una única versión del dominio. Si se usa GitHub Pages bajo una subcarpeta, configurar `base` en Astro y adaptar los enlaces/rutas de recursos; la versión actual está preparada para la raíz de un dominio.
 
-La memoria local `.codex-memory/` se excluye mediante `.git/info/exclude` y nunca debe publicarse. En una nueva copia local, agregar `/.codex-memory/` a ese archivo antes de crear memoria o realizar staging. Tampoco deben subirse archivos `.env`, bases de datos, dependencias instaladas ni artefactos temporales; `.gitignore` excluye esos archivos habituales.
+La memoria local `.codex-memory/` se excluye mediante `.git/info/exclude` y nunca debe publicarse. En una nueva copia local, agregar `/.codex-memory/` a ese archivo antes de crear memoria o realizar staging. Tampoco deben subirse archivos `.env`, `.dev.vars`, bases de datos, dependencias instaladas ni artefactos temporales; `.gitignore` excluye esos archivos habituales.
+
+## Módulo privado de Finanzas de Mercado (`/finanzas`)
+
+El portfolio incluye un módulo privado protegido en `/finanzas` servido mediante Cloudflare Worker (`worker/index.ts`) junto con los assets estáticos de Astro (`wrangler.jsonc` con `run_worker_first`).
+
+- **Acceso:** botón discreto de moneda en la barra de navegación, modal de contraseña y cierre de sesión desde el panel.
+- **Seguridad:** autenticación server-side con `FINANZAS_PASSWORD` y `FINANZAS_SESSION_SECRET` en Cloudflare Secrets, cookies `HttpOnly; Secure; SameSite=Strict` (`__Host-finanzas_session` en HTTPS) con expiración (`FINANZAS_SESSION_TTL_SECONDS`, por defecto 8 h) y límite de intentos fallidos (`429`).
+- **Desarrollo local con Worker:** copiar `.dev.vars.example` a `.dev.vars` (sin subir a Git) y ejecutar `npm.cmd run dev:worker`.
+- **Producción en Cloudflare:** configurar los secretos con Wrangler (`wrangler secret put FINANZAS_PASSWORD` y `wrangler secret put FINANZAS_SESSION_SECRET`) o desde el dashboard de Cloudflare Workers (`Settings → Variables and Secrets`).

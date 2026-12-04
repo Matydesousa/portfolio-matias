@@ -1,0 +1,311 @@
+---
+import Layout from '../layouts/Layout.astro';
+import '../styles/finanzas.css';
+---
+
+<Layout
+  title="Finanzas de Mercado — Matías De Sousa"
+  description="Panel privado de análisis de arbitraje ARS → USD Oficial → USDT → ARS."
+  locale="es"
+  noindex={true}
+  robotsContent="noindex, nofollow"
+  showRibbon={false}
+  ambientScene={false}
+>
+  <main id="contenido" class="fin-container" tabindex="-1">
+    <header class="fin-header">
+      <div class="fin-title-block">
+        <p class="eyebrow">Módulo privado · Análisis manual</p>
+        <h1>Finanzas de Mercado</h1>
+        <p class="fin-subtitle">
+          Evaluación de arbitraje en tiempo real:
+          <strong>ARS → USD Oficial → USDT → ARS</strong>
+        </p>
+      </div>
+      <div class="fin-toolbar">
+        <div class="fin-meta-row">
+          <span
+            id="fin-live-pill"
+            class="fin-live-pill"
+            data-state="loading"
+            role="status"
+            aria-live="polite"
+          >
+            <span class="fin-live-dot" aria-hidden="true"></span>
+            <span id="fin-status-text">Cargando cotizaciones...</span>
+          </span>
+          <span id="fin-updated-at" class="fin-num">
+            Actualizado: —
+          </span>
+          <span id="fin-countdown" class="fin-num">
+            Próxima: 60 s
+          </span>
+        </div>
+        <div class="fin-actions-row">
+          <button
+            id="fin-refresh-btn"
+            type="button"
+            class="fin-btn fin-btn-primary"
+          >
+            Actualizar ahora
+          </button>
+          <button
+            id="fin-logout-btn"
+            type="button"
+            class="fin-btn fin-btn-danger"
+          >
+            Cerrar sesión
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div id="fin-alerts" class="fin-alerts" aria-live="polite"></div>
+
+    <section
+      class="fin-card fin-controls-card"
+      aria-labelledby="fin-config-title"
+    >
+      <div class="fin-section-head">
+        <h2 id="fin-config-title">Parámetros y plataformas</h2>
+        <span id="fin-volume-info" class="fin-section-meta fin-num">
+          Volumen consultado: —
+        </span>
+      </div>
+
+      <div class="fin-controls-top">
+        <div class="fin-capital-box">
+          <label for="fin-capital-input">Capital inicial en pesos (ARS)</label>
+          <div class="fin-capital-input-wrap">
+            <span class="fin-capital-prefix" aria-hidden="true">
+              $
+            </span>
+            <input
+              id="fin-capital-input"
+              name="capital"
+              type="text"
+              inputmode="decimal"
+              value="1.000.000"
+              aria-describedby="fin-capital-hint"
+            />
+          </div>
+          <div class="fin-presets" role="group" aria-label="Montos rápidos">
+            <button type="button" class="fin-chip" data-capital-preset="500000">
+              $ 500.000
+            </button>
+            <button
+              type="button"
+              class="fin-chip"
+              data-capital-preset="1000000"
+            >
+              $ 1.000.000
+            </button>
+            <button
+              type="button"
+              class="fin-chip"
+              data-capital-preset="2000000"
+            >
+              $ 2.000.000
+            </button>
+            <button
+              type="button"
+              class="fin-chip"
+              data-capital-preset="5000000"
+            >
+              $ 5.000.000
+            </button>
+          </div>
+          <p id="fin-capital-hint" class="fin-hint">
+            Ajusta el volumen consultado en CriptoYa y recalcula las comisiones
+            fijas de red.
+          </p>
+        </div>
+
+        <fieldset class="fin-filters-group">
+          <legend>Criterios de filtrado</legend>
+          <label class="fin-checkbox-line">
+            <input id="fin-filter-operable" type="checkbox" checked />
+            <span>
+              Solo mercados abiertos y cotizaciones vigentes (&le; 15 min)
+            </span>
+          </label>
+          <label class="fin-checkbox-line">
+            <input id="fin-filter-p2p" type="checkbox" checked />
+            <span>
+              Incluir rutas P2P (Binance P2P, Bybit P2P, OKX P2P, etc.)
+            </span>
+          </label>
+          <label class="fin-checkbox-line">
+            <input id="fin-filter-profitable" type="checkbox" />
+            <span>Mostrar solo oportunidades rentables (&gt; 0 %)</span>
+          </label>
+          <label class="fin-checkbox-line">
+            <input id="fin-filter-incompatible" type="checkbox" />
+            <span>Incluir rutas incompatibles o sin red verificada</span>
+          </label>
+        </fieldset>
+      </div>
+
+      <details class="fin-platforms-details">
+        <summary>
+          <span>
+            Mis plataformas (bancos, billeteras y exchanges donde tengo cuenta)
+          </span>
+          <span id="fin-platforms-summary" class="fin-platforms-count">
+            Todas habilitadas
+          </span>
+        </summary>
+        <div class="fin-platforms-body">
+          <div class="fin-platforms-actions">
+            <button
+              id="fin-platforms-all"
+              type="button"
+              class="fin-btn fin-btn-sm"
+            >
+              Seleccionar todas
+            </button>
+            <button
+              id="fin-platforms-ar"
+              type="button"
+              class="fin-btn fin-btn-sm"
+            >
+              Solo plataformas locales AR
+            </button>
+            <button
+              id="fin-platforms-none"
+              type="button"
+              class="fin-btn fin-btn-sm"
+            >
+              Limpiar selección
+            </button>
+          </div>
+          <div class="fin-platforms-columns">
+            <fieldset class="fin-fieldset">
+              <legend>Bancos y billeteras (Compra USD Oficial)</legend>
+              <div id="fin-banks-list" class="fin-platform-grid"></div>
+            </fieldset>
+            <fieldset class="fin-fieldset">
+              <legend>Exchanges cripto (USDT/USD y USDT/ARS)</legend>
+              <div id="fin-exchanges-list" class="fin-platform-grid"></div>
+            </fieldset>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="fin-card fin-best-card" aria-labelledby="fin-best-title">
+      <div class="fin-section-head">
+        <h2 id="fin-best-title">Mejor oportunidad de arbitraje</h2>
+        <span id="fin-best-subtitle" class="fin-section-meta">
+          Recorrido destacado según filtros actuales
+        </span>
+      </div>
+      <div id="fin-best-container">
+        <div class="fin-skeleton" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="fin-card" aria-labelledby="fin-opps-title">
+      <div class="fin-section-head">
+        <h2 id="fin-opps-title">Oportunidades ordenadas por rentabilidad</h2>
+        <span id="fin-opps-count" class="fin-section-meta fin-num">
+          0 rutas
+        </span>
+      </div>
+      <div id="fin-opps-container" style="margin-top: 14px;">
+        <div class="fin-skeleton" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="fin-card" aria-labelledby="fin-markets-title">
+      <div class="fin-section-head">
+        <h2 id="fin-markets-title">Cotizaciones de mercado</h2>
+        <div class="fin-tabs" role="tablist" aria-label="Mercados disponibles">
+          <button
+            type="button"
+            class="fin-tab"
+            role="tab"
+            aria-selected="true"
+            aria-controls="panel-oficial"
+            data-market-tab="oficial"
+          >
+            Dólar Oficial
+          </button>
+          <button
+            type="button"
+            class="fin-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-usdt-usd"
+            data-market-tab="usdt-usd"
+          >
+            USDT / USD
+          </button>
+          <button
+            type="button"
+            class="fin-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-usdt-ars"
+            data-market-tab="usdt-ars"
+          >
+            USDT / ARS
+          </button>
+          <button
+            type="button"
+            class="fin-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="panel-all"
+            data-market-tab="all"
+          >
+            Ver todas
+          </button>
+        </div>
+      </div>
+
+      <div class="fin-markets-stack" style="margin-top: 16px;">
+        <div
+          id="panel-oficial"
+          class="fin-market-panel"
+          role="tabpanel"
+          data-market-panel="oficial"
+        >
+          <div id="fin-table-oficial"></div>
+        </div>
+        <div
+          id="panel-usdt-usd"
+          class="fin-market-panel"
+          role="tabpanel"
+          data-market-panel="usdt-usd"
+          hidden
+        >
+          <div id="fin-table-usdt-usd"></div>
+        </div>
+        <div
+          id="panel-usdt-ars"
+          class="fin-market-panel"
+          role="tabpanel"
+          data-market-panel="usdt-ars"
+          hidden
+        >
+          <div id="fin-table-usdt-ars"></div>
+        </div>
+      </div>
+    </section>
+
+    <p class="fin-disclaimer">
+      Panel de análisis manual: las operaciones no se ejecutan automáticamente.
+      <code>totalAsk</code> y <code>totalBid</code> de CriptoYa ya contemplan
+      las comisiones de compra/venta de cada exchange; los costos adicionales
+      estiman únicamente el retiro on-chain entre plataformas distintas.
+      Verificá límites de cuenta, parking, spreads y horarios bancarios vigentes
+      antes de operar.
+    </p>
+  </main>
+
+  <script>
+    import { initializeFinanceDashboard } from '../scripts/finance-dashboard';
+    initializeFinanceDashboard();
+  </script>
+</Layout>

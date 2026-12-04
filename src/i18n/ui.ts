@@ -151,6 +151,22 @@ export const ui = {
     notFoundDescription:
       'Esta página no existe. Volvé al portfolio de Matías De Sousa.',
     notFoundText: 'Este enlace no lleva a una página del portfolio.',
+    financeAccess: 'Finanzas de Mercado (acceso privado)',
+    financeDialogTitle: 'Finanzas de Mercado',
+    financeDialogSubtitle:
+      'Módulo privado de análisis de arbitraje (ARS → USD → USDT → ARS).',
+    financePasswordLabel: 'Contraseña de acceso',
+    financeShowPassword: 'Mostrar contraseña',
+    financeHidePassword: 'Ocultar contraseña',
+    financeSubmit: 'Ingresar',
+    financeSubmitting: 'Verificando...',
+    financeClose: 'Cerrar acceso privado',
+    financeCancel: 'Cancelar',
+    financePasswordRequired: 'Ingresá la contraseña para continuar.',
+    financeAuthRequiredHint:
+      'Iniciá sesión para acceder al panel de Finanzas de Mercado.',
+    financeServerUnavailable:
+      'No se pudo contactar al servidor de autenticación. En local usá `npm run dev:worker`.',
   },
   en: {
     skip: 'Skip to content',
@@ -302,6 +318,21 @@ export const ui = {
     notFoundDescription:
       'This page does not exist. Return to Matías De Sousa’s portfolio.',
     notFoundText: 'This link does not lead to a page in the portfolio.',
+    financeAccess: 'Market Finance (private access)',
+    financeDialogTitle: 'Market Finance',
+    financeDialogSubtitle:
+      'Private arbitrage analysis module (ARS → USD → USDT → ARS).',
+    financePasswordLabel: 'Access password',
+    financeShowPassword: 'Show password',
+    financeHidePassword: 'Hide password',
+    financeSubmit: 'Sign in',
+    financeSubmitting: 'Verifying...',
+    financeClose: 'Close private access',
+    financeCancel: 'Cancel',
+    financePasswordRequired: 'Enter the password to continue.',
+    financeAuthRequiredHint: 'Sign in to access the Market Finance dashboard.',
+    financeServerUnavailable:
+      'Authentication server is unreachable. Locally run `npm run dev:worker`.',
   },
 } as const;
 

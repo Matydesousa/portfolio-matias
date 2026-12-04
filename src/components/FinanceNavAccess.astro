@@ -1,0 +1,147 @@
+---
+import { getUI, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'es' } = Astro.props;
+const t = getUI(locale);
+---
+
+<button
+  class="finance-trigger"
+  type="button"
+  aria-label={t.financeAccess}
+  title={t.financeAccess}
+  aria-haspopup="dialog"
+  aria-controls="finance-auth-dialog"
+  data-finance-trigger
+>
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.75"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <circle cx="12" cy="12" r="9"></circle>
+    <path d="M14.8 9.2a3.2 3.2 0 0 0-5.1 0c-1 1.2-.8 2.8.8 3.2l3 .8c1.6.4 1.8 2 .8 3.2a3.2 3.2 0 0 1-5.1 0"></path>
+    <path d="M12 6.5v11"></path>
+  </svg>
+</button>
+
+<dialog
+  id="finance-auth-dialog"
+  class="finance-auth-dialog"
+  closedby="any"
+  aria-labelledby="finance-auth-title"
+  aria-describedby="finance-auth-subtitle"
+>
+  <div class="finance-auth-header">
+    <div>
+      <p class="eyebrow">ARS · USD · USDT</p>
+      <h2 id="finance-auth-title">{t.financeDialogTitle}</h2>
+    </div>
+    <button
+      class="finance-auth-close"
+      type="button"
+      data-finance-close
+      aria-label={t.financeClose}
+      title={t.financeClose}
+    >
+      <span aria-hidden="true">×</span>
+    </button>
+  </div>
+  <p id="finance-auth-subtitle" class="finance-auth-subtitle">
+    {t.financeDialogSubtitle}
+  </p>
+  <form
+    id="finance-auth-form"
+    class="finance-auth-form"
+    method="POST"
+    action="/api/auth/login"
+    novalidate
+  >
+    <div class="finance-auth-field">
+      <label for="finance-password">{t.financePasswordLabel}</label>
+      <div class="finance-password-row">
+        <input
+          id="finance-password"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          enterkeyhint="go"
+          required
+          autofocus
+          aria-describedby="finance-auth-error"
+        />
+        <button
+          type="button"
+          class="finance-toggle-password"
+          data-toggle-password
+          aria-pressed="false"
+          aria-label={t.financeShowPassword}
+          data-show-label={t.financeShowPassword}
+          data-hide-label={t.financeHidePassword}
+        >
+          <svg
+            class="icon-eye"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"></path>
+            <circle cx="12" cy="12" r="2.7"></circle>
+          </svg>
+          <svg
+            class="icon-eye-off"
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 3l18 18"></path>
+            <path d="M10.6 10.6a2.5 2.5 0 0 0 3.4 3.4"></path>
+            <path d="M9.9 5.2A10.6 10.6 0 0 1 12 5c6.4 0 10 7 10 7a16.4 16.4 0 0 1-3.1 4"></path>
+            <path d="M6.6 6.6A16.5 16.5 0 0 0 2 12s3.6 7 10 7c1.6 0 3-.4 4.2-1"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <p
+      id="finance-auth-error"
+      class="finance-auth-error"
+      role="alert"
+      aria-live="polite"
+    ></p>
+    <div class="finance-auth-actions">
+      <button type="button" class="button button-secondary" data-finance-close>
+        {t.financeCancel}
+      </button>
+      <button
+        type="submit"
+        class="button finance-auth-submit"
+        data-default-label={t.financeSubmit}
+        data-loading-label={t.financeSubmitting}
+      >
+        {t.financeSubmit}
+      </button>
+    </div>
+  </form>
+</dialog>

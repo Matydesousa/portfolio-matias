@@ -1,0 +1,465 @@
+import {
+  AGING_THRESHOLD_SECONDS,
+  STALE_THRESHOLD_SECONDS,
+  bucketVolumeUsdt,
+  computeArbitrageOpportunities,
+  evaluateBuenosAiresMarketStatus,
+} from '../src/lib/finanzas/arbitrage';
+import {
+  getExchangeMeta,
+  sanitizeExternalUrl,
+} from '../src/lib/finanzas/platforms';
+import type {
+  CryptoQuote,
+  MarketHours,
+  MarketSnapshot,
+  OfficialUsdQuote,
+  SourceHealth,
+  UsdtFeesMap,
+} from '../src/lib/finanzas/types';
+
+const COMPARADOLAR_URL = 'https://api.comparadolar.ar/usd';
+const CRIPTOYA_FEES_URL = 'https://criptoya.com/api/fees';
+
+const QUOTE_TTL_MS = 45_000;
+const FEES_TTL_MS = 900_000;
+const STALE_FALLBACK_MAX_MS = 900_000;
+const MANUAL_REFRESH_COOLDOWN_MS = 10_000;
+const UPSTREAM_TIMEOUT_MS = 8_000;
+
+interface CacheEntry<T> {
+  data: T;
+  fetchedAtMs: number;
+  expiresAtMs: number;
+}
+
+const comparadolarCache = new Map<string, CacheEntry<OfficialUsdQuote[]>>();
+const feesCache = new Map<string, CacheEntry<UsdtFeesMap>>();
+const tickerCache = new Map<string, CacheEntry<CryptoQuote[]>>();
+
+interface RawComparaDolarItem {
+  slug?: unknown;
+  name?: unknown;
+  prettyName?: unknown;
+  ask?: unknown;
+  bid?: unknown;
+  isBank?: unknown;
+  is24x7?: unknown;
+  hours?: unknown;
+  lastSeenAt?: unknown;
+  stale?: unknown;
+  url?: unknown;
+  usdType?: unknown;
+}
+
+interface RawCriptoYaQuote {
+  ask?: unknown;
+  totalAsk?: unknown;
+  bid?: unknown;
+  totalBid?: unknown;
+  time?: unknown;
+}
+
+async function fetchJsonWithTimeout(url: string): Promise<unknown> {
+  const response = await fetch(url, {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      'User-Agent': 'portfolio-finanzas-worker/1.0',
+    },
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} al consultar ${url}`);
+  }
+  return response.json();
+}
+
+function parseHours(raw: unknown): MarketHours | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const obj = raw as { open?: unknown; close?: unknown };
+  if (typeof obj.open === 'string' && typeof obj.close === 'string') {
+    return { open: obj.open, close: obj.close };
+  }
+  return null;
+}
+
+function normalizeComparaDolar(
+  raw: unknown,
+  nowMs: number,
+): OfficialUsdQuote[] {
+  if (!Array.isArray(raw)) {
+    throw new Error('Formato inesperado de ComparaDólar');
+  }
+
+  const results: OfficialUsdQuote[] = [];
+  for (const item of raw as RawComparaDolarItem[]) {
+    if (item?.usdType !== 'Oficial') continue;
+    const slug = typeof item.slug === 'string' ? item.slug : '';
+    const ask = typeof item.ask === 'number' ? item.ask : Number(item.ask);
+    if (!slug || !Number.isFinite(ask) || ask <= 0) continue;
+
+    const rawBid = typeof item.bid === 'number' ? item.bid : Number(item.bid);
+    const bid = Number.isFinite(rawBid) && rawBid > 0 ? rawBid : null;
+    const is24x7 = Boolean(item.is24x7);
+    const hours = parseHours(item.hours);
+    const market = evaluateBuenosAiresMarketStatus(is24x7, hours, nowMs);
+
+    const lastSeenAt =
+      typeof item.lastSeenAt === 'string' ? item.lastSeenAt : null;
+    let ageSeconds: number | null = null;
+    if (lastSeenAt) {
+      const seenMs = Date.parse(lastSeenAt);
+      if (!Number.isNaN(seenMs)) {
+        ageSeconds = Math.max(0, Math.round((nowMs - seenMs) / 1000));
+      }
+    }
+
+    const isStale =
+      Boolean(item.stale) ||
+      (ageSeconds !== null && ageSeconds > STALE_THRESHOLD_SECONDS);
+
+    results.push({
+      slug,
+      name:
+        typeof item.prettyName === 'string' && item.prettyName.trim()
+          ? item.prettyName.trim()
+          : typeof item.name === 'string'
+            ? item.name
+            : slug,
+      ask,
+      bid,
+      isBank: Boolean(item.isBank),
+      is24x7,
+      hours,
+      hoursLabel: market.hoursLabel,
+      marketStatus: market.status,
+      lastSeenAt,
+      ageSeconds,
+      isStale,
+      url: sanitizeExternalUrl(typeof item.url === 'string' ? item.url : null),
+    });
+  }
+
+  results.sort((a, b) => a.ask - b.ask);
+  return results;
+}
+
+function normalizeCriptoYaTicker(
+  raw: unknown,
+  market: 'usd' | 'ars',
+  nowMs: number,
+): CryptoQuote[] {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('Formato inesperado de CriptoYa');
+  }
+
+  const nowSec = Math.floor(nowMs / 1000);
+  const quotes: CryptoQuote[] = [];
+
+  for (const [rawSlug, entry] of Object.entries(
+    raw as Record<string, RawCriptoYaQuote>,
+  )) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const slug = rawSlug.toLowerCase();
+    const meta = getExchangeMeta(slug);
+
+    const ask = typeof entry.ask === 'number' ? entry.ask : Number(entry.ask);
+    const totalAsk =
+      typeof entry.totalAsk === 'number'
+        ? entry.totalAsk
+        : Number(entry.totalAsk);
+    const bid = typeof entry.bid === 'number' ? entry.bid : Number(entry.bid);
+    const totalBid =
+      typeof entry.totalBid === 'number'
+        ? entry.totalBid
+        : Number(entry.totalBid);
+    const time =
+      typeof entry.time === 'number' ? entry.time : Number(entry.time);
+
+    const safeAsk = Number.isFinite(ask) && ask > 0 ? ask : 0;
+    const safeTotalAsk =
+      Number.isFinite(totalAsk) && totalAsk > 0 ? totalAsk : safeAsk;
+    const safeBid = Number.isFinite(bid) && bid > 0 ? bid : 0;
+    const safeTotalBid =
+      Number.isFinite(totalBid) && totalBid > 0 ? totalBid : safeBid;
+    const safeTime = Number.isFinite(time) && time > 0 ? time : 0;
+
+    const ageSeconds =
+      safeTime > 0 ? Math.max(0, nowSec - Math.floor(safeTime)) : null;
+    const isStale = ageSeconds === null || ageSeconds > STALE_THRESHOLD_SECONDS;
+    const isAging =
+      !isStale && ageSeconds !== null && ageSeconds > AGING_THRESHOLD_SECONDS;
+    const hasLiquidity = market === 'usd' ? safeTotalAsk > 0 : safeTotalBid > 0;
+
+    quotes.push({
+      slug,
+      name: meta.name,
+      ask: safeAsk,
+      totalAsk: safeTotalAsk,
+      bid: safeBid,
+      totalBid: safeTotalBid,
+      time: safeTime,
+      ageSeconds,
+      isStale,
+      isAging,
+      hasLiquidity,
+      usdDepositMethod: meta.usdDepositMethod,
+      arsWithdrawMethod: meta.arsWithdrawMethod,
+      url: meta.url,
+    });
+  }
+
+  if (market === 'usd') {
+    quotes.sort((a, b) => {
+      if (a.hasLiquidity !== b.hasLiquidity) return a.hasLiquidity ? -1 : 1;
+      return a.totalAsk - b.totalAsk;
+    });
+  } else {
+    quotes.sort((a, b) => {
+      if (a.hasLiquidity !== b.hasLiquidity) return a.hasLiquidity ? -1 : 1;
+      return b.totalBid - a.totalBid;
+    });
+  }
+
+  return quotes;
+}
+
+function normalizeUsdtFees(raw: unknown): UsdtFeesMap {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new Error('Formato inesperado de comisiones de CriptoYa');
+  }
+
+  const fees: UsdtFeesMap = {};
+  for (const [exchangeSlug, coins] of Object.entries(
+    raw as Record<string, unknown>,
+  )) {
+    if (typeof coins !== 'object' || coins === null) continue;
+    const usdt = (coins as Record<string, unknown>).USDT;
+    if (typeof usdt !== 'object' || usdt === null) continue;
+
+    const networkFees: Record<string, { withdraw: number; time: number }> = {};
+    for (const [network, data] of Object.entries(
+      usdt as Record<string, unknown>,
+    )) {
+      if (typeof data !== 'object' || data === null) continue;
+      const item = data as { withdraw?: unknown; time?: unknown };
+      const withdraw =
+        typeof item.withdraw === 'number'
+          ? item.withdraw
+          : Number(item.withdraw);
+      const time =
+        typeof item.time === 'number' ? item.time : Number(item.time);
+      if (Number.isFinite(withdraw) && withdraw >= 0) {
+        networkFees[network.toUpperCase()] = {
+          withdraw,
+          time: Number.isFinite(time) ? time : 0,
+        };
+      }
+    }
+    if (Object.keys(networkFees).length > 0) {
+      fees[exchangeSlug.toLowerCase()] = networkFees;
+    }
+  }
+  return fees;
+}
+
+async function fetchWithCache<T>(params: {
+  cache: Map<string, CacheEntry<T>>;
+  key: string;
+  ttlMs: number;
+  forceRefresh: boolean;
+  nowMs: number;
+  fetcher: () => Promise<T>;
+}): Promise<{ data: T | null; health: SourceHealth }> {
+  const { cache, key, ttlMs, forceRefresh, nowMs, fetcher } = params;
+  const existing = cache.get(key);
+
+  const canServeFresh = existing && existing.expiresAtMs > nowMs;
+  const withinCooldown =
+    existing && nowMs - existing.fetchedAtMs < MANUAL_REFRESH_COOLDOWN_MS;
+
+  if (existing && canServeFresh && (!forceRefresh || withinCooldown)) {
+    return {
+      data: existing.data,
+      health: {
+        ok: true,
+        status: 'cached',
+        updatedAt: new Date(existing.fetchedAtMs).toISOString(),
+      },
+    };
+  }
+
+  try {
+    const data = await fetcher();
+    cache.set(key, {
+      data,
+      fetchedAtMs: nowMs,
+      expiresAtMs: nowMs + ttlMs,
+    });
+    return {
+      data,
+      health: {
+        ok: true,
+        status: 'live',
+        updatedAt: new Date(nowMs).toISOString(),
+      },
+    };
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : 'Error consultando proveedor';
+    if (existing && nowMs - existing.fetchedAtMs <= STALE_FALLBACK_MAX_MS) {
+      return {
+        data: existing.data,
+        health: {
+          ok: true,
+          status: 'stale-fallback',
+          updatedAt: new Date(existing.fetchedAtMs).toISOString(),
+          message,
+        },
+      };
+    }
+    return {
+      data: null,
+      health: {
+        ok: false,
+        status: 'error',
+        updatedAt: null,
+        message,
+      },
+    };
+  }
+}
+
+function computeReferenceUsdAsk(officialUsd: OfficialUsdQuote[]): number {
+  const preferred = officialUsd
+    .filter((q) => !q.isStale && q.marketStatus === 'open' && q.ask > 0)
+    .map((q) => q.ask)
+    .sort((a, b) => a - b);
+
+  const pool =
+    preferred.length > 0
+      ? preferred
+      : officialUsd
+          .filter((q) => q.ask > 0)
+          .map((q) => q.ask)
+          .sort((a, b) => a - b);
+
+  if (pool.length === 0) return 1600;
+  return pool[Math.floor(pool.length / 2)];
+}
+
+export async function getMarketSnapshot(options: {
+  capitalArs: number;
+  forceRefresh?: boolean;
+  nowMs?: number;
+}): Promise<MarketSnapshot> {
+  const nowMs = options.nowMs ?? Date.now();
+  const forceRefresh = Boolean(options.forceRefresh);
+  const capitalArs = Number.isFinite(options.capitalArs)
+    ? Math.min(500_000_000, Math.max(1000, Math.round(options.capitalArs)))
+    : 1_000_000;
+
+  const [comparaResult, feesResult] = await Promise.all([
+    fetchWithCache({
+      cache: comparadolarCache,
+      key: 'oficial',
+      ttlMs: QUOTE_TTL_MS,
+      forceRefresh,
+      nowMs,
+      fetcher: async () =>
+        normalizeComparaDolar(
+          await fetchJsonWithTimeout(COMPARADOLAR_URL),
+          nowMs,
+        ),
+    }),
+    fetchWithCache({
+      cache: feesCache,
+      key: 'usdt-fees',
+      ttlMs: FEES_TTL_MS,
+      forceRefresh,
+      nowMs,
+      fetcher: async () =>
+        normalizeUsdtFees(await fetchJsonWithTimeout(CRIPTOYA_FEES_URL)),
+    }),
+  ]);
+
+  const officialUsd = comparaResult.data ?? [];
+  const usdtFees = feesResult.data ?? {};
+  const referenceUsdAsk = computeReferenceUsdAsk(officialUsd);
+  const volumeUsdt = bucketVolumeUsdt(capitalArs / referenceUsdAsk);
+
+  const [usdtUsdResult, usdtArsResult] = await Promise.all([
+    fetchWithCache({
+      cache: tickerCache,
+      key: `USDT/USD/${volumeUsdt}`,
+      ttlMs: QUOTE_TTL_MS,
+      forceRefresh,
+      nowMs,
+      fetcher: async () =>
+        normalizeCriptoYaTicker(
+          await fetchJsonWithTimeout(
+            `https://criptoya.com/api/USDT/USD/${volumeUsdt}`,
+          ),
+          'usd',
+          nowMs,
+        ),
+    }),
+    fetchWithCache({
+      cache: tickerCache,
+      key: `USDT/ARS/${volumeUsdt}`,
+      ttlMs: QUOTE_TTL_MS,
+      forceRefresh,
+      nowMs,
+      fetcher: async () =>
+        normalizeCriptoYaTicker(
+          await fetchJsonWithTimeout(
+            `https://criptoya.com/api/USDT/ARS/${volumeUsdt}`,
+          ),
+          'ars',
+          nowMs,
+        ),
+    }),
+  ]);
+
+  const usdtUsd = usdtUsdResult.data ?? [];
+  const usdtArs = usdtArsResult.data ?? [];
+
+  const opportunities = computeArbitrageOpportunities({
+    officialUsd,
+    usdtUsd,
+    usdtArs,
+    usdtFees,
+    options: {
+      capitalArs,
+      onlyOperableNow: true,
+      includeP2p: true,
+      includeIncompatible: false,
+      maxResults: 60,
+    },
+  });
+
+  const allCached =
+    comparaResult.health.status === 'cached' &&
+    usdtUsdResult.health.status === 'cached' &&
+    usdtArsResult.health.status === 'cached';
+
+  return {
+    fetchedAt: new Date(nowMs).toISOString(),
+    capitalArs,
+    volumeUsdt,
+    referenceUsdAsk,
+    cached: allCached,
+    sources: {
+      comparadolar: comparaResult.health,
+      usdtUsd: usdtUsdResult.health,
+      usdtArs: usdtArsResult.health,
+      fees: feesResult.health,
+    },
+    officialUsd,
+    usdtUsd,
+    usdtArs,
+    usdtFees,
+    opportunities,
+  };
+}
