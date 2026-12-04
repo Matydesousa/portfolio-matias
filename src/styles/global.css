@@ -2643,13 +2643,13 @@ html[data-motion='off'] *::after {
 }
 .finance-auth-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 .finance-auth-header h2 {
-  margin-top: 6px;
-  font-size: 1.125rem;
+  margin-top: 0;
+  font-size: 1.0625rem;
 }
 .finance-auth-close {
   display: inline-grid;

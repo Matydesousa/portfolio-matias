@@ -40,13 +40,9 @@ const t = getUI(locale);
   class="finance-auth-dialog"
   closedby="any"
   aria-labelledby="finance-auth-title"
-  aria-describedby="finance-auth-subtitle"
 >
   <div class="finance-auth-header">
-    <div>
-      <p class="eyebrow">ARS · USD · USDT</p>
-      <h2 id="finance-auth-title">{t.financeDialogTitle}</h2>
-    </div>
+    <h2 id="finance-auth-title">{t.financePasswordLabel}</h2>
     <button
       class="finance-auth-close"
       type="button"
@@ -57,9 +53,6 @@ const t = getUI(locale);
       <span aria-hidden="true">×</span>
     </button>
   </div>
-  <p id="finance-auth-subtitle" class="finance-auth-subtitle">
-    {t.financeDialogSubtitle}
-  </p>
   <form
     id="finance-auth-form"
     class="finance-auth-form"
@@ -68,7 +61,9 @@ const t = getUI(locale);
     novalidate
   >
     <div class="finance-auth-field">
-      <label for="finance-password">{t.financePasswordLabel}</label>
+      <label class="sr-only" for="finance-password">
+        {t.financePasswordLabel}
+      </label>
       <div class="finance-password-row">
         <input
           id="finance-password"
