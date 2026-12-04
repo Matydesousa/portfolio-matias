@@ -17,6 +17,7 @@ interface Props {
   robotsContent?: string;
   showRibbon?: boolean;
   ambientScene?: boolean;
+  minimalHeader?: boolean;
 }
 const {
   title = `${profile.name} — Full Stack Developer`,
@@ -26,6 +27,7 @@ const {
   robotsContent,
   showRibbon = true,
   ambientScene = true,
+  minimalHeader = false,
 } = Astro.props;
 const effectiveRobots =
   robotsContent ?? (noindex ? 'noindex, follow' : undefined);
@@ -142,42 +144,55 @@ const socialImageAlt =
       {t.skip}
     </a>
     <header class="site-header container">
-      <a class="brand" href={home} aria-label={`Matías De Sousa, ${t.home}`}>
+      <a
+        class="brand"
+        href={home}
+        aria-label={minimalHeader ? t.backHome : `Matías De Sousa, ${t.home}`}
+      >
         mds<span>.</span>
       </a>
-      <nav aria-label={t.navigation}>
-        <a href={`${home}#proyectos`}>{t.projects}</a>
-        <a href={`${home}#sobre-mi`}>{t.about}</a>
-        <a class="nav-contact" href={`${home}#contacto`}>
-          {t.contact}
-        </a>
-      </nav>
-      <div class="header-tools">
-        <button class="motion-toggle" type="button" hidden aria-pressed="false">
-          {t.motionPause}
-        </button>
-        <FinanceNavAccess locale={locale} />
-        <div class="language-switch" role="group" aria-label={t.languages}>
-          <a
-            href={alternates.es}
-            lang="es"
-            hreflang="es"
-            aria-label="Español"
-            aria-current={locale === 'es' ? 'page' : undefined}
-          >
-            ES
-          </a>
-          <a
-            href={alternates.en}
-            lang="en"
-            hreflang="en"
-            aria-label="English"
-            aria-current={locale === 'en' ? 'page' : undefined}
-          >
-            EN
-          </a>
-        </div>
-      </div>
+      {!minimalHeader && (
+        <>
+          <nav aria-label={t.navigation}>
+            <a href={`${home}#proyectos`}>{t.projects}</a>
+            <a href={`${home}#sobre-mi`}>{t.about}</a>
+            <a class="nav-contact" href={`${home}#contacto`}>
+              {t.contact}
+            </a>
+          </nav>
+          <div class="header-tools">
+            <button
+              class="motion-toggle"
+              type="button"
+              hidden
+              aria-pressed="false"
+            >
+              {t.motionPause}
+            </button>
+            <FinanceNavAccess locale={locale} />
+            <div class="language-switch" role="group" aria-label={t.languages}>
+              <a
+                href={alternates.es}
+                lang="es"
+                hreflang="es"
+                aria-label="Español"
+                aria-current={locale === 'es' ? 'page' : undefined}
+              >
+                ES
+              </a>
+              <a
+                href={alternates.en}
+                lang="en"
+                hreflang="en"
+                aria-label="English"
+                aria-current={locale === 'en' ? 'page' : undefined}
+              >
+                EN
+              </a>
+            </div>
+          </div>
+        </>
+      )}
     </header>
     <slot />
     {showRibbon && (

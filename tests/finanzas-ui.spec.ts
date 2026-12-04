@@ -310,6 +310,18 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
     page.getByRole('heading', { name: 'Finanzas de Mercado' }),
   ).toBeVisible();
 
+  // En /finanzas la barra solo conserva mds. para volver al inicio
+  await expect(page.locator('.site-header .brand')).toBeVisible();
+  await expect(page.locator('.site-header .brand')).toHaveAttribute(
+    'href',
+    '/',
+  );
+  await expect(page.locator('.site-header nav')).toHaveCount(0);
+  await expect(page.locator('.site-header [data-finance-trigger]')).toHaveCount(
+    0,
+  );
+  await expect(page.locator('.site-header .language-switch')).toHaveCount(0);
+
   // Mejor oportunidad: Brubank -> Fiwind -> Let'sBit (excluye banco cerrado y stale)
   const bestCard = page.locator('.fin-best-card');
   await expect(bestCard).toContainText('Brubank');
