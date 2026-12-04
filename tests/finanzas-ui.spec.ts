@@ -735,6 +735,9 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
   );
   await expect(page.locator('.site-header .fin-top-nav button')).toHaveCount(3);
   await expect(
+    page.locator('.site-header [data-fin-section="historico"]'),
+  ).toHaveText('Estadísticas');
+  await expect(
     page.locator('.site-header [data-fin-section="mercado"]'),
   ).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.site-header [data-finance-trigger]')).toHaveCount(
@@ -750,11 +753,25 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
   await expect(bestCard).toContainText('POLYGON');
   await expect(page.locator('#fin-opps-count')).toContainText('4 rutas');
 
-  // Tabs de cotizaciones
-  await expect(page.locator('#fin-table-oficial')).toContainText(
-    'Banco Nación',
-  );
+  // Tabs y orden de cotizaciones: por defecto Abierto vigente -> Cerrado -> Desactualizado al final
+  const oficialRows = page.locator('#fin-table-oficial tbody tr');
+  await expect(oficialRows.nth(0)).toContainText('Brubank');
+  await expect(oficialRows.nth(1)).toContainText('Banco Nación');
+  await expect(oficialRows.nth(2)).toContainText('Banco Supervielle');
   await expect(page.locator('#fin-table-oficial')).toContainText('Cerrado');
+
+  // Toggle "Mejores precios": ordena estrictamente por precio sin importar Abierto/Cerrado/Desactualizado
+  const bestPriceBtn = page.locator('#fin-markets-best-price');
+  await expect(bestPriceBtn).toHaveAttribute('aria-pressed', 'false');
+  await bestPriceBtn.click();
+  await expect(bestPriceBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(oficialRows.nth(0)).toContainText('Banco Supervielle');
+  await expect(oficialRows.nth(1)).toContainText('Banco Nación');
+  await expect(oficialRows.nth(2)).toContainText('Brubank');
+  await bestPriceBtn.click();
+  await expect(bestPriceBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(oficialRows.nth(0)).toContainText('Brubank');
+
   await page.getByRole('tab', { name: 'USDT / USD' }).click();
   await expect(page.locator('#fin-table-usdt-usd')).toBeVisible();
   await expect(page.locator('#fin-table-usdt-usd')).toContainText('Fiwind');
@@ -1098,6 +1115,9 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
     page.getByRole('heading', { name: 'Market Finance' }),
   ).toBeVisible();
   await expect(page.locator('#section-historico')).toBeVisible();
+  await expect(
+    page.locator('.site-header [data-fin-section="historico"]'),
+  ).toHaveText('Statistics');
   await expect(page.locator('#fin-history-overview')).toContainText(
     'Next 24h Forecast',
   );

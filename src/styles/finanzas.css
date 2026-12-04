@@ -853,6 +853,13 @@
   }
 }
 
+.fin-markets-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
 .fin-markets-stack {
   display: grid;
   gap: 18px;

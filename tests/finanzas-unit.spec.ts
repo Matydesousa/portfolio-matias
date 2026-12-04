@@ -4,6 +4,8 @@ import {
   computeArbitrageOpportunities,
   evaluateBuenosAiresMarketStatus,
   resolveCryptoTransfer,
+  sortCryptoQuotes,
+  sortOfficialUsdQuotes,
 } from '../src/lib/finanzas/arbitrage';
 import {
   buildRegulatoryRules,
@@ -230,6 +232,91 @@ test('motor de arbitraje: detecta transferencias internas, excluye sin liquidez 
     },
   });
   expect(emptySelection).toHaveLength(0);
+});
+
+test('ordenamiento de cotizaciones de mercado: abiertos primero, desactualizados al final y modo Mejores precios', () => {
+  const bOpenExpensive = makeBank({
+    slug: 'brubank',
+    name: 'Brubank',
+    ask: 1645,
+    marketStatus: 'open',
+    isStale: false,
+  });
+  const bClosedMid = makeBank({
+    slug: 'bna',
+    name: 'Banco Nación',
+    ask: 1630,
+    marketStatus: 'closed',
+    isStale: false,
+  });
+  const bStaleCheap = makeBank({
+    slug: 'supervielle',
+    name: 'Banco Supervielle',
+    ask: 1575.5,
+    marketStatus: 'closed',
+    isStale: true,
+  });
+
+  const defaultBankOrder = sortOfficialUsdQuotes(
+    [bStaleCheap, bClosedMid, bOpenExpensive],
+    false,
+  );
+  expect(defaultBankOrder.map((b) => b.slug)).toEqual([
+    'brubank',
+    'bna',
+    'supervielle',
+  ]);
+
+  const bestPriceBankOrder = sortOfficialUsdQuotes(
+    [bStaleCheap, bClosedMid, bOpenExpensive],
+    true,
+  );
+  expect(bestPriceBankOrder.map((b) => b.slug)).toEqual([
+    'supervielle',
+    'bna',
+    'brubank',
+  ]);
+
+  const cStaleCheap = makeCrypto({
+    slug: 'stale-ex',
+    name: 'Stale Ex',
+    totalAsk: 1.01,
+    totalBid: 1800,
+    isStale: true,
+    hasLiquidity: true,
+  });
+  const cFresh = makeCrypto({
+    slug: 'fiwind',
+    name: 'Fiwind',
+    totalAsk: 1.06,
+    totalBid: 1750,
+    isStale: false,
+    hasLiquidity: true,
+  });
+  const cNoLiq = makeCrypto({
+    slug: 'noliq',
+    name: 'Sin Liq',
+    totalAsk: 0,
+    totalBid: 0,
+    isStale: false,
+    hasLiquidity: false,
+  });
+
+  expect(
+    sortCryptoQuotes([cStaleCheap, cNoLiq, cFresh], 'usd', false).map(
+      (c) => c.slug,
+    ),
+  ).toEqual(['fiwind', 'stale-ex', 'noliq']);
+  expect(
+    sortCryptoQuotes([cStaleCheap, cNoLiq, cFresh], 'usd', true).map(
+      (c) => c.slug,
+    ),
+  ).toEqual(['stale-ex', 'fiwind', 'noliq']);
+  expect(
+    sortCryptoQuotes([cStaleCheap, cNoLiq, cFresh], 'ars', true).map(
+      (c) => c.slug,
+    ),
+  ).toEqual(['stale-ex', 'fiwind', 'noliq']);
 });
 
 test('horarios de Buenos Aires y bucketing de volumen USDT', () => {

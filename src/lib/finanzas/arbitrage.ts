@@ -378,3 +378,60 @@ export function computeArbitrageOpportunities(params: {
 
   return results.slice(0, maxResults);
 }
+
+export function sortOfficialUsdQuotes(
+  quotes: OfficialUsdQuote[],
+  byBestPriceOnly = false,
+): OfficialUsdQuote[] {
+  const rank = (q: OfficialUsdQuote): number => {
+    if (!q.isStale && q.marketStatus === 'open') return 0;
+    if (!q.isStale && q.marketStatus !== 'open') return 1;
+    if (q.isStale && q.marketStatus === 'open') return 2;
+    return 3;
+  };
+
+  return [...quotes].sort((a, b) => {
+    if (!byBestPriceOnly) {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+    }
+    if (Math.abs(a.ask - b.ask) > 1e-9) {
+      return a.ask - b.ask;
+    }
+    return a.name.localeCompare(b.name, 'es-AR');
+  });
+}
+
+export function sortCryptoQuotes(
+  quotes: CryptoQuote[],
+  market: 'usd' | 'ars',
+  byBestPriceOnly = false,
+): CryptoQuote[] {
+  const priceOf = (q: CryptoQuote): number =>
+    market === 'usd' ? q.totalAsk : q.totalBid;
+  const isValid = (q: CryptoQuote): boolean => {
+    const price = priceOf(q);
+    return q.hasLiquidity && Number.isFinite(price) && price > 0;
+  };
+
+  return [...quotes].sort((a, b) => {
+    const va = isValid(a);
+    const vb = isValid(b);
+    if (va !== vb) return va ? -1 : 1;
+
+    if (!byBestPriceOnly && a.isStale !== b.isStale) {
+      return a.isStale ? 1 : -1;
+    }
+
+    if (va && vb) {
+      const pa = priceOf(a);
+      const pb = priceOf(b);
+      if (Math.abs(pa - pb) > 1e-9) {
+        return market === 'usd' ? pa - pb : pb - pa;
+      }
+    }
+
+    return a.name.localeCompare(b.name, 'es-AR');
+  });
+}

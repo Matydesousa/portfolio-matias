@@ -4,11 +4,11 @@ export const finanzasCopy = {
   es: {
     pageTitle: 'Finanzas de Mercado — Matías De Sousa',
     pageDescription:
-      'Panel privado de análisis de mercado, catálogo de entidades e histórico de arbitraje.',
+      'Panel privado de análisis de mercado, catálogo de entidades y estadísticas de arbitraje.',
     navAria: 'Secciones de finanzas',
     sectionMarket: 'Mercado',
     sectionEntities: 'Entidades',
-    sectionHistory: 'Histórico',
+    sectionHistory: 'Estadísticas',
     eyebrow: 'Módulo privado · Análisis manual',
     mainTitle: 'Finanzas de Mercado',
     subtitleMarket: 'Evaluación de arbitraje en tiempo real:',
@@ -53,6 +53,7 @@ export const finanzasCopy = {
     routePlural: 'rutas',
     marketsTitle: 'Cotizaciones de mercado',
     marketsAria: 'Mercados disponibles',
+    marketsBestPricesBtn: 'Mejores precios',
     tabOfficial: 'Dólar Oficial',
     tabUsdtUsd: 'USDT / USD',
     tabUsdtArs: 'USDT / ARS',
@@ -193,8 +194,8 @@ export const finanzasCopy = {
     hotPriceUsdtArsLabel: 'USDT / ARS venta',
     hotFeeLabel: 'Retiro mín. USDT',
 
-    /* Histórico */
-    historyTitle: 'Histórico real y estimación',
+    /* Estadísticas */
+    historyTitle: 'Estadísticas reales y estimación',
     historySubtitle:
       'Estadísticas reales recolectadas cada 30 min del mercado argentino (USD Oficial, USDT/USD local y USDT/ARS).',
     historyRangeLabel: 'Estadística',
@@ -205,8 +206,8 @@ export const finanzasCopy = {
     historyExchangeLabel: 'Exchange local (USDT/USD y USDT/ARS)',
     historyCapitalLabel: 'Capital de referencia (ARS)',
     historyRefreshBtn: 'Capturar muestra ahora',
-    historyLoading: 'Cargando histórico real...',
-    historyError: 'No se pudo obtener el histórico.',
+    historyLoading: 'Cargando estadísticas reales...',
+    historyError: 'No se pudieron obtener las estadísticas.',
     historyOverviewDailyTitle: 'Estadística Diaria (24 h)',
     historyOverviewMonthlyTitle: 'Estadística Mensual (30 d)',
     historyOverviewForecastTitle: 'Estimativa próximas 24 h',
@@ -242,11 +243,11 @@ export const finanzasCopy = {
   en: {
     pageTitle: 'Market Finance — Matías De Sousa',
     pageDescription:
-      'Private dashboard for market analysis, regulated entities catalog, and historical arbitrage.',
+      'Private dashboard for market analysis, regulated entities catalog, and arbitrage statistics.',
     navAria: 'Finance sections',
     sectionMarket: 'Market',
     sectionEntities: 'Entities',
-    sectionHistory: 'History',
+    sectionHistory: 'Statistics',
     eyebrow: 'Private module · Manual analysis',
     mainTitle: 'Market Finance',
     subtitleMarket: 'Real-time arbitrage evaluation:',
@@ -291,6 +292,7 @@ export const finanzasCopy = {
     routePlural: 'routes',
     marketsTitle: 'Market quotes',
     marketsAria: 'Available markets',
+    marketsBestPricesBtn: 'Best prices',
     tabOfficial: 'Official USD',
     tabUsdtUsd: 'USDT / USD',
     tabUsdtArs: 'USDT / ARS',
@@ -428,8 +430,8 @@ export const finanzasCopy = {
     hotPriceUsdtArsLabel: 'USDT / ARS bid',
     hotFeeLabel: 'Min USDT withdraw',
 
-    /* History */
-    historyTitle: 'Real history & forecast',
+    /* Statistics */
+    historyTitle: 'Real statistics & forecast',
     historySubtitle:
       'Real Argentine market stats collected automatically every 30 min (Official USD, local USDT/USD, and USDT/ARS).',
     historyRangeLabel: 'Statistic view',
@@ -440,8 +442,8 @@ export const finanzasCopy = {
     historyExchangeLabel: 'Local exchange (USDT/USD & USDT/ARS)',
     historyCapitalLabel: 'Reference capital (ARS)',
     historyRefreshBtn: 'Capture sample now',
-    historyLoading: 'Loading real history...',
-    historyError: 'Could not load historical data.',
+    historyLoading: 'Loading real statistics...',
+    historyError: 'Could not load statistics.',
     historyOverviewDailyTitle: 'Daily Stat (24h)',
     historyOverviewMonthlyTitle: 'Monthly Stat (30d)',
     historyOverviewForecastTitle: 'Next 24h Forecast',

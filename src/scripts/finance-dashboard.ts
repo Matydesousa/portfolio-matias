@@ -1,5 +1,9 @@
 import { documentLocale } from '../i18n/ui';
-import { computeArbitrageOpportunities } from '../lib/finanzas/arbitrage';
+import {
+  computeArbitrageOpportunities,
+  sortCryptoQuotes,
+  sortOfficialUsdQuotes,
+} from '../lib/finanzas/arbitrage';
 import {
   formatArs,
   formatBuenosAiresDateTime,
@@ -223,6 +227,9 @@ export function initializeFinanceDashboard(): void {
   const tableUsdtUsdEl = document.getElementById('fin-table-usdt-usd');
   const tableUsdtArsEl = document.getElementById('fin-table-usdt-ars');
 
+  const bestPriceBtn = document.getElementById(
+    'fin-markets-best-price',
+  ) as HTMLButtonElement | null;
   const marketTabs = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-market-tab]'),
   );
@@ -257,6 +264,7 @@ export function initializeFinanceDashboard(): void {
   let opportunities: ArbitrageOpportunity[] = [];
   let selectedOpportunityId: string | null = null;
   let activeSection: FinanzasSection = 'mercado';
+  let sortMarketsByBestPrice = false;
   let isLoading = false;
   let nextRefreshAtMs = Date.now() + AUTO_REFRESH_SECONDS * 1000;
   let lastFetchCompletedAt = 0;
@@ -393,6 +401,8 @@ export function initializeFinanceDashboard(): void {
     initialSectionParam === 'historico'
   ) {
     switchSection(initialSectionParam, false);
+  } else if (initialSectionParam === 'estadisticas') {
+    switchSection('historico', false);
   }
 
   function setStatus(
@@ -1270,6 +1280,23 @@ export function initializeFinanceDashboard(): void {
     container.appendChild(wrapper);
   }
 
+  function renderMarketTables() {
+    if (!snapshot) return;
+    renderOfficialUsdTable(
+      sortOfficialUsdQuotes(snapshot.officialUsd, sortMarketsByBestPrice),
+    );
+    renderCryptoTable(
+      tableUsdtUsdEl!,
+      sortCryptoQuotes(snapshot.usdtUsd, 'usd', sortMarketsByBestPrice),
+      'usd',
+    );
+    renderCryptoTable(
+      tableUsdtArsEl!,
+      sortCryptoQuotes(snapshot.usdtArs, 'ars', sortMarketsByBestPrice),
+      'ars',
+    );
+  }
+
   function recomputeAndRender() {
     if (!snapshot) {
       renderBestOpportunity();
@@ -1371,9 +1398,7 @@ export function initializeFinanceDashboard(): void {
 
       renderAlerts(data);
       buildPlatformSelectors(data);
-      renderOfficialUsdTable(data.officialUsd);
-      renderCryptoTable(tableUsdtUsdEl!, data.usdtUsd, 'usd');
-      renderCryptoTable(tableUsdtArsEl!, data.usdtArs, 'ars');
+      renderMarketTables();
       recomputeAndRender();
       entitiesController.setMarketSnapshot(data, prefs.capitalArs);
     } catch (error) {
@@ -1503,6 +1528,15 @@ export function initializeFinanceDashboard(): void {
     if (snapshot) buildPlatformSelectors(snapshot);
     entitiesController.syncSelectedPlatforms([], []);
     recomputeAndRender();
+  });
+
+  bestPriceBtn?.addEventListener('click', () => {
+    sortMarketsByBestPrice = !sortMarketsByBestPrice;
+    bestPriceBtn.setAttribute(
+      'aria-pressed',
+      sortMarketsByBestPrice ? 'true' : 'false',
+    );
+    renderMarketTables();
   });
 
   for (const tab of marketTabs) {
