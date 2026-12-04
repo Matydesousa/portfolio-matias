@@ -341,88 +341,6 @@ const t = getFinanzasCopy(locale);
       data-fin-panel="entidades"
       hidden
     >
-      <section class="fin-card fin-hot-section" aria-labelledby="fin-hot-title">
-        <div class="fin-section-head">
-          <div>
-            <h2 id="fin-hot-title">{t.hotTitle}</h2>
-            <p class="fin-section-meta" style="margin-top: 4px;">
-              {t.hotSubtitle}
-            </p>
-          </div>
-          <span id="fin-hot-meta" class="fin-badge" data-tone="accent">
-            {t.hotTop10}
-          </span>
-        </div>
-
-        <div class="fin-hot-controls">
-          <div
-            class="fin-hot-control-group"
-            role="group"
-            aria-label={t.hotCategoryAria}
-          >
-            <button
-              type="button"
-              class="fin-chip"
-              data-hot-category="all"
-              aria-pressed="true"
-            >
-              {t.hotFilterAll}
-            </button>
-            <button
-              type="button"
-              class="fin-chip"
-              data-hot-category="banks"
-              aria-pressed="false"
-            >
-              {t.hotFilterBanks}
-            </button>
-            <button
-              type="button"
-              class="fin-chip"
-              data-hot-category="exchanges"
-              aria-pressed="false"
-            >
-              {t.hotFilterExchanges}
-            </button>
-          </div>
-
-          <div
-            class="fin-hot-control-group"
-            role="group"
-            aria-label={t.hotLimitAria}
-          >
-            <button
-              type="button"
-              class="fin-chip"
-              data-hot-limit="10"
-              aria-pressed="true"
-            >
-              {t.hotTop10}
-            </button>
-            <button
-              type="button"
-              class="fin-chip"
-              data-hot-limit="15"
-              aria-pressed="false"
-            >
-              {t.hotTop15}
-            </button>
-          </div>
-        </div>
-
-        <div id="fin-hot-notice" class="fin-alerts" hidden></div>
-
-        <ol id="fin-hot-list" class="fin-hot-grid" aria-live="polite">
-          <li class="fin-hot-skeleton-item">
-            <div class="fin-skeleton" aria-hidden="true"></div>
-          </li>
-        </ol>
-
-        <p class="fin-hint" style="margin-top: 14px;">
-          {t.hotMethodologyNote}
-        </p>
-      </section>
-
       <section class="fin-card" aria-labelledby="fin-entities-title">
         <div class="fin-section-head">
           <div>
@@ -532,6 +450,88 @@ const t = getFinanzasCopy(locale);
         >
           <div class="fin-skeleton" aria-hidden="true"></div>
         </div>
+      </section>
+
+      <section class="fin-card fin-hot-section" aria-labelledby="fin-hot-title">
+        <div class="fin-section-head">
+          <div>
+            <h2 id="fin-hot-title">{t.hotTitle}</h2>
+            <p class="fin-section-meta" style="margin-top: 4px;">
+              {t.hotSubtitle}
+            </p>
+          </div>
+          <span id="fin-hot-meta" class="fin-badge" data-tone="accent">
+            {t.hotTop10}
+          </span>
+        </div>
+
+        <div class="fin-hot-controls">
+          <div
+            class="fin-hot-control-group"
+            role="group"
+            aria-label={t.hotCategoryAria}
+          >
+            <button
+              type="button"
+              class="fin-chip"
+              data-hot-category="all"
+              aria-pressed="true"
+            >
+              {t.hotFilterAll}
+            </button>
+            <button
+              type="button"
+              class="fin-chip"
+              data-hot-category="banks"
+              aria-pressed="false"
+            >
+              {t.hotFilterBanks}
+            </button>
+            <button
+              type="button"
+              class="fin-chip"
+              data-hot-category="exchanges"
+              aria-pressed="false"
+            >
+              {t.hotFilterExchanges}
+            </button>
+          </div>
+
+          <div
+            class="fin-hot-control-group"
+            role="group"
+            aria-label={t.hotLimitAria}
+          >
+            <button
+              type="button"
+              class="fin-chip"
+              data-hot-limit="10"
+              aria-pressed="true"
+            >
+              {t.hotTop10}
+            </button>
+            <button
+              type="button"
+              class="fin-chip"
+              data-hot-limit="15"
+              aria-pressed="false"
+            >
+              {t.hotTop15}
+            </button>
+          </div>
+        </div>
+
+        <div id="fin-hot-notice" class="fin-alerts" hidden></div>
+
+        <ol id="fin-hot-list" class="fin-hot-list" aria-live="polite">
+          <li class="fin-hot-skeleton-item">
+            <div class="fin-skeleton" aria-hidden="true"></div>
+          </li>
+        </ol>
+
+        <p class="fin-hint" style="margin-top: 14px;">
+          {t.hotMethodologyNote}
+        </p>
       </section>
     </section>
 

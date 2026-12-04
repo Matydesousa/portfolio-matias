@@ -41,7 +41,7 @@ function fromBase64Url(value: string): Uint8Array | null {
     for (let i = 0; i < binary.length; i++) {
       bytes[i] = binary.charCodeAt(i);
     }
-    return bytes;
+    return toBase64Url(bytes) === value ? bytes : null;
   } catch {
     return null;
   }

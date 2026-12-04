@@ -36,8 +36,12 @@ function createMockEntities(): EntitiesCatalogSnapshot {
           },
           daily: {
             status: 'documented',
-            valueEs: 'Piso BCRA 15.000 UVAs/día',
-            valueEn: 'BCRA 15,000 UVA/day floor',
+            valueEs:
+              'Piso BCRA 15.000 UVAs (~$ 33,4 M ARS)/día (ampliable según cuenta)',
+            valueEn:
+              'BCRA 15,000 UVA (~ARS 33.4M)/day floor (expandable by account)',
+            shortEs: '~$ 33,4 M ARS · US$ 12.5k',
+            shortEn: '~ARS 33.4M · US$ 12.5k',
             sourceKind: 'bcra_normative',
           },
           weekly: {
@@ -48,8 +52,10 @@ function createMockEntities(): EntitiesCatalogSnapshot {
           },
           monthly: {
             status: 'personalized',
-            valueEs: 'Según ingresos declarados',
-            valueEn: 'Based on declared income',
+            valueEs: 'Según ingresos declarados (ampliable con respaldo)',
+            valueEn: 'Based on declared income (expandable with proof)',
+            shortEs: 'Personalizado (ampliable)',
+            shortEn: 'Custom (expandable)',
             sourceKind: 'docs',
           },
           annual: {
@@ -780,10 +786,35 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await page.locator('.site-header [data-fin-section="entidades"]').click();
   await expect(page.locator('#section-entidades')).toBeVisible();
 
+  // Verificar orden visual: Catálogo -> Normativa ARCA/BCRA -> Top 10/15 al fondo
+  const sectionOrderOk = await page.evaluate(() => {
+    const ent = document.getElementById('fin-entities-title');
+    const reg = document.getElementById('fin-normative-title');
+    const hot = document.getElementById('fin-hot-title');
+    if (!ent || !reg || !hot) return false;
+    return (
+      Boolean(
+        ent.compareDocumentPosition(reg) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ) &&
+      Boolean(
+        reg.compareDocumentPosition(hot) & Node.DOCUMENT_POSITION_FOLLOWING,
+      )
+    );
+  });
+  expect(sectionOrderOk).toBe(true);
+
   const hotList = page.locator('#fin-hot-list');
   await expect(hotList).toContainText('#1');
   await expect(hotList).toContainText('/100');
   await expect(hotList).toContainText('Fiwind');
+
+  // Top 10/15 en formato de renglones desplegables
+  const firstHotRow = hotList.locator('details.fin-hot-row').first();
+  await expect(firstHotRow).not.toHaveAttribute('open', '');
+  await firstHotRow.locator('summary.fin-hot-row-summary').click();
+  await expect(firstHotRow).toHaveAttribute('open', '');
+  await firstHotRow.locator('summary.fin-hot-row-summary').click();
+  await expect(firstHotRow).not.toHaveAttribute('open', '');
 
   // Probar controles Top 10 / Top 15 y categorías Bancos / Exchanges
   await page.locator('[data-hot-limit="15"]').click();
@@ -805,7 +836,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
 
   await page.locator('[data-hot-category="all"]').click();
 
-  // Renglones desplegables del catálogo: inician contraídos cuando hay múltiples entidades
+  // Renglones desplegables del catálogo: muestran límites Diario/Mensual antes de desplegar
   const brubankRow = page.locator(
     '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"]',
   );
@@ -814,22 +845,34 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   );
   await expect(brubankRow).not.toHaveAttribute('open', '');
   await expect(binanceRow).not.toHaveAttribute('open', '');
+  await expect(
+    brubankRow.locator('summary.fin-entity-row-summary'),
+  ).toContainText('Diario:');
+  await expect(
+    brubankRow.locator('summary.fin-entity-row-summary'),
+  ).toContainText('~$ 33,4 M ARS');
+  await expect(
+    brubankRow.locator('summary.fin-entity-row-summary'),
+  ).toContainText('Mensual:');
 
   // Desplegar y volver a contraer haciendo clic en el renglón
   await brubankRow.locator('summary.fin-entity-row-summary').click();
   await expect(brubankRow).toHaveAttribute('open', '');
   await expect(brubankRow).toContainText('Comisiones');
   await expect(brubankRow).toContainText('Límites operativos');
+  await expect(brubankRow).toContainText('ampliarlos según perfil');
   await expect(brubankRow).toContainText('Sitio oficial: Brubank');
   await brubankRow.locator('summary.fin-entity-row-summary').click();
   await expect(brubankRow).not.toHaveAttribute('open', '');
 
-  // Salto rápido "Ver ficha" desde Top 10/15: filtra y despliega automáticamente la fila coincidente
-  const brubankHotCard = hotList
-    .locator('article.fin-hot-card')
+  // Salto rápido "Ver ficha" desde un renglón del Top 10/15 hacia el catálogo superior
+  const brubankHotRow = hotList
+    .locator('details.fin-hot-row')
     .filter({ hasText: 'Brubank' })
     .first();
-  await brubankHotCard.getByRole('button', { name: 'Ver ficha' }).click();
+  await brubankHotRow.locator('summary.fin-hot-row-summary').click();
+  await expect(brubankHotRow).toHaveAttribute('open', '');
+  await brubankHotRow.getByRole('button', { name: 'Ver ficha' }).click();
   await expect(page.locator('#fin-ent-search')).toHaveValue('Brubank');
   await expect(brubankRow).toHaveAttribute('open', '');
   await page.locator('#fin-ent-search').fill('');
@@ -850,7 +893,12 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(page.locator('#fin-entities-grid')).toContainText('Brubank');
   await expect(page.locator('#fin-entities-grid')).not.toContainText('Binance');
 
-  // Responsive sin desbordamiento en Entidades (con Top 10/15 y renglón desplegado en 320px/390px/1440px)
+  // Responsive sin desbordamiento en Entidades (con renglón abierto arriba y abajo en 320px/390px/1440px)
+  await hotList
+    .locator('details.fin-hot-row')
+    .first()
+    .locator('summary')
+    .click();
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     expect(

@@ -101,7 +101,11 @@ export const finanzasCopy = {
     entitiesLimitsSummary:
       'Ver límites operativos (por operación, diarios, mensuales, depósitos, retiros y conversiones)',
     entitiesLimitsHeading: 'Límites operativos',
+    entitiesLimitsExpandableNote:
+      'Los valores numéricos indican el piso mínimo o base inicial estándar; cada plataforma permite ampliarlos según perfil de cuenta, nivel KYC o documentación de ingresos.',
     entitiesOpenSite: 'Abrir sitio oficial',
+    limitShortDaily: 'Diario:',
+    limitShortMonthly: 'Mensual:',
     limitPerOp: 'Por operación',
     limitDaily: 'Diario',
     limitWeekly: 'Semanal',
@@ -293,7 +297,11 @@ export const finanzasCopy = {
     entitiesLimitsSummary:
       'View operating limits (per transaction, daily, monthly, deposits, withdrawals, conversions)',
     entitiesLimitsHeading: 'Operating limits',
+    entitiesLimitsExpandableNote:
+      'Figures reflect standard initial baselines or regulatory floors; each platform allows raising limits based on account profile, KYC tier, or income proof.',
     entitiesOpenSite: 'Open official website',
+    limitShortDaily: 'Daily:',
+    limitShortMonthly: 'Monthly:',
     limitPerOp: 'Per transaction',
     limitDaily: 'Daily',
     limitWeekly: 'Weekly',

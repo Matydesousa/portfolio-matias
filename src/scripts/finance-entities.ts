@@ -156,76 +156,145 @@ export function createEntitiesController(options: {
     }
   };
 
-  const renderHotCard = (
+  const formatLimitShort = (field: LimitField): string => {
+    const explicit = locale === 'en' ? field.shortEn : field.shortEs;
+    if (explicit) return explicit;
+    return limitBadgeInfo(field.status, locale).label;
+  };
+
+  const renderHotRow = (
     item: HotEntityRankItem,
     selectedBanks: string[] | null,
     selectedExchanges: string[] | null,
   ): HTMLElement => {
     const li = el('li', 'fin-hot-item');
-    const card = el('article', 'fin-hot-card');
+    const row = el('details', 'fin-hot-row');
+    row.dataset.entityId = item.entityId;
     if (item.rank <= 3) {
-      card.dataset.podium = String(item.rank);
+      row.dataset.podium = String(item.rank);
     }
 
-    const head = el('header', 'fin-hot-head');
-    const rankBadge = el('span', 'fin-hot-rank fin-num', `#${item.rank}`);
-    head.appendChild(rankBadge);
+    const summary = el('summary', 'fin-hot-row-summary');
 
-    const identity = el('div', 'fin-entity-identity');
+    const rankBadge = el('span', 'fin-hot-rank fin-num', `#${item.rank}`);
+
+    const main = el('span', 'fin-entity-row-main');
     if (item.logoUrl) {
       const img = document.createElement('img');
-      img.className = 'fin-entity-logo';
+      img.className = 'fin-entity-logo fin-entity-logo--sm';
       img.src = item.logoUrl;
       img.alt = '';
-      img.width = 36;
-      img.height = 36;
+      img.width = 28;
+      img.height = 28;
       img.loading = 'lazy';
       img.referrerPolicy = 'no-referrer';
-      identity.appendChild(img);
+      main.appendChild(img);
     } else {
       const mono = el(
         'span',
-        'fin-entity-monogram',
+        'fin-entity-monogram fin-entity-monogram--sm',
         item.name.slice(0, 2).toUpperCase(),
       );
       mono.setAttribute('aria-hidden', 'true');
-      identity.appendChild(mono);
+      main.appendChild(mono);
     }
 
-    const titleWrap = el('div', 'fin-entity-title-wrap');
-    const title = el('h3', 'fin-entity-name');
-    const safeUrl = sanitizeExternalUrl(item.officialUrl);
-    if (safeUrl) {
-      const link = el('a', 'fin-ext-link', item.name);
-      link.href = safeUrl;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      title.appendChild(link);
-    } else {
-      title.textContent = item.name;
-    }
-
+    const nameSpan = el('span', 'fin-entity-row-name', item.name);
     const kindBadge = el('span', 'fin-badge', kindLabel(item.kind, locale));
     kindBadge.dataset.tone = 'accent';
-    titleWrap.append(title, kindBadge);
-    identity.appendChild(titleWrap);
-    head.appendChild(identity);
+    main.append(nameSpan, kindBadge);
 
-    const scoreWrap = el('div', 'fin-hot-score-wrap');
+    const quick = el('span', 'fin-hot-row-quick');
+    if (item.bestUsdOficialAsk !== null) {
+      quick.appendChild(
+        el(
+          'span',
+          'fin-hot-quick-pill fin-num',
+          `${t.hotRoleUsdBuy}: ${formatArs(item.bestUsdOficialAsk)}`,
+        ),
+      );
+    } else if (item.bestUsdtArsBid !== null) {
+      quick.appendChild(
+        el(
+          'span',
+          'fin-hot-quick-pill fin-num',
+          `USDT/ARS: ${formatArs(item.bestUsdtArsBid)}`,
+        ),
+      );
+    } else if (item.bestUsdtUsdAsk !== null) {
+      quick.appendChild(
+        el(
+          'span',
+          'fin-hot-quick-pill fin-num',
+          `USDT/USD: ${formatUsd(item.bestUsdtUsdAsk, 4)}`,
+        ),
+      );
+    }
+
+    if (item.bestRouteProfitPct !== null) {
+      const routePill = el(
+        'span',
+        'fin-hot-quick-pill fin-num',
+        `${t.hotBestRouteLabel}: ${formatPct(item.bestRouteProfitPct)}`,
+      );
+      routePill.classList.add(
+        item.bestRouteProfitPct > 0 ? 'fin-profit-pos' : 'fin-profit-neg',
+      );
+      quick.appendChild(routePill);
+    }
+
+    const hasCustomFilter =
+      selectedBanks !== null || selectedExchanges !== null;
+    let missingBankSlugs: string[] = [];
+    let missingExSlugs: string[] = [];
+    let anyOwned = false;
+    let hasMissing = false;
+
+    if (hasCustomFilter) {
+      missingBankSlugs =
+        selectedBanks === null
+          ? []
+          : item.bankSlugs.filter((s) => !selectedBanks.includes(s));
+      missingExSlugs =
+        selectedExchanges === null
+          ? []
+          : item.exchangeSlugs.filter((s) => !selectedExchanges.includes(s));
+
+      anyOwned =
+        (item.bankSlugs.length > 0 &&
+          (selectedBanks === null ||
+            item.bankSlugs.some((s) => selectedBanks.includes(s)))) ||
+        (item.exchangeSlugs.length > 0 &&
+          (selectedExchanges === null ||
+            item.exchangeSlugs.some((s) => selectedExchanges.includes(s))));
+
+      hasMissing = missingBankSlugs.length > 0 || missingExSlugs.length > 0;
+
+      const ownBadge = el(
+        'span',
+        'fin-badge',
+        anyOwned && !hasMissing ? t.hotOwnedBadge : t.hotMissingBadge,
+      );
+      ownBadge.dataset.tone = anyOwned && !hasMissing ? 'positive' : 'warning';
+      quick.appendChild(ownBadge);
+    }
+
+    const scoreWrap = el('span', 'fin-hot-score-wrap');
     const scoreValue = el(
       'span',
       'fin-hot-score-val fin-num',
       `${item.heatScore}/100`,
     );
-    const bar = el('div', 'fin-heat-bar');
+    const bar = el('span', 'fin-heat-bar');
     bar.setAttribute('aria-hidden', 'true');
-    const fill = el('div', 'fin-heat-fill');
+    const fill = el('span', 'fin-heat-fill');
     fill.style.width = `${item.heatScore}%`;
     bar.appendChild(fill);
     scoreWrap.append(scoreValue, bar);
-    head.appendChild(scoreWrap);
 
-    const body = el('div', 'fin-hot-body');
+    summary.append(rankBadge, main, quick, scoreWrap);
+
+    const body = el('div', 'fin-hot-row-body');
     const tags = el('div', 'fin-entity-badges');
 
     if (item.roles.includes('usd_buy')) {
@@ -311,50 +380,29 @@ export function createEntitiesController(options: {
         : `${item.topRoutesCount} ${t.hotInTopRoutesPlural}`;
     addMetric('Top 25', routesText);
 
-    body.append(tags, metrics);
-
     const footer = el('footer', 'fin-hot-footer');
     const statusGroup = el('div', 'fin-hot-footer-status');
 
-    const hasCustomFilter =
-      selectedBanks !== null || selectedExchanges !== null;
-    if (hasCustomFilter) {
-      const missingBankSlugs =
-        selectedBanks === null
-          ? []
-          : item.bankSlugs.filter((s) => !selectedBanks.includes(s));
-      const missingExSlugs =
-        selectedExchanges === null
-          ? []
-          : item.exchangeSlugs.filter((s) => !selectedExchanges.includes(s));
-
-      const anyOwned =
-        (item.bankSlugs.length > 0 &&
-          (selectedBanks === null ||
-            item.bankSlugs.some((s) => selectedBanks.includes(s)))) ||
-        (item.exchangeSlugs.length > 0 &&
-          (selectedExchanges === null ||
-            item.exchangeSlugs.some((s) => selectedExchanges.includes(s))));
-
-      const hasMissing =
-        missingBankSlugs.length > 0 || missingExSlugs.length > 0;
-
-      const ownBadge = el(
-        'span',
-        'fin-badge',
-        anyOwned && !hasMissing ? t.hotOwnedBadge : t.hotMissingBadge,
+    const safeUrl = sanitizeExternalUrl(item.officialUrl);
+    if (safeUrl) {
+      const link = el(
+        'a',
+        'fin-ext-link fin-entity-site-link',
+        `${t.entitiesFieldWebsite}: ${item.name} ↗`,
       );
-      ownBadge.dataset.tone = anyOwned && !hasMissing ? 'positive' : 'warning';
-      statusGroup.appendChild(ownBadge);
+      link.href = safeUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      statusGroup.appendChild(link);
+    }
 
-      if (hasMissing && onAddEntityPlatforms) {
-        const addBtn = el('button', 'fin-btn fin-btn-sm', t.hotAddAccountBtn);
-        addBtn.type = 'button';
-        addBtn.addEventListener('click', () => {
-          onAddEntityPlatforms(missingBankSlugs, missingExSlugs);
-        });
-        statusGroup.appendChild(addBtn);
-      }
+    if (hasCustomFilter && hasMissing && onAddEntityPlatforms) {
+      const addBtn = el('button', 'fin-btn fin-btn-sm', t.hotAddAccountBtn);
+      addBtn.type = 'button';
+      addBtn.addEventListener('click', () => {
+        onAddEntityPlatforms(missingBankSlugs, missingExSlugs);
+      });
+      statusGroup.appendChild(addBtn);
     }
 
     const inspectBtn = el('button', 'fin-inspect-btn', t.hotInspectBtn);
@@ -364,8 +412,9 @@ export function createEntitiesController(options: {
     });
 
     footer.append(statusGroup, inspectBtn);
-    card.append(head, body, footer);
-    li.appendChild(card);
+    body.append(tags, metrics, footer);
+    row.append(summary, body);
+    li.appendChild(row);
     return li;
   };
 
@@ -420,7 +469,7 @@ export function createEntitiesController(options: {
     const { selectedBanks, selectedExchanges } = getSelectedPlatforms();
     for (const item of result.items) {
       hotListEl.appendChild(
-        renderHotCard(item, selectedBanks, selectedExchanges),
+        renderHotRow(item, selectedBanks, selectedExchanges),
       );
     }
   };
@@ -559,10 +608,17 @@ export function createEntitiesController(options: {
     kindBadge.dataset.tone = 'accent';
     mainCol.append(nameSpan, kindBadge);
 
-    const currenciesCol = el('span', 'fin-entity-row-currencies');
-    for (const c of entity.supportedCurrencies) {
-      currenciesCol.appendChild(el('span', 'fin-currency-tag', c));
-    }
+    const limitsCol = el('span', 'fin-entity-row-limits');
+    const addSummaryLimit = (label: string, field: LimitField) => {
+      const chip = el('span', 'fin-limit-pill');
+      chip.appendChild(el('span', 'fin-limit-pill-label', label));
+      chip.appendChild(
+        el('span', 'fin-limit-pill-val fin-num', formatLimitShort(field)),
+      );
+      limitsCol.appendChild(chip);
+    };
+    addSummaryLimit(t.limitShortDaily, entity.limits.daily);
+    addSummaryLimit(t.limitShortMonthly, entity.limits.monthly);
 
     const metaCol = el('span', 'fin-entity-row-meta');
     if (entity.apiEnriched) {
@@ -578,13 +634,13 @@ export function createEntitiesController(options: {
     hoursBadge.dataset.tone = entity.is24x7 ? 'positive' : 'neutral';
     metaCol.appendChild(hoursBadge);
 
-    summary.append(mainCol, currenciesCol, metaCol);
+    summary.append(mainCol, limitsCol, metaCol);
 
     const body = el('div', 'fin-entity-row-body');
 
+    const actions = el('div', 'fin-entity-row-actions');
     const safeUrl = sanitizeExternalUrl(entity.officialUrl);
     if (safeUrl) {
-      const actions = el('div', 'fin-entity-row-actions');
       const siteLink = el(
         'a',
         'fin-ext-link fin-entity-site-link',
@@ -594,8 +650,13 @@ export function createEntitiesController(options: {
       siteLink.target = '_blank';
       siteLink.rel = 'noopener noreferrer';
       actions.appendChild(siteLink);
-      body.appendChild(actions);
     }
+    const currenciesRow = el('div', 'fin-entity-currencies');
+    for (const c of entity.supportedCurrencies) {
+      currenciesRow.appendChild(el('span', 'fin-currency-tag', c));
+    }
+    actions.appendChild(currenciesRow);
+    body.appendChild(actions);
 
     const metaList = el('dl', 'fin-entity-meta');
     const addMeta = (label: string, valNode: string | HTMLElement) => {
@@ -649,6 +710,7 @@ export function createEntitiesController(options: {
       'fin-entity-limits-title',
       t.entitiesLimitsHeading,
     );
+    const limitsNote = el('p', 'fin-hint', t.entitiesLimitsExpandableNote);
     const limitsGrid = el('dl', 'fin-limits-grid fin-limits-grid--2col');
     const limitRows: Array<[string, LimitField]> = [
       [t.limitPerOp, entity.limits.perOperation],
@@ -680,7 +742,7 @@ export function createEntitiesController(options: {
       limitsGrid.appendChild(item);
     }
 
-    limitsBox.append(limitsHeading, limitsGrid);
+    limitsBox.append(limitsHeading, limitsNote, limitsGrid);
     body.append(metaList, limitsBox);
     row.append(summary, body);
     return row;

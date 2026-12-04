@@ -10,14 +10,30 @@ import type {
   UsdtFeesMap,
 } from './types';
 
+function formatCompactArs(amount: number): string {
+  if (!Number.isFinite(amount) || amount <= 0) return '—';
+  if (amount >= 1_000_000) {
+    const millions = amount / 1_000_000;
+    const formatted = millions.toLocaleString('es-AR', {
+      maximumFractionDigits: 1,
+    });
+    return `~$ ${formatted} M ARS`;
+  }
+  return `~$ ${Math.round(amount).toLocaleString('es-AR')} ARS`;
+}
+
 function personalizedField(
-  es = 'Personalizado según perfil, ingresos y nivel de verificación',
-  en = 'Personalized according to user profile, income, and KYC tier',
+  es = 'Personalizado según perfil, ingresos y nivel de verificación (ampliable con respaldo)',
+  en = 'Personalized by profile, income, and KYC tier (expandable with proof)',
+  shortEs?: string,
+  shortEn?: string,
 ): LimitField {
   return {
     status: 'personalized',
     valueEs: es,
     valueEn: en,
+    ...(shortEs ? { shortEs } : {}),
+    ...(shortEn ? { shortEn } : {}),
     sourceKind: 'docs',
   };
 }
@@ -25,11 +41,15 @@ function personalizedField(
 function notPublishedField(
   es = 'No publicado de forma pública por la entidad',
   en = 'Not publicly disclosed by the entity',
+  shortEs?: string,
+  shortEn?: string,
 ): LimitField {
   return {
     status: 'not_published',
     valueEs: es,
     valueEn: en,
+    ...(shortEs ? { shortEs } : {}),
+    ...(shortEn ? { shortEn } : {}),
     sourceKind: 'unavailable',
   };
 }
@@ -38,13 +58,32 @@ function documentedField(
   es: string,
   en: string,
   sourceKind: 'docs' | 'bcra_normative' = 'docs',
+  shortEs?: string,
+  shortEn?: string,
 ): LimitField {
   return {
     status: 'documented',
     valueEs: es,
     valueEn: en,
+    ...(shortEs ? { shortEs } : {}),
+    ...(shortEn ? { shortEn } : {}),
     sourceKind,
   };
+}
+
+function bcraDailyFloorShortEs(uvaValue: number | null): string {
+  if (uvaValue && Number.isFinite(uvaValue)) {
+    return `${formatCompactArs(15_000 * uvaValue)} · US$ 12.5k`;
+  }
+  return '15.000 UVAs · US$ 12.500';
+}
+
+function bcraDailyFloorShortEn(uvaValue: number | null): string {
+  if (uvaValue && Number.isFinite(uvaValue)) {
+    const millions = ((15_000 * uvaValue) / 1_000_000).toFixed(1);
+    return `~ARS ${millions}M · US$ 12.5k`;
+  }
+  return '15k UVAs · US$ 12.5k';
 }
 
 function defaultLimits(
@@ -53,38 +92,59 @@ function defaultLimits(
 ): EntityLimits {
   const uvaFloorArs =
     uvaValue && Number.isFinite(uvaValue)
-      ? `Mínimo normativo BCRA: 15.000 UVAs (~${formatArs(15_000 * uvaValue)}) por cuenta y US$ 12.500/día; ampliable con aviso`
-      : 'Mínimo normativo BCRA: 15.000 UVAs/día en ARS y US$ 12.500/día en USD; ampliable con aviso';
+      ? `Piso mínimo operativo BCRA: 15.000 UVAs (~${formatArs(15_000 * uvaValue)})/día en ARS y US$ 12.500/día por cuenta; ampliable con aviso o según paquete`
+      : 'Piso mínimo operativo BCRA: 15.000 UVAs/día en ARS y US$ 12.500/día por cuenta; ampliable con aviso o según paquete';
   const uvaFloorEn =
     uvaValue && Number.isFinite(uvaValue)
-      ? `BCRA minimum floor: 15,000 UVAs (~${formatArs(15_000 * uvaValue)}) per account and US$ 12,500/day; expandable on notice`
-      : 'BCRA minimum floor: 15,000 UVAs/day in ARS and US$ 12,500/day in USD; expandable on notice';
+      ? `BCRA minimum floor: 15,000 UVAs (~${formatArs(15_000 * uvaValue)})/day in ARS and US$ 12,500/day per account; expandable on notice or by account tier`
+      : 'BCRA minimum floor: 15,000 UVAs/day in ARS and US$ 12,500/day per account; expandable on notice or by account tier';
+  const dailyBankShortEs = bcraDailyFloorShortEs(uvaValue);
+  const dailyBankShortEn = bcraDailyFloorShortEn(uvaValue);
 
   if (kind === 'bank') {
     return {
       perOperation: personalizedField(
-        'Personalizado según paquete y canal (Home Banking / App)',
-        'Personalized by account tier and channel (Web / App)',
+        'Personalizado según paquete y canal (Home Banking / App); ampliable con token o sucursal',
+        'Personalized by account tier and channel (Web / App); expandable via token or branch',
       ),
-      daily: documentedField(uvaFloorArs, uvaFloorEn, 'bcra_normative'),
-      weekly: notPublishedField(),
+      daily: documentedField(
+        uvaFloorArs,
+        uvaFloorEn,
+        'bcra_normative',
+        dailyBankShortEs,
+        dailyBankShortEn,
+      ),
+      weekly: notPublishedField(
+        undefined,
+        undefined,
+        'Sin tope semanal',
+        'No weekly cap',
+      ),
       monthly: personalizedField(
-        'Según ingresos declarados y análisis de origen de fondos',
-        'Based on declared income and source-of-funds review',
+        'Sin tope mensual fijo del BCRA; sujeto a ingresos declarados y análisis de origen de fondos (ampliable con respaldo)',
+        'No fixed BCRA monthly ceiling; based on declared income and source-of-funds review (expandable with proof)',
+        'Personalizado (ampliable)',
+        'Custom (expandable)',
       ),
       annual: personalizedField(
-        'Según capacidad patrimonial y declaración impositiva',
-        'Based on declared net worth and tax profile',
+        'Según capacidad patrimonial y declaración impositiva (ampliable)',
+        'Based on declared net worth and tax profile (expandable)',
       ),
       deposits: personalizedField(
-        'Personalizado según sucursal, cajero o acreditación bancaria',
-        'Personalized by branch, ATM, or wire credit rules',
+        'Recepción por CBU sin tope general; efectivo/cheques según sucursal o cajero',
+        'Incoming CBU without fixed cap; cash/check by branch or ATM rules',
       ),
       withdrawals: personalizedField(
-        'Extracción por cajero según tarjeta/paquete; caja sin tope fijo publicado',
-        'ATM limit depends on card/tier; branch teller per compliance',
+        'Extracción por cajero según tarjeta/paquete (ajustable en app); caja con turno/respaldo',
+        'ATM limit depends on card/tier (adjustable in app); teller per compliance',
       ),
-      transfers: documentedField(uvaFloorArs, uvaFloorEn, 'bcra_normative'),
+      transfers: documentedField(
+        uvaFloorArs,
+        uvaFloorEn,
+        'bcra_normative',
+        dailyBankShortEs,
+        dailyBankShortEn,
+      ),
       conversions: personalizedField(
         'Compra/venta USD Oficial sujeta a normativa cambiaria BCRA y validación de ingresos',
         'Official USD FX subject to BCRA FX rules and income verification',
@@ -95,18 +155,26 @@ function defaultLimits(
   if (kind === 'wallet') {
     return {
       perOperation: personalizedField(
-        'Personalizado según nivel de cuenta y medio de pago',
-        'Personalized by account tier and payment rail',
+        'Personalizado según nivel de cuenta y medio de pago (ampliable vía KYC)',
+        'Personalized by account tier and payment rail (expandable via KYC)',
       ),
       daily: documentedField(
-        'Transferencias CVU/CBU sujetas al piso BCRA de 15.000 UVAs o tope del PSP si es mayor',
-        'CVU/CBU transfers subject to BCRA 15,000 UVA floor or higher PSP limit',
+        `Transferencias CVU/CBU sujetas al piso BCRA de 15.000 UVAs${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/día o tope mayor del PSP; ampliable según nivel`,
+        `CVU/CBU transfers follow BCRA 15,000 UVA floor${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/day or higher PSP cap; expandable by tier`,
         'bcra_normative',
+        uvaValue
+          ? `${formatCompactArs(15_000 * uvaValue)} (BCRA)`
+          : '15.000 UVAs (BCRA)',
+        uvaValue
+          ? `~ARS ${((15_000 * uvaValue) / 1_000_000).toFixed(1)}M (BCRA)`
+          : '15k UVAs (BCRA)',
       ),
       weekly: notPublishedField(),
       monthly: personalizedField(
-        'Personalizado según documentación respaldatoria y perfil KYC',
-        'Personalized by supporting income documentation and KYC tier',
+        'Personalizado según documentación respaldatoria y perfil KYC (ampliable con comprobantes)',
+        'Personalized by supporting income docs and KYC tier (expandable with proof)',
+        'Personalizado (ampliable)',
+        'Custom (expandable)',
       ),
       annual: notPublishedField(),
       deposits: personalizedField(
@@ -114,10 +182,16 @@ function defaultLimits(
         'Personalized by rail (CVU/CBU, cash network, or card)',
       ),
       withdrawals: personalizedField(
-        'Transferencia saliente CVU/CBU según límite diario configurado en la app',
-        'Outgoing CVU/CBU per in-app daily transfer limit',
+        'Transferencia saliente CVU/CBU según límite diario configurado en la app (ampliable)',
+        'Outgoing CVU/CBU per in-app daily transfer limit (expandable)',
       ),
-      transfers: documentedField(uvaFloorArs, uvaFloorEn, 'bcra_normative'),
+      transfers: documentedField(
+        uvaFloorArs,
+        uvaFloorEn,
+        'bcra_normative',
+        dailyBankShortEs,
+        dailyBankShortEn,
+      ),
       conversions: personalizedField(
         'Sujeto a cupo y disponibilidad del proveedor de cambio/cripto integrado',
         'Subject to integrated FX/crypto partner limits and availability',
@@ -126,27 +200,39 @@ function defaultLimits(
   }
 
   if (kind === 'broker') {
+    const bankFloorEs = uvaValue
+      ? `Piso banco (~${formatCompactArs(15_000 * uvaValue)} / US$ 12.5k)`
+      : 'Piso banco (15k UVAs / US$ 12.5k)';
+    const bankFloorEn = uvaValue
+      ? `Bank floor (~ARS ${((15_000 * uvaValue) / 1_000_000).toFixed(1)}M / US$ 12.5k)`
+      : 'Bank floor (15k UVAs / US$ 12.5k)';
+
     return {
       perOperation: personalizedField(
-        'Según orden de mercado y saldo disponible en cuenta comitente',
-        'Based on market order size and settled brokerage balance',
+        'Sin tope mínimo elevado; según orden de mercado y saldo disponible (ampliable según perfil)',
+        'Per market order size and settled brokerage balance (expandable by profile)',
       ),
-      daily: personalizedField(
-        'Personalizado según perfil inversor y titularidad bancaria vinculada',
-        'Personalized by investor profile and linked bank accounts',
+      daily: documentedField(
+        `La ALyC no impone tope máximo diario de recepción; el piso inicial de envío lo define tu banco emisor (mín. BCRA 15.000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''} en ARS y US$ 12.500/día en USD), ampliable con aviso previo y perfil inversor`,
+        `Broker sets no fixed daily receiving cap; initial funding floor follows your sending bank (BCRA min 15,000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''} in ARS and US$ 12,500/day in USD), expandable on notice and investor profile`,
+        'docs',
+        bankFloorEs,
+        bankFloorEn,
       ),
       weekly: notPublishedField(),
       monthly: personalizedField(
-        'Personalizado según perfil patrimonial y documentación de respaldo',
-        'Personalized by net-worth profile and compliance docs',
+        'Personalizado según perfil patrimonial y DDJJ de origen de fondos declarada ante la ALyC (ampliable presentando ingresos)',
+        'Personalized by net-worth profile and source-of-funds declaration (expandable with income proof)',
+        'Según perfil (ampliable)',
+        'Per profile (expandable)',
       ),
       annual: personalizedField(
-        'Personalizado según perfil tributario declarado ante la ALyC',
-        'Personalized by declared tax profile with the broker',
+        'Personalizado según perfil tributario declarado ante la ALyC (ampliable)',
+        'Personalized by declared tax profile with the broker (expandable)',
       ),
       deposits: documentedField(
-        'Desde cuentas bancarias/PSP de igual titularidad (CBU/CVU)',
-        'From same-owner bank or PSP accounts (CBU/CVU)',
+        'Desde cuentas bancarias/PSP de igual titularidad (CBU/CVU), sin tope propio de la ALyC',
+        'From same-owner bank or PSP accounts (CBU/CVU), no fixed broker cap',
       ),
       withdrawals: documentedField(
         'Hacia cuentas bancarias en ARS o USD de igual titularidad',
@@ -166,17 +252,21 @@ function defaultLimits(
   // Exchange cripto
   return {
     perOperation: personalizedField(
-      'Personalizado según libro/par y nivel de verificación KYC',
-      'Personalized by order book/pair and KYC level',
+      'Personalizado según libro/par y nivel de verificación KYC (ampliable)',
+      'Personalized by order book/pair and KYC level (expandable)',
     ),
     daily: personalizedField(
-      'Personalizado según nivel KYC de la plataforma',
-      'Personalized by platform KYC tier',
+      'Personalizado según nivel KYC inicial de la plataforma (ampliable presentando respaldo)',
+      'Personalized by initial KYC tier (expandable with proof)',
+      'Según KYC (ampliable)',
+      'Per KYC (expandable)',
     ),
     weekly: notPublishedField(),
     monthly: personalizedField(
-      'Personalizado según nivel KYC e ingresos declarados (en PSP locales)',
-      'Personalized by KYC tier and declared income (for local PSPs)',
+      'Personalizado según nivel KYC e ingresos declarados (ampliable con documentación)',
+      'Personalized by KYC tier and declared income (expandable with docs)',
+      'Según KYC (ampliable)',
+      'Per KYC (expandable)',
     ),
     annual: notPublishedField(),
     deposits: personalizedField(
@@ -184,8 +274,8 @@ function defaultLimits(
       'On-chain crypto deposits without public cap; fiat per KYC tier',
     ),
     withdrawals: personalizedField(
-      'Retiro cripto sujeto a mínimo de red y tope diario por nivel KYC',
-      'Crypto withdrawal subject to network minimum and daily KYC cap',
+      'Retiro cripto sujeto a mínimo de red y tope diario por nivel KYC (ampliable)',
+      'Crypto withdrawal subject to network minimum and daily KYC cap (expandable)',
     ),
     transfers: documentedField(
       'Transferencias internas entre usuarios de la plataforma y retiros on-chain',
@@ -218,7 +308,9 @@ interface CuratedEntitySeed {
   is24x7?: boolean;
   comparadolarSlugs?: string[];
   criptoyaSlugs?: string[];
-  customLimits?: Partial<EntityLimits>;
+  customLimits?:
+    | Partial<EntityLimits>
+    | ((uvaValue: number | null) => Partial<EntityLimits>);
 }
 
 const CURATED_ENTITIES: CuratedEntitySeed[] = [
@@ -311,6 +403,20 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     comparadolarSlugs: ['brubank-ultra'],
     is24x7: true,
     hoursLabel: '24/7',
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `Piso mínimo BCRA: 15.000 UVAs${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/día en ARS y US$ 12.500/día en USD. Entre cuentas propias (mismo DNI) no rige límite de monto; en cuentas USD nuevas rige espera inicial de 48 h hábiles para transferir saliente. Ampliable vía chat de soporte en app.`,
+        `BCRA minimum floor: 15,000 UVAs${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/day in ARS and US$ 12,500/day in USD. Same-ID own-account transfers have no amount cap; new USD accounts wait 48 business hours for outgoing wires. Expandable via in-app support.`,
+        'bcra_normative',
+        bcraDailyFloorShortEs(uvaValue),
+        bcraDailyFloorShortEn(uvaValue),
+      ),
+      transfers: documentedField(
+        `Mismo DNI sin límite de monto en ARS; terceros desde piso 15.000 UVAs${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/día y US$ 12.500/día (ampliable por soporte).`,
+        `Same-ID ARS transfers uncapped; third parties from 15,000 UVAs${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/day and US$ 12,500/day floor (expandable via support).`,
+        'bcra_normative',
+      ),
+    }),
   },
   {
     id: 'uala',
@@ -334,6 +440,15 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn:
       'Argentine ID, facial biometrics, and compliance declaration.',
     comparadolarSlugs: ['uala', 'uala-mep'],
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `CVU/CBU para mayores sin tope fijo restrictivo de sistema (piso BCRA 15.000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/día y US$ 12.500/día en USD); cuentas de menores (13–17 años) limitadas a 3 SMVM/mes. Ampliable según validación de ingresos.`,
+        `Adult CVU/CBU transfers apply BCRA floor (15,000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/day & US$ 12,500/day USD); youth accounts (13–17) capped at 3 minimum wages/month. Expandable with income verification.`,
+        'bcra_normative',
+        bcraDailyFloorShortEs(uvaValue),
+        bcraDailyFloorShortEn(uvaValue),
+      ),
+    }),
   },
   {
     id: 'cocos-bank',
@@ -549,6 +664,25 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn:
       'ID, selfie, investor profile, and source-of-funds declaration.',
     comparadolarSlugs: ['balanz'],
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `Balanz no fija tope diario de recepción en cuenta comitente; el piso inicial de envío lo define tu banco de origen (mín. BCRA 15.000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/día en ARS y US$ 12.500/día en USD desde cuenta propia). Este monto base se puede ampliar solicitando ampliación en tu banco y validando perfil inversor.`,
+        `Balanz sets no daily receiving cap on brokerage accounts; initial funding floor comes from your sending bank (BCRA min 15,000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/day in ARS and US$ 12,500/day USD from own account). Expandable with bank notice & investor profile.`,
+        'docs',
+        uvaValue
+          ? `Piso banco (~${formatCompactArs(15_000 * uvaValue)})`
+          : 'Piso banco (15k UVAs)',
+        uvaValue
+          ? `Bank floor (~ARS ${((15_000 * uvaValue) / 1_000_000).toFixed(1)}M)`
+          : 'Bank floor (15k UVAs)',
+      ),
+      monthly: personalizedField(
+        'Sin tope mensual publicado por Balanz; sujeto a perfil patrimonial y DDJJ de origen de fondos (ampliable presentando respaldo de ingresos).',
+        'No fixed monthly cap published by Balanz; governed by investor profile and source-of-funds compliance (expandable with proof).',
+        'Según perfil (ampliable)',
+        'Per profile (expandable)',
+      ),
+    }),
   },
   {
     id: 'plus',
@@ -641,6 +775,26 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'ID/passport, biometrics, and income docs to raise limits.',
     comparadolarSlugs: ['fiwind-cripto', 'fiwind-mep'],
     criptoyaSlugs: ['fiwind'],
+    customLimits: {
+      daily: documentedField(
+        'Opera dentro del cupo mensual inicial de US$ 4.500 (Nivel Inversor Gold; sin sub-tope diario restrictivo). Conversiones cripto-a-cripto y envíos internos sin tope. Ampliable subiendo a Platinum (domicilio) o Black (comprobantes de ingresos).',
+        'Uses your US$ 4,500 initial monthly allowance (Gold tier; no tight daily sub-cap). Crypto-to-crypto and internal transfers uncapped. Expandable to Platinum (address) or Black (income proof).',
+        'docs',
+        'Cupo mes (US$ 4.500)',
+        'Month pool (US$ 4.5k)',
+      ),
+      monthly: documentedField(
+        'Base inicial (Nivel Gold): US$ 4.500/mes equivalentes en compra/venta cripto con ARS o USD (ampliable a Nivel Platinum con domicilio y Black con recibos/monotributo/DDJJ).',
+        'Initial baseline (Gold tier): US$ 4,500/month equiv. in fiat-to-crypto swaps (expandable to Platinum with proof of address and Black with income docs).',
+        'docs',
+        'US$ 4.500 (base)',
+        'US$ 4,500 (base)',
+      ),
+      annual: documentedField(
+        'Base inicial (Nivel Gold): US$ 12.500/año equivalentes en operatoria fiat; ampliable según documentación en app > Límites.',
+        'Initial baseline (Gold tier): US$ 12,500/year equiv. in fiat trading; expandable via in-app Limits verification.',
+      ),
+    },
   },
   {
     id: 'lemoncash',
@@ -666,6 +820,26 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
       'Argentine ID, biometrics, and volume-based compliance docs.',
     comparadolarSlugs: ['lemoncash'],
     criptoyaSlugs: ['lemoncash', 'lemoncashp2p'],
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `Transferencias CVU sujetas al piso BCRA de 15.000 UVAs${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/día; envíos por $lemontag entre usuarios sin tope. Montos ampliables según validación KYC.`,
+        `CVU transfers follow BCRA 15,000 UVA floor${uvaValue ? ` (~${formatArs(15_000 * uvaValue)})` : ''}/day; $lemontag user transfers uncapped. Expandable via KYC.`,
+        'bcra_normative',
+        uvaValue
+          ? `${formatCompactArs(15_000 * uvaValue)} (BCRA)`
+          : '15.000 UVAs (BCRA)',
+        uvaValue
+          ? `~ARS ${((15_000 * uvaValue) / 1_000_000).toFixed(1)}M (BCRA)`
+          : '15k UVAs (BCRA)',
+      ),
+      monthly: documentedField(
+        'Hasta 100 transferencias bancarias CVU gratuitas por mes calendario (luego retiro único total o ampliación con Pack Business). Cupo en monto ampliable con documentación de ingresos.',
+        'Up to 100 free CVU bank transfers per calendar month ($lemontag uncapped). Amount cap expandable via KYC / income proof.',
+        'docs',
+        '100 transf. CVU/mes',
+        '100 CVU tx/month',
+      ),
+    }),
   },
   {
     id: 'belo',
@@ -687,6 +861,26 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'ID/passport, biometric selfie, and profile verification.',
     comparadolarSlugs: ['belo'],
     criptoyaSlugs: ['belo'],
+    customLimits: {
+      daily: documentedField(
+        'Base estándar: hasta US$ 5.000/día equivalentes en retiros, intercambios fiat/cripto y depósitos USD por CBU (depósito ARS desde $ 1 sin tope fijo inicial). Ampliable desde Perfil > Límites de cuenta.',
+        'Standard baseline: up to US$ 5,000/day equiv. for fiat/crypto swaps, withdrawals, and local CBU USD deposits. Expandable via Profile > Account limits.',
+        'docs',
+        'US$ 5.000 (base)',
+        'US$ 5,000 (base)',
+      ),
+      monthly: documentedField(
+        'Base estándar: hasta US$ 100.000/mes en retiros a pesos/cripto (cuenta receptora USD terceros: base US$ 14.000/mes y US$ 4.000/op). Ampliable adjuntando comprobantes.',
+        'Standard baseline: up to US$ 100,000/month equiv. for local withdrawals (USD third-party receiving: US$ 14,000/mo, US$ 4,000/tx). Expandable with income docs.',
+        'docs',
+        'US$ 100.000 (base)',
+        'US$ 100,000 (base)',
+      ),
+      annual: documentedField(
+        'Base anual estándar: US$ 100.000 equivalentes (ampliable con documentación de origen de fondos; tarjeta Mastercard US$ 5.000/mes y US$ 50.000/año).',
+        'Standard annual limit: US$ 100,000 equiv. (expandable with source-of-funds proof; card limit US$ 5,000/mo & US$ 50,000/yr).',
+      ),
+    },
   },
   {
     id: 'ripio',
@@ -710,6 +904,25 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'Full KYC (ID + selfie) and tax docs for higher limits.',
     comparadolarSlugs: ['ripio'],
     criptoyaSlugs: ['ripio', 'ripioexchange'],
+    customLimits: {
+      daily: documentedField(
+        'Hasta 50 retiros diarios por CBU/CVU y depósitos CBU/CVU desde $ 1 ARS (tarjeta hasta $ 500.000/op); el tope de monto diario se consulta y amplía en Perfil > Límites con documentación.',
+        'Up to 50 daily CBU/CVU withdrawals and bank deposits from ARS 1 (card up to ARS 500,000/tx); amount cap shown and expandable in Profile > Limits.',
+        'docs',
+        '50 retiros/día · KYC',
+        '50 tx/day · KYC',
+      ),
+      monthly: personalizedField(
+        'Personalizado en Perfil > Límites según validación KYC y respaldo de ingresos (envíos Ripio Tag: 10/día y 30/mes; ampliable vía Soporte).',
+        'Personalized in Profile > Limits per KYC tier and income proof (Ripio Tag: 10/day & 30/month; expandable via Support).',
+        'Según perfil (ampliable)',
+        'Per profile (expandable)',
+      ),
+      annual: documentedField(
+        'Depósitos con tarjeta hasta $ 15.000.000 ARS/año; depósitos CBU/CVU y operatoria ampliables según nivel KYC.',
+        'Card deposits capped at ARS 15,000,000/year; bank CBU/CVU limits expandable per KYC tier.',
+      ),
+    },
   },
   {
     id: 'letsbit',
@@ -733,6 +946,21 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
       'Argentine ID, biometrics, and income checks for higher tiers.',
     comparadolarSlugs: ['letsbit'],
     criptoyaSlugs: ['letsbit'],
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `Riel CVU/CBU alineado al piso BCRA (15.000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/día); el tope inicial de cuenta nueva depende del KYC básico y se amplía presentando comprobantes de ingresos.`,
+        `CVU/CBU rail aligned with BCRA floor (15,000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/day); initial cap depends on KYC and expands with income docs.`,
+        'docs',
+        'Piso CVU · base KYC',
+        'CVU floor · KYC base',
+      ),
+      monthly: personalizedField(
+        'Tope mensual inicial acotado tras registro básico; ampliable en la app adjuntando recibo de sueldo, monotributo o DDJJ.',
+        'Initial monthly cap upon basic signup; expandable by submitting income or tax documentation.',
+        'Base KYC (ampliable)',
+        'KYC base (expandable)',
+      ),
+    }),
   },
   {
     id: 'satoshitango',
@@ -754,6 +982,21 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'ID, selfie, and source-of-funds compliance.',
     comparadolarSlugs: ['satoshitango'],
     criptoyaSlugs: ['satoshitango'],
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `Transferencias locales bajo piso BCRA (15.000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/día); cupo fiat inicial asignado por nivel KYC y ampliable desde el panel de cuenta.`,
+        `Local rails under BCRA floor (15,000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/day); initial fiat cap scales with KYC in account settings.`,
+        'docs',
+        'Base KYC (ampliable)',
+        'KYC base (expandable)',
+      ),
+      monthly: personalizedField(
+        'Cupo mensual personalizado según nivel KYC y validación de ingresos (ampliable desde el panel).',
+        'Monthly limit personalized by KYC tier and income verification (expandable in dashboard).',
+        'Base KYC (ampliable)',
+        'KYC base (expandable)',
+      ),
+    }),
   },
   {
     id: 'decrypto',
@@ -776,6 +1019,21 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'ID KYC and income proofs for higher tiers.',
     comparadolarSlugs: ['decrypto'],
     criptoyaSlugs: ['decrypto'],
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `Depósitos y retiros desde cuentas bancarias propias (piso banco 15.000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/día en ARS y US$ 12.500/día en USD); tope operativo ampliable según ingresos declarados.`,
+        `Same-owner bank rails (bank floor 15,000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/day ARS & US$ 12,500/day USD); expandable with income verification.`,
+        'docs',
+        'Base KYC (ampliable)',
+        'KYC base (expandable)',
+      ),
+      monthly: personalizedField(
+        'Asignado según perfil KYC y origen de fondos; ampliable enviando recibos/facturación/DDJJ.',
+        'Assigned per KYC profile and source-of-funds compliance; expandable with income docs.',
+        'Base KYC (ampliable)',
+        'KYC base (expandable)',
+      ),
+    }),
   },
   {
     id: 'tiendacrypto',
@@ -797,6 +1055,20 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'ID/passport and biometric KYC.',
     comparadolarSlugs: ['tiendacrypto'],
     criptoyaSlugs: ['tiendacrypto'],
+    customLimits: {
+      daily: personalizedField(
+        'Se asigna un cupo base automático al validar el CUIT (visible en Perfil > Límites); ampliable con recibos de sueldo, monotributo o DDJJ.',
+        'Automatic baseline assigned upon CUIT validation (visible in Profile > Limits); expandable with income docs.',
+        'Cupo CUIT (ampliable)',
+        'CUIT base (expandable)',
+      ),
+      monthly: personalizedField(
+        'Límite base calculado según perfil socioeconómico y CUIT; ampliable presentando respaldo de ingresos en la app.',
+        'Monthly base calculated from CUIT/KYC profile; expandable with income proof.',
+        'Base CUIT (ampliable)',
+        'CUIT base (expandable)',
+      ),
+    },
   },
   {
     id: 'cocoscrypto',
@@ -818,6 +1090,21 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'Full KYC and investor profile.',
     comparadolarSlugs: ['cocoscrypto'],
     criptoyaSlugs: ['cocoscrypto'],
+    customLimits: (uvaValue) => ({
+      daily: documentedField(
+        `Integrado con cuentas propias (piso banco/BCRA 15.000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/día ARS); ampliable según perfil inversor en Cocos Capital.`,
+        `Integrated with own bank rails (BCRA floor 15,000 UVAs${uvaValue ? ` / ~${formatArs(15_000 * uvaValue)}` : ''}/day); expandable with investor profile.`,
+        'docs',
+        'Piso banco · perfil',
+        'Bank floor · profile',
+      ),
+      monthly: personalizedField(
+        'Personalizado según perfil inversor y documentación declarada en Cocos (ampliable con respaldo).',
+        'Personalized per investor profile and income declaration at Cocos (expandable).',
+        'Según perfil (ampliable)',
+        'Per profile (expandable)',
+      ),
+    }),
   },
   {
     id: 'binance',
@@ -842,6 +1129,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'Mandatory KYC (ID + selfie + proof of address per tier).',
     comparadolarSlugs: ['binance'],
     criptoyaSlugs: ['binance', 'binancep2p'],
+    customLimits: {
+      daily: documentedField(
+        'Retiro cripto base KYC verificado (Nivel 1 / Regular): hasta 50 BTC equivalentes cada 24 h; ampliable con nivel Verified Plus y VIP.',
+        'Base KYC-verified (Level 1 / Regular) crypto withdrawal: up to 50 BTC equivalent per 24h; expandable with Verified Plus & VIP tiers.',
+        'docs',
+        '50 BTC/día (KYC)',
+        '50 BTC/day (KYC)',
+      ),
+      monthly: documentedField(
+        'Sin tope mensual fijo publicado en spot/retiro cripto (opera por cupo diario de 50 BTC; P2P y canales fiat locales según KYC).',
+        'No fixed monthly cap published for spot/crypto withdrawals (governed by 50 BTC daily cap; P2P/local fiat per KYC).',
+        'docs',
+        'Sin tope fijo (KYC)',
+        'No fixed cap (KYC)',
+      ),
+    },
   },
   {
     id: 'okx',
@@ -862,6 +1165,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEs: 'KYC nivel 1/2 con documento y verificación facial.',
     verificationEn: 'Level 1/2 KYC with government ID and facial verification.',
     criptoyaSlugs: ['okexp2p'],
+    customLimits: {
+      daily: documentedField(
+        'Retiro base KYC Nivel 1 (VIP 0): hasta 10.000.000 USDT equivalentes cada 24 h (ampliable según nivel VIP).',
+        'Base KYC Level 1 (VIP 0) withdrawal: up to 10,000,000 USDT equiv. per 24h (expandable by VIP tier).',
+        'docs',
+        '10.000.000 USDT',
+        '10,000,000 USDT',
+      ),
+      monthly: documentedField(
+        'Sin tope mensual fijo publicado tras completar KYC básico (sujeto a cupo diario de 24 h y reglas P2P).',
+        'No fixed monthly cap published after KYC verification (subject to 24h withdrawal limit & P2P rules).',
+        'docs',
+        'Sin tope fijo',
+        'No fixed cap',
+      ),
+    },
   },
   {
     id: 'bybit',
@@ -882,6 +1201,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEs: 'KYC nivel 1 obligatorio para operar P2P y retiros.',
     verificationEn: 'Level 1 KYC required for P2P and withdrawals.',
     criptoyaSlugs: ['bybit', 'bybitp2p'],
+    customLimits: {
+      daily: documentedField(
+        'Retiro cripto base KYC Estándar Nivel 1 (No-VIP): hasta 1.000.000 USDT/día; ampliable por nivel VIP y Verificación Avanzada.',
+        'Base Standard KYC Level 1 (Non-VIP) crypto withdrawal: up to 1,000,000 USDT/day; expandable via VIP & Pro KYC.',
+        'docs',
+        '1.000.000 USDT',
+        '1,000,000 USDT',
+      ),
+      monthly: documentedField(
+        'Sin límite mensual fijo en retiros cripto a partir de KYC Nivel 1 estándar (opera por cupo diario de 1M USDT).',
+        'No fixed monthly cap on crypto withdrawals from Standard KYC Level 1 (daily 1M USDT cap applies).',
+        'docs',
+        'Sin tope fijo',
+        'No fixed cap',
+      ),
+    },
   },
   {
     id: 'bitget',
@@ -902,6 +1237,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEs: 'KYC nivel 1 con DNI/pasaporte y biometría.',
     verificationEn: 'Level 1 KYC with ID/passport and biometrics.',
     criptoyaSlugs: ['bitget', 'bitgetp2p'],
+    customLimits: {
+      daily: documentedField(
+        'Retiro cripto base KYC Nivel 1 (VIP 0): hasta 3.000.000 USDT cada 24 h; ampliable con niveles VIP.',
+        'Base KYC Level 1 (VIP 0) crypto withdrawal: up to 3,000,000 USDT per 24h; expandable via VIP tiers.',
+        'docs',
+        '3.000.000 USDT',
+        '3,000,000 USDT',
+      ),
+      monthly: documentedField(
+        'Sin tope mensual fijo publicado para cuentas verificadas con KYC Nivel 1.',
+        'No fixed monthly cap published for Level 1 KYC-verified accounts.',
+        'docs',
+        'Sin tope fijo',
+        'No fixed cap',
+      ),
+    },
   },
   {
     id: 'kucoin',
@@ -920,6 +1271,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEs: 'KYC obligatorio para fiat/P2P y límites estándar.',
     verificationEn: 'Mandatory KYC for fiat/P2P and standard limits.',
     criptoyaSlugs: ['kucoin', 'kucoinp2p'],
+    customLimits: {
+      daily: documentedField(
+        'Retiro cripto base con verificación individual (KYC): hasta 999.999 USDT cada 24 h; ampliable por nivel VIP.',
+        'Base KYC-verified individual crypto withdrawal: up to 999,999 USDT per 24h; expandable via VIP levels.',
+        'docs',
+        '999.999 USDT',
+        '999,999 USDT',
+      ),
+      monthly: documentedField(
+        'Sin tope mensual fijo publicado tras KYC individual (sujeto al tope móvil de 24 h).',
+        'No fixed monthly cap published after individual KYC (24h rolling cap applies).',
+        'docs',
+        'Sin tope fijo',
+        'No fixed cap',
+      ),
+    },
   },
   {
     id: 'bitso',
@@ -940,6 +1307,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEs: 'DNI argentino, biometría y límites escalonados por nivel.',
     verificationEn: 'Argentine ID, biometrics, and tiered verification limits.',
     criptoyaSlugs: ['bitso', 'bitsoalpha'],
+    customLimits: {
+      daily: documentedField(
+        'Depósitos CVU suelen acreditar de inmediato y se imputan dentro del cupo mensual escalonado por nivel KYC (Nivel 1 → Nivel 2 ampliable en ~72 h hábiles).',
+        'CVU deposits usually settle immediately within your tiered monthly KYC pool (Level 1 → Level 2 upgrade in ~72 business hours).',
+        'docs',
+        'Escalonado KYC (N1→N2)',
+        'Tiered KYC (L1→L2)',
+      ),
+      monthly: documentedField(
+        'Topes mensuales renovables el día 1 de cada mes según nivel (Cuenta > Límites de transacción); ampliable a Nivel 2 enviando domicilio e ingresos en bitso.com/upgrade-onboarding.',
+        'Monthly limits reset on the 1st by tier (Account > Transaction limits); expandable to Level 2 with address and income proof.',
+        'docs',
+        'Escalonado KYC (N1→N2)',
+        'Tiered KYC (L1→L2)',
+      ),
+    },
   },
   {
     id: 'nexo',
@@ -968,6 +1351,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'International KYC (passport/ID + proof of address).',
     comparadolarSlugs: ['nexo'],
     criptoyaSlugs: ['nexo'],
+    customLimits: {
+      daily: documentedField(
+        'Base estándar (24 h móviles): hasta US$ 500.000/día en retiros cripto y US$ 100.000/día en retiros bancarios fiat (préstamos stablecoins hasta US$ 2.000.000/día); ampliable vía soporte.',
+        'Standard 24h rolling baseline: up to US$ 500,000/day crypto withdrawals & US$ 100,000/day fiat bank withdrawals; expandable via support.',
+        'docs',
+        'US$ 500k cripto / 100k fiat',
+        'US$ 500k crypto / 100k fiat',
+      ),
+      monthly: documentedField(
+        'Sin tope mensual fijo publicado mientras se respete el límite móvil de 24 h y controles de cumplimiento.',
+        'No fixed monthly withdrawal cap published within 24h rolling limits and compliance checks.',
+        'docs',
+        'Sin tope fijo',
+        'No fixed cap',
+      ),
+    },
   },
   {
     id: 'astropay',
@@ -994,6 +1393,21 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'Identity and phone verification with tiered limits.',
     comparadolarSlugs: ['astropay'],
     criptoyaSlugs: ['astropay'],
+    customLimits: {
+      daily: personalizedField(
+        'Tope diario escalonado según nivel KYC y pasarela local; ampliable completando verificación VIP y origen de fondos.',
+        'Tiered daily cap per KYC and local payment rail; expandable via VIP verification and source-of-funds.',
+        'Según KYC (ampliable)',
+        'Per KYC (expandable)',
+      ),
+      monthly: documentedField(
+        'Referencia estándar local en torno a ~$ 20.000.000 ARS/mes para cuentas verificadas estándar (sujeto a condiciones vigentes; ampliable a niveles VIP con respaldo).',
+        'Local standard reference around ~ARS 20,000,000/month for verified accounts (subject to current terms; expandable to VIP tiers).',
+        'docs',
+        '~$ 20 M ARS (ref.)',
+        '~ARS 20M (ref.)',
+      ),
+    },
   },
   {
     id: 'takenos',
@@ -1015,6 +1429,26 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'ID/passport, biometrics, and activity verification.',
     comparadolarSlugs: ['takenos'],
     criptoyaSlugs: ['takenos'],
+    customLimits: {
+      daily: documentedField(
+        'Opera dentro del cupo mensual de US$ 10.000 (extracción ATM TakeCard hasta US$ 750/día y US$ 250/op); ampliable enviando documentación.',
+        'Operates within US$ 10,000/month receiving pool (TakeCard ATM up to US$ 750/day & US$ 250/tx); expandable with docs.',
+        'docs',
+        'Cupo mes · ATM US$ 750',
+        'Month pool · ATM US$ 750',
+      ),
+      weekly: documentedField(
+        'Consumos con tarjeta TakeCard de hasta US$ 20.000 semanales (configurable).',
+        'TakeCard purchases up to US$ 20,000/week (configurable).',
+      ),
+      monthly: documentedField(
+        'Límite estándar inicial de recepción: US$ 10.000/mes consolidado en USD digitales; ampliable presentando respaldos a compliance.',
+        'Standard initial receiving limit: US$ 10,000/month across currencies; expandable by submitting compliance documentation.',
+        'docs',
+        'US$ 10.000 (base)',
+        'US$ 10,000 (base)',
+      ),
+    },
   },
   {
     id: 'wallbit',
@@ -1040,6 +1474,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEn: 'Valid passport/ID and KYC verification.',
     comparadolarSlugs: ['wallbit', 'wallbit-pro'],
     criptoyaSlugs: ['wallbit'],
+    customLimits: {
+      daily: documentedField(
+        'Base estándar en envíos/retiros locales o a terceros: US$ 3.000/día; planes Pro/Max y perfiles con ingresos verificados amplían a >US$ 50.000/día.',
+        'Standard baseline for local/third-party transfers: US$ 3,000/day; expandable via Pro/Max plans and verified income (>US$ 50k/day).',
+        'docs',
+        'US$ 3.000 (base)',
+        'US$ 3,000 (base)',
+      ),
+      monthly: documentedField(
+        'Base estándar en retiros locales/terceros: US$ 6.000/mes; retiros cripto y SWIFT ampliables según plan (Classic, Pro, Max) y facturas verificadas.',
+        'Standard baseline for local/third-party transfers: US$ 6,000/month; expandable by plan tier and verified invoices.',
+        'docs',
+        'US$ 6.000 (base)',
+        'US$ 6,000 (base)',
+      ),
+    },
   },
   {
     id: 'global66',
@@ -1061,6 +1511,22 @@ const CURATED_ENTITIES: CuratedEntitySeed[] = [
     verificationEs: 'DNI/pasaporte y validación de residencia.',
     verificationEn: 'ID/passport and residence verification.',
     comparadolarSlugs: ['global66'],
+    customLimits: {
+      daily: documentedField(
+        'Referencia estándar de operaciones/envíos internacionales: US$ 5.000–7.500/día (cajero ATM US$ 1.000/día); editable y ampliable desde la app según verificación.',
+        'Standard reference for transfers/payments: US$ 5,000–7,500/day (ATM US$ 1,000/day); adjustable and expandable in app.',
+        'docs',
+        'US$ 5.000 (base)',
+        'US$ 5,000 (base)',
+      ),
+      monthly: documentedField(
+        'Referencia estándar: US$ 10.000–30.000/mes según país y nivel de cuenta; ampliable presentando comprobantes de ingresos.',
+        'Standard reference: US$ 10,000–30,000/month depending on country and KYC tier; expandable with income proof.',
+        'docs',
+        'US$ 10.000 (base)',
+        'US$ 10,000 (base)',
+      ),
+    },
   },
 ];
 
@@ -1401,9 +1867,13 @@ export function mergeLiveEntityCatalog(params: {
     }
 
     const baseLimits = defaultLimits(seed.kind, uvaValue);
+    const resolvedCustom =
+      typeof seed.customLimits === 'function'
+        ? seed.customLimits(uvaValue)
+        : (seed.customLimits ?? {});
     const mergedLimits: EntityLimits = {
       ...baseLimits,
-      ...(seed.customLimits ?? {}),
+      ...resolvedCustom,
     };
     const apiResult = applyApiEnrichment(seed.id, mergedLimits, enrichment);
 

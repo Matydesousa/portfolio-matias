@@ -128,6 +128,8 @@ export interface LimitField {
   status: LimitStatus;
   valueEs: string;
   valueEn: string;
+  shortEs?: string;
+  shortEn?: string;
   sourceKind: LimitSourceKind;
 }
 

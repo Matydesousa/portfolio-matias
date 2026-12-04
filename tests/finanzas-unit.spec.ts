@@ -422,7 +422,20 @@ test('catálogo de entidades: fusiona fuentes reales, preserva límites personal
   expect(brubank.limits.perOperation.status).toBe('personalized');
   expect(brubank.limits.weekly.status).toBe('not_published');
   expect(brubank.limits.daily.sourceKind).toBe('bcra_normative');
+  expect(brubank.limits.daily.shortEs).toContain('US$ 12.5k');
+  expect(brubank.limits.monthly.shortEs).toContain('ampliable');
   expect(brubank.conditionsEs).toContain('Ultra');
+
+  const fiwind = entities.find((e) => e.id === 'fiwind')!;
+  expect(fiwind.limits.monthly.shortEs).toContain('US$ 4.500');
+  expect(fiwind.limits.monthly.valueEs).toContain('4.500');
+
+  const belo = entities.find((e) => e.id === 'belo')!;
+  expect(belo.limits.daily.shortEs).toContain('US$ 5.000');
+  expect(belo.limits.monthly.shortEs).toContain('US$ 100.000');
+
+  const bybit = entities.find((e) => e.id === 'bybit')!;
+  expect(bybit.limits.daily.shortEs).toContain('1.000.000 USDT');
 
   // Descubre dinámicamente proveedores nuevos tanto de ComparaDólar como de CriptoYa
   expect(entities.some((e) => e.slug === 'banco-nuevo-test')).toBe(true);
