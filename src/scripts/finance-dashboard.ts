@@ -898,29 +898,19 @@ export function initializeFinanceDashboard(): void {
         const topRow = el('div', 'fin-network-option-top');
         topRow.appendChild(el('span', 'fin-network-name', netOpt.label));
 
-        const badges = el('span', 'fin-network-badges');
-        if (netOpt.isBonified) {
-          badges.appendChild(
-            createBadge(copy.networksBonifiedBadge, 'positive'),
-          );
-        }
-        if (index === 0 && netOpt.verified && netOpt.meetsMinimums) {
-          badges.appendChild(createBadge(copy.networksCheapestBadge, 'accent'));
-        }
-        if (netOpt.requiresMemo) {
-          badges.appendChild(createBadge(copy.networksMemoBadge, 'warning'));
-        }
-        if (!netOpt.verified) {
-          badges.appendChild(
-            createBadge(copy.networksUnverifiedBadge, 'warning'),
-          );
-        }
+        let badge: HTMLElement | null = null;
         if (!netOpt.meetsMinimums) {
-          badges.appendChild(
-            createBadge(copy.networksBelowMinBadge, 'negative'),
-          );
+          badge = createBadge(copy.networksBelowMinBadge, 'negative');
+        } else if (!netOpt.verified) {
+          badge = createBadge(copy.networksUnverifiedBadge, 'warning');
+        } else if (netOpt.isBonified) {
+          badge = createBadge(copy.networksBonifiedBadge, 'positive');
+        } else if (index === 0) {
+          badge = createBadge(copy.networksCheapestBadge, 'accent');
         }
-        topRow.appendChild(badges);
+        if (badge) {
+          topRow.appendChild(badge);
+        }
 
         const costText =
           netOpt.withdrawFeeUsdt === null
@@ -929,29 +919,6 @@ export function initializeFinanceDashboard(): void {
         const costRow = el('div', 'fin-network-option-cost fin-num', costText);
 
         btn.append(topRow, costRow);
-
-        const subParts: string[] = [];
-        if (netOpt.depositFeeUsdt > 0 && netOpt.withdrawFeeUsdt !== null) {
-          subParts.push(
-            `${copy.networksWithdrawLabel} ${formatStablecoin(netOpt.withdrawFeeUsdt, coin, 2)} + ${copy.networksDepositLabel} ${formatStablecoin(netOpt.depositFeeUsdt, coin, 2)}`,
-          );
-        }
-        if (netOpt.minWithdrawUsdt !== null || netOpt.minDepositUsdt !== null) {
-          const wMin =
-            netOpt.minWithdrawUsdt !== null
-              ? formatStablecoin(netOpt.minWithdrawUsdt, coin, 2)
-              : '—';
-          const dMin =
-            netOpt.minDepositUsdt !== null
-              ? formatStablecoin(netOpt.minDepositUsdt, coin, 2)
-              : '—';
-          subParts.push(`${copy.networksMinLabel} ${wMin} / ${dMin}`);
-        }
-        if (subParts.length > 0) {
-          btn.appendChild(
-            el('div', 'fin-network-option-sub fin-num', subParts.join(' · ')),
-          );
-        }
 
         btn.addEventListener('click', () => {
           onSelectNetwork(netOpt.network);
@@ -962,23 +929,77 @@ export function initializeFinanceDashboard(): void {
 
       panel.append(panelHead, grid);
 
-      if (opp.transferRequiresMemo) {
-        const memoText = isEn
-          ? (opp.transferMemoNoteEn ??
-            `${getNetworkDisplayLabel(opp.transferNetwork ?? '')} requires a MEMO/tag on custodial transfers.`)
-          : (opp.transferMemoNoteEs ??
-            `La red ${getNetworkDisplayLabel(opp.transferNetwork ?? '')} requiere MEMO/comentario obligatorio en plataformas custodiales.`);
-        const memoBox = el('div', 'fin-memo-notice', memoText);
-        memoBox.setAttribute('role', 'note');
-        panel.appendChild(memoBox);
+      const selectedNetOpt =
+        opp.availableNetworks.find((n) => n.network === opp.transferNetwork) ??
+        null;
+      const detailParts: string[] = [];
+      if (
+        selectedNetOpt &&
+        selectedNetOpt.depositFeeUsdt > 0 &&
+        selectedNetOpt.withdrawFeeUsdt !== null
+      ) {
+        detailParts.push(
+          `${copy.networksWithdrawLabel} ${formatStablecoin(selectedNetOpt.withdrawFeeUsdt, coin, 2)} + ${copy.networksDepositLabel} ${formatStablecoin(selectedNetOpt.depositFeeUsdt, coin, 2)}`,
+        );
+      }
+      if (
+        selectedNetOpt &&
+        (selectedNetOpt.minWithdrawUsdt !== null ||
+          selectedNetOpt.minDepositUsdt !== null)
+      ) {
+        const wMin =
+          selectedNetOpt.minWithdrawUsdt !== null
+            ? formatStablecoin(selectedNetOpt.minWithdrawUsdt, coin, 2)
+            : '—';
+        const dMin =
+          selectedNetOpt.minDepositUsdt !== null
+            ? formatStablecoin(selectedNetOpt.minDepositUsdt, coin, 2)
+            : '—';
+        detailParts.push(`${copy.networksMinLabel} ${wMin} / ${dMin}`);
+      }
+
+      if (opp.transferRequiresMemo || detailParts.length > 0) {
+        const detailsBox = el('div', 'fin-network-details');
+        if (opp.transferRequiresMemo) {
+          detailsBox.dataset.tone = 'warning';
+          detailsBox.setAttribute('role', 'note');
+          detailsBox.appendChild(
+            createBadge(copy.networksMemoBadge, 'warning'),
+          );
+          const memoText = isEn
+            ? (opp.transferMemoNoteEn ??
+              `${getNetworkDisplayLabel(opp.transferNetwork ?? '')} requires a MEMO/tag on custodial transfers.`)
+            : (opp.transferMemoNoteEs ??
+              `La red ${getNetworkDisplayLabel(opp.transferNetwork ?? '')} requiere MEMO/comentario obligatorio en plataformas custodiales.`);
+          detailsBox.appendChild(
+            el('span', 'fin-network-details-text', memoText),
+          );
+        }
+        if (detailParts.length > 0) {
+          detailsBox.appendChild(
+            el(
+              'span',
+              'fin-network-details-meta fin-num',
+              detailParts.join(' · '),
+            ),
+          );
+        }
+        panel.appendChild(detailsBox);
       }
 
       container.appendChild(panel);
     }
 
-    if (opp.warnings.length > 0) {
+    const filteredWarnings =
+      opp.cryptoTransferType === 'onchain' && opp.transferRequiresMemo
+        ? opp.warnings.filter(
+            (warn) => !warn.includes('MEMO/comentario obligatorio'),
+          )
+        : opp.warnings;
+
+    if (filteredWarnings.length > 0) {
       const warningsRow = el('div', 'fin-warnings-row');
-      for (const warn of opp.warnings) {
+      for (const warn of filteredWarnings) {
         warningsRow.appendChild(createBadge(warn, 'warning'));
       }
       container.appendChild(warningsRow);

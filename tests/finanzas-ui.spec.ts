@@ -1241,6 +1241,7 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
         TON: {
           withdraw: 0,
           time: 1796556600,
+          minWithdrawUsdt: 1,
           depositFee: 0,
           requiresMemo: true,
           memoNoteEs:
@@ -1364,7 +1365,6 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
 
   const netPanel = bestCard.locator('.fin-networks-panel');
   await expect(netPanel).toContainText('Comisiones actualizadas:');
-  await expect(netPanel).toContainText('MEMO/comentario');
 
   const tonBtn = netPanel.locator('[data-network-id="TON"]');
   const polyBtn = netPanel.locator('[data-network-id="POLYGON"]');
@@ -1373,6 +1373,23 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
   await expect(tonBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(polyBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(baseBtn).toContainText('No verificada');
+
+  // Tarjetas de red compactas: a lo sumo 1 badge en línea, sin sublínea extra, y misma altura
+  await expect(tonBtn.locator('.fin-badge')).toHaveCount(1);
+  await expect(tonBtn.locator('.fin-badge')).toHaveText('Bonificada');
+  await expect(netPanel.locator('.fin-network-option-sub')).toHaveCount(0);
+  const tonBox = await tonBtn.boundingBox();
+  const polyBox = await polyBtn.boundingBox();
+  expect(tonBox).not.toBeNull();
+  expect(polyBox).not.toBeNull();
+  expect(Math.abs(tonBox!.height - polyBox!.height)).toBeLessThanOrEqual(2);
+
+  // Detalle de red seleccionada consolidado abajo (MEMO + mínimos) sin duplicar el warning
+  const netDetails = netPanel.locator('.fin-network-details');
+  await expect(netDetails).toContainText('Requiere MEMO');
+  await expect(netDetails).toContainText('MEMO/comentario');
+  await expect(netDetails).toContainText('Mín. retiro/dep.');
+  await expect(bestCard.locator('.fin-warnings-row')).toHaveCount(0);
 
   // Al cambiar manualmente a Polygon (0,50 USDT = $ 870,00 ARS), se recalculan KPIs y fila en tabla
   const initialCostText = await bestCard.locator('.fin-kpi').nth(3).innerText();
