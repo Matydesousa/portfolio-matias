@@ -521,6 +521,29 @@ const t = getFinanzasCopy(locale);
           <div
             class="fin-hot-control-group"
             role="group"
+            aria-label={t.hotP2pAria}
+          >
+            <button
+              type="button"
+              class="fin-chip"
+              data-hot-p2p="false"
+              aria-pressed="true"
+            >
+              {t.statsP2pNo}
+            </button>
+            <button
+              type="button"
+              class="fin-chip"
+              data-hot-p2p="true"
+              aria-pressed="false"
+            >
+              {t.statsP2pYes}
+            </button>
+          </div>
+
+          <div
+            class="fin-hot-control-group"
+            role="group"
             aria-label={t.hotLimitAria}
           >
             <button

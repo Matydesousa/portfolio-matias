@@ -179,6 +179,7 @@ export const finanzasCopy = {
     hotFilterBanks: 'Bancos',
     hotFilterExchanges: 'Exchanges',
     hotCategoryAria: 'Categoría de ranking',
+    hotP2pAria: 'Filtro P2P en ranking',
     hotLimitAria: 'Cantidad de posiciones',
     hotOffHoursNotice:
       'Fuera de horario bancario o fin de semana: el ranking incluye cotizaciones de bancos cerrados como referencia teórica para evaluar dónde conviene abrir cuenta.',
@@ -411,6 +412,7 @@ export const finanzasCopy = {
     hotFilterBanks: 'Banks',
     hotFilterExchanges: 'Exchanges',
     hotCategoryAria: 'Ranking category',
+    hotP2pAria: 'Ranking P2P filter',
     hotLimitAria: 'Ranking size',
     hotOffHoursNotice:
       'Outside banking hours or weekend: the ranking includes closed banks as reference so you can still see where opening an account pays off.',

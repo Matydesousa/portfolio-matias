@@ -566,11 +566,35 @@ test('acceso privado: modal de contraseña, validaciones, bloqueo y login exitos
     });
   });
 
+  const baseSnapshot = createMockSnapshot();
+  const snapshotWithP2p: MarketSnapshot = {
+    ...baseSnapshot,
+    usdtArs: [
+      ...baseSnapshot.usdtArs,
+      {
+        slug: 'okexp2p',
+        name: 'OKX P2P',
+        ask: 1790,
+        totalAsk: 1790,
+        bid: 1785,
+        totalBid: 1785,
+        time: 1796398185,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'p2p',
+        arsWithdrawMethod: 'p2p',
+        url: 'https://www.okx.com/',
+      },
+    ],
+  };
+
   await page.route('**/api/finanzas/snapshot*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockSnapshot()),
+      body: JSON.stringify(snapshotWithP2p),
     }),
   );
 
@@ -773,11 +797,35 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
+  const baseSnapshot = createMockSnapshot();
+  const snapshotWithP2p: MarketSnapshot = {
+    ...baseSnapshot,
+    usdtArs: [
+      ...baseSnapshot.usdtArs,
+      {
+        slug: 'okexp2p',
+        name: 'OKX P2P',
+        ask: 1790,
+        totalAsk: 1790,
+        bid: 1785,
+        totalBid: 1785,
+        time: 1796398185,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'p2p',
+        arsWithdrawMethod: 'p2p',
+        url: 'https://www.okx.com/',
+      },
+    ],
+  };
+
   await page.route('**/api/finanzas/snapshot*', (route) =>
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockSnapshot()),
+      body: JSON.stringify(snapshotWithP2p),
     }),
   );
   await page.route('**/api/finanzas/entities*', (route) =>
@@ -840,6 +888,25 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(hotList).toContainText('#1');
   await expect(hotList).toContainText('/100');
   await expect(hotList).toContainText('Fiwind');
+
+  // Filtro Sin P2P (por defecto) vs Con P2P en Top entidades
+  await expect(page.locator('[data-hot-p2p="false"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(hotList).not.toContainText('OKX P2P');
+  await page.locator('[data-hot-p2p="true"]').click();
+  await expect(page.locator('[data-hot-p2p="true"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(hotList).toContainText('OKX P2P');
+  await page.locator('[data-hot-p2p="false"]').click();
+  await expect(page.locator('[data-hot-p2p="false"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(hotList).not.toContainText('OKX P2P');
 
   // Top 10/15 en formato de renglones desplegables
   const firstHotRow = hotList.locator('details.fin-hot-row').first();

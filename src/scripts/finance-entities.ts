@@ -79,6 +79,9 @@ export function createEntitiesController(options: {
   const hotCategoryBtns = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-hot-category]'),
   );
+  const hotP2pBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-hot-p2p]'),
+  );
   const hotLimitBtns = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-hot-limit]'),
   );
@@ -112,6 +115,7 @@ export function createEntitiesController(options: {
   let marketSnapshot: MarketSnapshot | null = null;
   let marketCapitalArs = 1_000_000;
   let hotCategory: HotEntityCategoryFilter = 'all';
+  let hotIncludeP2p = false;
   let hotLimit: 10 | 15 = 10;
   let isLoading = false;
 
@@ -417,6 +421,7 @@ export function createEntitiesController(options: {
       capitalArs: marketCapitalArs,
       category: hotCategory,
       limit: hotLimit,
+      includeP2p: hotIncludeP2p,
     });
 
     if (hotNoticeEl) {
@@ -822,6 +827,20 @@ export function createEntitiesController(options: {
         item.setAttribute(
           'aria-pressed',
           item.dataset.hotCategory === cat ? 'true' : 'false',
+        );
+      }
+      renderHotRanking();
+    });
+  }
+
+  for (const btn of hotP2pBtns) {
+    btn.addEventListener('click', () => {
+      const nextInclude = btn.dataset.hotP2p === 'true';
+      hotIncludeP2p = nextInclude;
+      for (const item of hotP2pBtns) {
+        item.setAttribute(
+          'aria-pressed',
+          (item.dataset.hotP2p === 'true') === nextInclude ? 'true' : 'false',
         );
       }
       renderHotRanking();

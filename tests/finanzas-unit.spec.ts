@@ -955,8 +955,40 @@ test('ranking entidades calientes: top 10/15, filtros, agrupación, datos stale 
     opportunities: [],
   };
 
-  const top10 = computeHotEntitiesRanking({ snapshot, limit: 10 });
-  const top15 = computeHotEntitiesRanking({ snapshot, limit: 15 });
+  // Por defecto (Sin P2P): excluye cotizaciones P2P y sus rutas
+  const topNoP2p = computeHotEntitiesRanking({ snapshot, limit: 50 });
+  expect(
+    topNoP2p.items.find((item) => item.entityId === 'okx'),
+  ).toBeUndefined();
+  const binanceNoP2p = topNoP2p.items.find(
+    (item) => item.entityId === 'binance',
+  )!;
+  expect(binanceNoP2p.exchangeSlugs).toEqual(['binance']);
+  expect(binanceNoP2p.bestUsdtArsBid).toBeNull();
+
+  // Con P2P activado: incluye OKX P2P y consolida binance + binancep2p
+  const allWithP2p = computeHotEntitiesRanking({
+    snapshot,
+    limit: 50,
+    includeP2p: true,
+  });
+  expect(
+    allWithP2p.items.some(
+      (item) =>
+        item.entityId === 'okx' && item.exchangeSlugs.includes('okexp2p'),
+    ),
+  ).toBe(true);
+
+  const top10 = computeHotEntitiesRanking({
+    snapshot,
+    limit: 10,
+    includeP2p: true,
+  });
+  const top15 = computeHotEntitiesRanking({
+    snapshot,
+    limit: 15,
+    includeP2p: true,
+  });
 
   expect(top10.items).toHaveLength(10);
   expect(top15.items).toHaveLength(15);

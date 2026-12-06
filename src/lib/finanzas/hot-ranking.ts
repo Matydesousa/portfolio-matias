@@ -102,8 +102,15 @@ export function computeHotEntitiesRanking(params: {
   capitalArs?: number;
   category?: HotEntityCategoryFilter;
   limit?: number;
+  includeP2p?: boolean;
 }): HotEntitiesRankingResult {
-  const { snapshot, entities = [], category = 'all', limit = 10 } = params;
+  const {
+    snapshot,
+    entities = [],
+    category = 'all',
+    limit = 10,
+    includeP2p = false,
+  } = params;
 
   const rawCapital = params.capitalArs ?? snapshot.capitalArs;
   const capitalArs =
@@ -196,6 +203,13 @@ export function computeHotEntitiesRanking(params: {
     const price = role === 'usdt_buy' ? quote.totalAsk : quote.totalBid;
     if (!quote.hasLiquidity || !Number.isFinite(price) || price <= 0) return;
 
+    const isP2pQuote =
+      quote.slug.toLowerCase().includes('p2p') ||
+      (role === 'usdt_buy'
+        ? quote.usdDepositMethod === 'p2p'
+        : quote.arsWithdrawMethod === 'p2p');
+    if (!includeP2p && isP2pQuote) return;
+
     const slugLower = quote.slug.toLowerCase();
     const catalog = exchangeCatalogMap.get(slugLower);
     const meta = getExchangeMeta(slugLower);
@@ -242,7 +256,7 @@ export function computeHotEntitiesRanking(params: {
     options: {
       capitalArs,
       onlyOperableNow: true,
-      includeP2p: true,
+      includeP2p,
       includeIncompatible: false,
       maxResults: 100,
     },
@@ -260,7 +274,7 @@ export function computeHotEntitiesRanking(params: {
       options: {
         capitalArs,
         onlyOperableNow: false,
-        includeP2p: true,
+        includeP2p,
         includeIncompatible: false,
         maxResults: 100,
       },
