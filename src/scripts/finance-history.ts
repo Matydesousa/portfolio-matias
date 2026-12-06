@@ -43,6 +43,7 @@ export function createHistoryController(options: {
   const refreshBtn = document.getElementById(
     'fin-history-refresh',
   ) as HTMLButtonElement | null;
+  const metaEl = document.getElementById('fin-history-meta');
   const alertsEl = document.getElementById('fin-history-alerts');
 
   const chartRet24h = document.getElementById('fin-chart-ret-24h');
@@ -119,9 +120,9 @@ export function createHistoryController(options: {
       );
       container.appendChild(pill);
     };
-    addPill(t.statsSeriesMin, minVal);
-    addPill(t.statsSeriesAvg, avgVal);
-    addPill(t.statsSeriesMax, maxVal);
+    addPill(t.statsPillMin, minVal);
+    addPill(t.statsPillAvg, avgVal);
+    addPill(t.statsPillMax, maxVal);
   };
 
   const renderBandChart = (params: {
@@ -195,19 +196,15 @@ export function createHistoryController(options: {
     if (!data) return;
 
     const status = data.collectionStatus;
-    if (alertsEl) {
-      alertsEl.replaceChildren();
-      const info = el('div', 'fin-alert');
-      info.dataset.tone = 'info';
+    alertsEl?.replaceChildren();
+    if (metaEl) {
       const lastStr = status.lastSampleAt
         ? formatBuenosAiresDateTime(status.lastSampleAt)
         : '—';
-      const p2pModeLabel = includeP2p ? t.statsP2pYes : t.statsP2pNo;
-      info.textContent =
+      metaEl.textContent =
         locale === 'en'
-          ? `Real KV tracking (${status.storageMode.toUpperCase()} · ${p2pModeLabel}): ${status.samples24hCount} sample(s) in last 24h (${status.hours24hCount}h) · ${status.totalDaysCount}/${status.targetDays} real day(s) recorded. Last capture: ${lastStr}.`
-          : `Recolección real (${status.storageMode.toUpperCase()} · ${p2pModeLabel}): ${status.samples24hCount} muestra(s) en últimas 24 h (${status.hours24hCount} h) · ${status.totalDaysCount}/${status.targetDays} día(s) reales acumulados. Última captura: ${lastStr}.`;
-      alertsEl.appendChild(info);
+          ? `${status.samples24hCount} samples (24h) · ${status.totalDaysCount}/${status.targetDays} days · Upd. ${lastStr}`
+          : `${status.samples24hCount} muestras (24 h) · ${status.totalDaysCount}/${status.targetDays} días · Act. ${lastStr}`;
     }
 
     const retGroup = includeP2p ? data.returns.withP2p : data.returns.noP2p;
@@ -246,8 +243,8 @@ export function createHistoryController(options: {
       if (chartRetForecast) {
         const msg =
           locale === 'en'
-            ? `Collecting real data: at least ${f.requiredHours} real hours (or 2 days) are required to forecast the next 24h. Progress: ${f.currentHours} / ${f.requiredHours} h (${f.samplesUsed} sample(s), auto-captured every 15 min).`
-            : `En recolección: se necesitan al menos ${f.requiredHours} horas reales (o 2 días) para estimar las próximas 24 h. Progreso actual: ${f.currentHours} / ${f.requiredHours} h (${f.samplesUsed} muestra(s), captura automática cada 15 min).`;
+            ? `Collecting real data to forecast: ${f.currentHours}/${f.requiredHours} h recorded (auto-captured every 15 min).`
+            : `Faltan datos reales para estimar: ${f.currentHours}/${f.requiredHours} h recolectadas (captura automática cada 15 min).`;
         chartRetForecast.replaceChildren(el('div', 'fin-empty', msg));
       }
     } else {

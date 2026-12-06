@@ -22,7 +22,6 @@ import type {
   HotEntityCategoryFilter,
   HotEntityRankItem,
   LimitField,
-  LimitStatus,
   MarketSnapshot,
 } from '../lib/finanzas/types';
 
@@ -64,23 +63,6 @@ function kindLabel(kind: EntityKind, locale: Locale): string {
   }
 }
 
-function limitBadgeInfo(
-  status: LimitStatus,
-  locale: Locale,
-): { label: string; tone: 'positive' | 'accent' | 'warning' | 'neutral' } {
-  const copy = getFinanzasCopy(locale);
-  switch (status) {
-    case 'api_live':
-      return { label: copy.limitBadgeApi, tone: 'positive' };
-    case 'documented':
-      return { label: copy.limitBadgeDocs, tone: 'accent' };
-    case 'personalized':
-      return { label: copy.limitBadgePersonalized, tone: 'warning' };
-    case 'not_published':
-      return { label: copy.limitBadgeUnavailable, tone: 'neutral' };
-  }
-}
-
 export function createEntitiesController(options: {
   locale: Locale;
   getSelectedPlatforms: () => {
@@ -93,7 +75,6 @@ export function createEntitiesController(options: {
   const t = getFinanzasCopy(locale);
 
   const hotListEl = document.getElementById('fin-hot-list');
-  const hotMetaEl = document.getElementById('fin-hot-meta');
   const hotNoticeEl = document.getElementById('fin-hot-notice');
   const hotCategoryBtns = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-hot-category]'),
@@ -120,7 +101,6 @@ export function createEntitiesController(options: {
   const refreshBtn = document.getElementById(
     'fin-entities-refresh',
   ) as HTMLButtonElement | null;
-  const syncBadge = document.getElementById('fin-entities-sync');
   const countEl = document.getElementById('fin-entities-count');
   const alertsEl = document.getElementById('fin-entities-alerts');
   const gridEl = document.getElementById('fin-entities-grid');
@@ -439,11 +419,6 @@ export function createEntitiesController(options: {
       limit: hotLimit,
     });
 
-    if (hotMetaEl) {
-      const limitLabel = hotLimit === 15 ? t.hotTop15 : t.hotTop10;
-      hotMetaEl.textContent = `${t.hotMetaPrefix} ${limitLabel} (${result.items.length}/${result.totalCandidates})`;
-    }
-
     if (hotNoticeEl) {
       hotNoticeEl.replaceChildren();
       if (result.usedOffHoursFallback) {
@@ -490,8 +465,8 @@ export function createEntitiesController(options: {
       countEl.textContent = `${visible.length} / ${catalog.entities.length} ${t.entitiesCountSuffix}`;
     }
 
-    if (syncBadge) {
-      syncBadge.textContent = `${t.entitiesSyncLabel} · ${formatBuenosAiresDateTime(catalog.fetchedAt)}`;
+    if (refreshBtn) {
+      refreshBtn.title = `${t.entitiesFieldUpdated}: ${formatBuenosAiresDateTime(catalog.fetchedAt)}`;
     }
 
     if (uvaBadge) {
@@ -646,11 +621,6 @@ export function createEntitiesController(options: {
     }
 
     const metaCol = el('span', 'fin-entity-row-meta');
-    if (entity.apiEnriched) {
-      const apiBadge = el('span', 'fin-badge', t.limitBadgeApi);
-      apiBadge.dataset.tone = 'positive';
-      metaCol.appendChild(apiBadge);
-    }
     const hoursBadge = el(
       'span',
       'fin-badge',
@@ -714,7 +684,6 @@ export function createEntitiesController(options: {
       'fin-entity-limits-title',
       t.entitiesLimitsHeading,
     );
-    const limitsNote = el('p', 'fin-hint', t.entitiesLimitsExpandableNote);
     const limitsGrid = el('dl', 'fin-limits-grid fin-limits-grid--2col');
     const limitRows: Array<{
       label: string;
@@ -737,10 +706,6 @@ export function createEntitiesController(options: {
       const item = el('div', 'fin-limit-row');
       const dt = el('dt', 'fin-limit-dt');
       dt.appendChild(el('span', undefined, label));
-      const badgeInfo = limitBadgeInfo(field.status, locale);
-      const stBadge = el('span', 'fin-badge', badgeInfo.label);
-      if (badgeInfo.tone !== 'neutral') stBadge.dataset.tone = badgeInfo.tone;
-      dt.appendChild(stBadge);
 
       const dd = el(
         'dd',
@@ -751,7 +716,7 @@ export function createEntitiesController(options: {
       limitsGrid.appendChild(item);
     }
 
-    limitsBox.append(limitsHeading, limitsNote, limitsGrid);
+    limitsBox.append(limitsHeading, limitsGrid);
 
     const generalBox = el('div', 'fin-entity-general-box');
     generalBox.appendChild(
@@ -793,24 +758,6 @@ export function createEntitiesController(options: {
       t.entitiesFieldVerification,
       locale === 'en' ? entity.verificationEn : entity.verificationEs,
     );
-
-    const sourceWrap = el('span', 'fin-entity-source-inline');
-    const safeSrc = sanitizeExternalUrl(entity.sourceUrl);
-    if (safeSrc) {
-      const srcLink = el('a', 'fin-ext-link', entity.sourceName);
-      srcLink.href = safeSrc;
-      srcLink.target = '_blank';
-      srcLink.rel = 'noopener noreferrer';
-      sourceWrap.appendChild(srcLink);
-    } else {
-      sourceWrap.appendChild(document.createTextNode(entity.sourceName));
-    }
-    sourceWrap.appendChild(
-      document.createTextNode(
-        ` · ${formatBuenosAiresDateTime(entity.updatedAt)}`,
-      ),
-    );
-    addMeta(t.entitiesFieldSourceUpdated, sourceWrap);
 
     generalBox.appendChild(metaList);
     body.append(limitsBox, generalBox);

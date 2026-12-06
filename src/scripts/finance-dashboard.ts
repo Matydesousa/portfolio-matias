@@ -6,10 +6,7 @@ import {
   sortOfficialUsdQuotes,
 } from '../lib/finanzas/arbitrage';
 import { getNetworkDisplayLabel } from '../lib/finanzas/networks';
-import {
-  applyOfficialUsdUserOverrides,
-  discoverSubscriptionPlans,
-} from '../lib/finanzas/official-usd-rules';
+import { discoverSubscriptionPlans } from '../lib/finanzas/official-usd-rules';
 import {
   formatArs,
   formatBuenosAiresDateTime,
@@ -29,7 +26,6 @@ import type {
   MarketSnapshot,
   MarketStatus,
   OfficialUsdQuote,
-  OfficialUsdUserOverride,
 } from '../lib/finanzas/types';
 import { createEntitiesController } from './finance-entities';
 import { createHistoryController } from './finance-history';
@@ -44,7 +40,6 @@ interface UserPreferences {
   selectedBanks: string[] | null;
   selectedExchanges: string[] | null;
   enabledPlans: string[];
-  quoteOverrides: Record<string, OfficialUsdUserOverride>;
   onlyOperableNow: boolean;
   includeP2p: boolean;
   onlyProfitable: boolean;
@@ -57,7 +52,6 @@ function loadPreferences(): UserPreferences {
     selectedBanks: null,
     selectedExchanges: null,
     enabledPlans: [],
-    quoteOverrides: {},
     onlyOperableNow: true,
     includeP2p: true,
     onlyProfitable: false,
@@ -67,18 +61,6 @@ function loadPreferences(): UserPreferences {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
-    const overrides: Record<string, OfficialUsdUserOverride> = {};
-    if (
-      parsed.quoteOverrides &&
-      typeof parsed.quoteOverrides === 'object' &&
-      !Array.isArray(parsed.quoteOverrides)
-    ) {
-      for (const [k, v] of Object.entries(parsed.quoteOverrides)) {
-        if (v && typeof v === 'object' && typeof v.slug === 'string') {
-          overrides[k] = v;
-        }
-      }
-    }
     return {
       capitalArs:
         typeof parsed.capitalArs === 'number' &&
@@ -97,7 +79,6 @@ function loadPreferences(): UserPreferences {
       enabledPlans: Array.isArray(parsed.enabledPlans)
         ? parsed.enabledPlans.filter((v): v is string => typeof v === 'string')
         : defaults.enabledPlans,
-      quoteOverrides: overrides,
       onlyOperableNow:
         typeof parsed.onlyOperableNow === 'boolean'
           ? parsed.onlyOperableNow
@@ -254,24 +235,6 @@ export function initializeFinanceDashboard(): void {
   const exchangesListEl = document.getElementById('fin-exchanges-list');
   const plansListEl = document.getElementById('fin-plans-list');
   const platformsSummaryEl = document.getElementById('fin-platforms-summary');
-  const overrideEntityEl = document.getElementById(
-    'fin-override-entity',
-  ) as HTMLSelectElement | null;
-  const overrideAskEl = document.getElementById(
-    'fin-override-ask',
-  ) as HTMLInputElement | null;
-  const overrideStatusEl = document.getElementById(
-    'fin-override-status',
-  ) as HTMLSelectElement | null;
-  const overrideNoteEl = document.getElementById(
-    'fin-override-note',
-  ) as HTMLInputElement | null;
-  const overrideNormalTierEl = document.getElementById(
-    'fin-override-normal-tier',
-  ) as HTMLInputElement | null;
-  const overrideApplyBtn = document.getElementById('fin-override-apply');
-  const overridesSummaryEl = document.getElementById('fin-overrides-summary');
-  const overridesActiveEl = document.getElementById('fin-overrides-active');
   const selectAllBtn = document.getElementById('fin-platforms-all');
   const selectArBtn = document.getElementById('fin-platforms-ar');
   const selectNoneBtn = document.getElementById('fin-platforms-none');
@@ -498,15 +461,6 @@ export function initializeFinanceDashboard(): void {
     return { label: copy.confidenceUnverified, tone: 'warning' };
   }
 
-  function getEffectiveOfficialUsd(
-    current: MarketSnapshot,
-  ): OfficialUsdQuote[] {
-    return applyOfficialUsdUserOverrides(
-      current.officialUsd,
-      prefs.quoteOverrides,
-    );
-  }
-
   function setStatus(
     state: 'live' | 'loading' | 'warning' | 'error',
     label: string,
@@ -655,74 +609,6 @@ export function initializeFinanceDashboard(): void {
         );
         plansListEl.appendChild(label);
       }
-    }
-
-    if (overrideEntityEl) {
-      const prevVal = overrideEntityEl.value;
-      overrideEntityEl.replaceChildren();
-      for (const bank of current.officialUsd) {
-        const opt = document.createElement('option');
-        opt.value = bank.slug;
-        opt.textContent = `${bank.name} (${formatArs(bank.ask)})`;
-        overrideEntityEl.appendChild(opt);
-      }
-      if (prevVal && existingBanks.has(prevVal)) {
-        overrideEntityEl.value = prevVal;
-      }
-    }
-
-    renderActiveOverrides(current);
-  }
-
-  function renderActiveOverrides(current: MarketSnapshot | null) {
-    const entries = Object.values(prefs.quoteOverrides);
-    if (overridesSummaryEl) {
-      overridesSummaryEl.textContent =
-        entries.length === 0
-          ? copy.overridesSummaryCountNone
-          : isEn
-            ? `${entries.length} active override(s)`
-            : `${entries.length} corrección(es) activa(s)`;
-    }
-    if (!overridesActiveEl) return;
-    overridesActiveEl.replaceChildren();
-    for (const ov of entries) {
-      const bankName =
-        current?.officialUsd.find((b) => b.slug === ov.slug)?.name ?? ov.slug;
-      const chip = el('div', 'fin-override-pill');
-      const parts: string[] = [bankName];
-      if (typeof ov.ask === 'number' && ov.ask > 0) {
-        parts.push(formatArs(ov.ask));
-      }
-      if (ov.forcedStatus && ov.forcedStatus !== 'auto') {
-        const statusInfo = getStatusBadgeInfo(
-          ov.forcedStatus === 'temporary_closure'
-            ? 'temporary_closure'
-            : ov.forcedStatus,
-        );
-        parts.push(statusInfo.label);
-      }
-      if (ov.note) parts.push(ov.note);
-      chip.appendChild(el('span', 'fin-num', parts.join(' · ')));
-
-      const removeBtn = el(
-        'button',
-        'fin-btn fin-btn-sm',
-        copy.overrideRemoveBtn,
-      );
-      removeBtn.type = 'button';
-      removeBtn.addEventListener('click', () => {
-        delete prefs.quoteOverrides[ov.slug];
-        savePreferences(prefs);
-        if (snapshot) {
-          renderAlerts(snapshot);
-          renderMarketTables();
-          recomputeAndRender();
-          renderActiveOverrides(snapshot);
-        }
-      });
-      chip.appendChild(removeBtn);
-      overridesActiveEl.appendChild(chip);
     }
   }
 
@@ -1411,11 +1297,6 @@ export function initializeFinanceDashboard(): void {
       } else if (q.quoteTier === 'promotional') {
         nameLine.appendChild(createBadge(copy.tierPromoBadge, 'warning'));
       }
-      if (q.hasVerifiedOverride) {
-        nameLine.appendChild(
-          createBadge(copy.overrideAppliedBadge, 'positive'),
-        );
-      }
       th.appendChild(nameLine);
 
       const tdAsk = el('td', 'is-num', formatArs(q.ask));
@@ -1640,9 +1521,8 @@ export function initializeFinanceDashboard(): void {
 
   function renderMarketTables() {
     if (!snapshot) return;
-    const effectiveBanks = getEffectiveOfficialUsd(snapshot);
     renderOfficialUsdTable(
-      sortOfficialUsdQuotes(effectiveBanks, false, prefs.enabledPlans),
+      sortOfficialUsdQuotes(snapshot.officialUsd, false, prefs.enabledPlans),
     );
     renderCryptoTable(
       tableUsdtUsdEl!,
@@ -1664,9 +1544,8 @@ export function initializeFinanceDashboard(): void {
       return;
     }
 
-    const effectiveBanks = getEffectiveOfficialUsd(snapshot);
     const computed = computeArbitrageOpportunities({
-      officialUsd: effectiveBanks,
+      officialUsd: snapshot.officialUsd,
       usdtUsd: snapshot.usdtUsd,
       usdtArs: snapshot.usdtArs,
       usdtFees: snapshot.usdtFees,
@@ -1908,35 +1787,6 @@ export function initializeFinanceDashboard(): void {
     if (snapshot) buildPlatformSelectors(snapshot);
     entitiesController.syncSelectedPlatforms([], []);
     recomputeAndRender();
-  });
-
-  overrideApplyBtn?.addEventListener('click', () => {
-    const slug = overrideEntityEl?.value;
-    if (!slug) return;
-    const rawAsk = overrideAskEl?.value?.trim() ?? '';
-    const parsedAsk = rawAsk ? parseArgentineNumber(rawAsk) : null;
-    const forcedStatus = (overrideStatusEl?.value ??
-      'auto') as OfficialUsdUserOverride['forcedStatus'];
-    const note = overrideNoteEl?.value?.trim() || undefined;
-    const treatAsNormal = Boolean(overrideNormalTierEl?.checked);
-
-    prefs.quoteOverrides[slug] = {
-      slug,
-      ask: parsedAsk,
-      forcedStatus,
-      treatAsNormal,
-      note,
-      updatedAt: new Date().toISOString(),
-    };
-    savePreferences(prefs);
-    if (overrideAskEl) overrideAskEl.value = '';
-    if (overrideNoteEl) overrideNoteEl.value = '';
-    if (snapshot) {
-      renderAlerts(snapshot);
-      renderActiveOverrides(snapshot);
-      renderMarketTables();
-      recomputeAndRender();
-    }
   });
 
   backToBestBtn?.addEventListener('click', () => {

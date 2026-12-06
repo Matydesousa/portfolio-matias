@@ -220,65 +220,6 @@ const t = getFinanzasCopy(locale);
             </fieldset>
           </div>
         </details>
-
-        <details class="fin-platforms-details fin-overrides-details">
-          <summary>
-            <span>{t.overridesSummaryTitle}</span>
-            <span id="fin-overrides-summary" class="fin-platforms-count">
-              {t.overridesSummaryCountNone}
-            </span>
-          </summary>
-          <div class="fin-platforms-body">
-            <div class="fin-override-form">
-              <div class="fin-filter-field">
-                <label for="fin-override-entity">{t.overrideEntityLabel}</label>
-                <select id="fin-override-entity"></select>
-              </div>
-              <div class="fin-filter-field">
-                <label for="fin-override-ask">{t.overrideAskLabel}</label>
-                <input
-                  id="fin-override-ask"
-                  type="text"
-                  inputmode="decimal"
-                  placeholder={t.overrideAskPlaceholder}
-                />
-              </div>
-              <div class="fin-filter-field">
-                <label for="fin-override-status">{t.overrideStatusLabel}</label>
-                <select id="fin-override-status">
-                  <option value="auto">{t.overrideStatusAuto}</option>
-                  <option value="closed">{t.overrideStatusClosed}</option>
-                  <option value="temporary_closure">
-                    {t.overrideStatusTempClosed}
-                  </option>
-                  <option value="open">{t.overrideStatusOpen}</option>
-                </select>
-              </div>
-              <div class="fin-filter-field">
-                <label for="fin-override-note">{t.overrideNoteLabel}</label>
-                <input
-                  id="fin-override-note"
-                  type="text"
-                  placeholder={t.overrideNotePlaceholder}
-                />
-              </div>
-            </div>
-            <div class="fin-override-actions">
-              <label class="fin-checkbox-line">
-                <input id="fin-override-normal-tier" type="checkbox" checked />
-                <span>{t.overrideNormalTierLabel}</span>
-              </label>
-              <button
-                id="fin-override-apply"
-                type="button"
-                class="fin-btn fin-btn-sm fin-btn-primary"
-              >
-                {t.overrideApplyBtn}
-              </button>
-            </div>
-            <div id="fin-overrides-active" class="fin-overrides-list"></div>
-          </div>
-        </details>
       </section>
 
       <section class="fin-card fin-best-card" aria-labelledby="fin-best-title">
@@ -426,33 +367,19 @@ const t = getFinanzasCopy(locale);
 
       <section class="fin-card" aria-labelledby="fin-entities-title">
         <div class="fin-section-head">
-          <div>
-            <h2 id="fin-entities-title">{t.entitiesTitle}</h2>
-            <p class="fin-section-meta" style="margin-top: 4px;">
-              {t.entitiesSubtitle}
-            </p>
-          </div>
-          <div class="fin-actions-row">
-            <span id="fin-entities-sync" class="fin-badge" data-tone="accent">
-              {t.entitiesSyncLabel}
-            </span>
-            <button
-              id="fin-entities-refresh"
-              type="button"
-              class="fin-btn fin-btn-sm"
-            >
-              {t.entitiesRefreshBtn}
-            </button>
-          </div>
+          <h2 id="fin-entities-title">{t.entitiesTitle}</h2>
+          <button
+            id="fin-entities-refresh"
+            type="button"
+            class="fin-btn fin-btn-sm"
+          >
+            {t.entitiesRefreshBtn}
+          </button>
         </div>
 
-        <div
-          id="fin-entities-alerts"
-          class="fin-alerts"
-          style="margin-top: 14px;"
-        ></div>
+        <div id="fin-entities-alerts" class="fin-alerts"></div>
 
-        <div class="fin-entities-filters" style="margin-top: 16px;">
+        <div class="fin-entities-filters" style="margin-top: 14px;">
           <div class="fin-filter-field fin-filter-search">
             <label for="fin-ent-search">{t.entitiesSearchLabel}</label>
             <input
@@ -520,15 +447,7 @@ const t = getFinanzasCopy(locale);
         aria-labelledby="fin-hot-title"
       >
         <div class="fin-section-head">
-          <div>
-            <h2 id="fin-hot-title">{t.hotTitle}</h2>
-            <p class="fin-section-meta" style="margin-top: 4px;">
-              {t.hotSubtitle}
-            </p>
-          </div>
-          <span id="fin-hot-meta" class="fin-badge" data-tone="accent">
-            {t.hotTop10}
-          </span>
+          <h2 id="fin-hot-title">{t.hotTitle}</h2>
         </div>
 
         <div class="fin-hot-controls">
@@ -594,10 +513,6 @@ const t = getFinanzasCopy(locale);
             <div class="fin-skeleton" aria-hidden="true"></div>
           </li>
         </ol>
-
-        <p class="fin-hint" style="margin-top: 14px;">
-          {t.hotMethodologyNote}
-        </p>
       </section>
 
       <section
@@ -606,12 +521,7 @@ const t = getFinanzasCopy(locale);
         aria-labelledby="fin-normative-title"
       >
         <div class="fin-section-head">
-          <div>
-            <h2 id="fin-normative-title">{t.normativeTitle}</h2>
-            <p class="fin-section-meta" style="margin-top: 4px;">
-              {t.normativeSubtitle}
-            </p>
-          </div>
+          <h2 id="fin-normative-title">{t.normativeTitle}</h2>
           <span id="fin-uva-badge" class="fin-badge" data-tone="accent">
             {t.normativeUvaLabel} —
           </span>
@@ -688,9 +598,11 @@ const t = getFinanzasCopy(locale);
         <div class="fin-section-head">
           <div>
             <h2 id="fin-history-title">{t.historyTitle}</h2>
-            <p class="fin-section-meta" style="margin-top: 4px;">
-              {t.historySubtitle}
-            </p>
+            <p
+              id="fin-history-meta"
+              class="fin-section-meta fin-num"
+              style="margin-top: 4px;"
+            ></p>
           </div>
           <div class="fin-stats-toolbar">
             <div class="fin-presets" role="group" aria-label={t.statsP2pLabel}>
@@ -721,11 +633,7 @@ const t = getFinanzasCopy(locale);
           </div>
         </div>
 
-        <div
-          id="fin-history-alerts"
-          class="fin-alerts"
-          style="margin-top: 14px;"
-        ></div>
+        <div id="fin-history-alerts" class="fin-alerts"></div>
       </section>
 
       <div class="fin-stats-group">
@@ -755,12 +663,7 @@ const t = getFinanzasCopy(locale);
 
           <section class="fin-card" aria-labelledby="fin-ret-forecast-title">
             <div class="fin-section-head">
-              <div class="fin-stats-title-stack">
-                <h2 id="fin-ret-forecast-title">{t.statsChart3Title}</h2>
-                <span class="fin-badge" data-tone="accent">
-                  {t.statsForecastBadge}
-                </span>
-              </div>
+              <h2 id="fin-ret-forecast-title">{t.statsChart3Title}</h2>
               <div
                 id="fin-meta-ret-forecast"
                 class="fin-chart-summary-pills"

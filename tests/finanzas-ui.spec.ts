@@ -915,9 +915,12 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(brubankRow).toContainText(
     'Referencia anual base US$ 100.000 (ampliable)',
   );
-  await expect(brubankRow).toContainText('ampliable según cuenta/KYC');
   await expect(brubankRow).toContainText('Sitio oficial: Brubank');
+  await expect(brubankRow).not.toContainText('ampliable según cuenta/KYC');
+  await expect(brubankRow).not.toContainText('API oficial');
   await expect(brubankRow).not.toContainText('Semanal');
+  await expect(page.locator('#fin-entities-sync')).toHaveCount(0);
+  await expect(page.locator('#fin-hot-meta')).toHaveCount(0);
   await brubankSummary.click();
   await expect(brubankRow).not.toHaveAttribute('open', '');
 
@@ -1015,12 +1018,9 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   // Cambiar a Estadísticas: 6 gráficos (3 de rendimiento min/prom/max + 3 de precios con toggle 24h/30d)
   await page.locator('.site-header [data-fin-section="historico"]').click();
   await expect(page.locator('#section-historico')).toBeVisible();
-  await expect(page.locator('#fin-history-alerts')).toContainText(
-    '16 muestra(s)',
-  );
-  await expect(page.locator('#fin-history-alerts')).toContainText(
-    '3/30 día(s)',
-  );
+  await expect(page.locator('#fin-history-alerts')).toBeEmpty();
+  await expect(page.locator('#fin-history-meta')).toContainText('16 muestras');
+  await expect(page.locator('#fin-history-meta')).toContainText('3/30 días');
 
   for (const selector of [
     '#fin-chart-ret-24h svg',
@@ -1311,7 +1311,7 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
   }
 });
 
-test('auditoría Dólar Oficial en UI: exclusión de Plan Ultra, mantenimiento Ualá y corrección verificada a $ 1.670', async ({
+test('auditoría Dólar Oficial en UI: exclusión de Plan Ultra, mantenimiento Ualá y sin panel de correcciones', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1478,16 +1478,8 @@ test('auditoría Dólar Oficial en UI: exclusión de Plan Ultra, mantenimiento U
   await expect(bestCard).toContainText('Brubank (Plan Ultra)');
   await expect(bestCard).toContainText('1.645,00');
 
-  // Al aplicar una corrección verificada de $ 1.670 como cuenta normal, Reba ($ 1.650) vuelve a ganar y tabla muestra $ 1.670 Corregido
-  await page.locator('.fin-overrides-details summary').click();
-  await page.locator('#fin-override-entity').selectOption('brubank-ultra');
-  await page.locator('#fin-override-ask').fill('1670');
-  await page.locator('#fin-override-note').fill('Cotización normal en app');
-  await page.locator('#fin-override-apply').click();
-
-  await expect(tableOficial).toContainText('1.670,00');
-  await expect(tableOficial).toContainText('Corregido');
-  await expect(bestCard).toContainText('Reba');
+  // El panel manual de correcciones de dólar oficial fue eliminado
+  await expect(page.locator('.fin-overrides-details')).toHaveCount(0);
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
