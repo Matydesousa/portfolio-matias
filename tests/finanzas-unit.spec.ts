@@ -4,6 +4,7 @@ import {
   bucketVolumeUsdt,
   computeArbitrageOpportunities,
   evaluateBuenosAiresMarketStatus,
+  evaluateSingleArbitrageRoute,
   resolveCryptoTransfer,
   sortCryptoQuotes,
   sortOfficialUsdQuotes,
@@ -1582,4 +1583,99 @@ test('auditoría Dólar Oficial: Brubank Ultra/02:46 ART, Ualá mantenimiento 02
   expect(overridden[0].quoteTier).toBe('normal');
   expect(overridden[0].hasVerifiedOverride).toBe(true);
   expect(overridden[0].availabilityConfidence).toBe('confirmed');
+});
+
+test('vueltas y simulador manual: 1 ruta única por combinación de entidades y cálculo manual por entidad/red', () => {
+  const bankA = makeBank({ slug: 'brubank', name: 'Brubank', ask: 1620 });
+  const bankBClosed = makeBank({
+    slug: 'bna',
+    name: 'Banco Nación',
+    ask: 1600,
+    is24x7: false,
+    marketStatus: 'closed',
+  });
+  const fiwindUsd = makeCrypto({
+    slug: 'fiwind',
+    name: 'Fiwind',
+    totalAsk: 1.045,
+  });
+  const satoshiArs = makeCrypto({
+    slug: 'satoshitango',
+    name: 'SatoshiTango',
+    totalBid: 1740,
+  });
+  const letsbitArs = makeCrypto({
+    slug: 'letsbit',
+    name: "Let'sBit",
+    totalBid: 1745,
+  });
+
+  const fees: UsdtFeesMap = {
+    fiwind: {
+      TON: {
+        withdraw: 0,
+        time: 1796545010,
+        verified: true,
+        requiresMemo: true,
+      },
+      POLYGON: { withdraw: 0.5, time: 1796545010, verified: true },
+      BSC: { withdraw: 0.5, time: 1796545010, verified: true },
+      TRON: { withdraw: 3, time: 1796545010, verified: true },
+    },
+    satoshitango: {
+      TON: {
+        withdraw: 0.1,
+        time: 1796545010,
+        verified: true,
+        requiresMemo: true,
+      },
+      POLYGON: { withdraw: 0, time: 1796545010, verified: true },
+      BSC: { withdraw: 0, time: 1796545010, verified: true },
+      TRON: { withdraw: 8, time: 1796545010, verified: true },
+    },
+    letsbit: {
+      AVALANCHE: { withdraw: 0.01, time: 1796545010, verified: true },
+    },
+  };
+
+  // Incluso pasando un slug duplicado en la entrada, computeArbitrageOpportunities devuelve estrictamente 1 ruta única por combinación de entidades
+  const routes = computeArbitrageOpportunities({
+    officialUsd: [bankA, bankA],
+    usdtUsd: [fiwindUsd],
+    usdtArs: [satoshiArs],
+    usdtFees: fees,
+    options: { capitalArs: 1_000_000, onlyOperableNow: true },
+  });
+  expect(routes).toHaveLength(1);
+  expect(routes[0].transferNetwork).toBe('TON');
+  expect(routes[0].availableNetworks).toHaveLength(4);
+
+  // evaluateSingleArbitrageRoute evalúa cualquier selección manual (incluso banco cerrado y red alternativa)
+  const manualClosedViaPoly = evaluateSingleArbitrageRoute({
+    bank: bankBClosed,
+    buyUsdt: fiwindUsd,
+    sellUsdt: satoshiArs,
+    usdtFees: fees,
+    capitalArs: 2_000_000,
+    preferredNetwork: 'POLYGON',
+  });
+  expect(manualClosedViaPoly.capitalArs).toBe(2_000_000);
+  expect(manualClosedViaPoly.transferNetwork).toBe('POLYGON');
+  expect(manualClosedViaPoly.withdrawFeeUsdt).toBe(0.5);
+  expect(manualClosedViaPoly.isOperable).toBe(false);
+  expect(manualClosedViaPoly.hasClosedMarket).toBe(true);
+
+  // Combinación manual sin red en común devuelve cryptoTransferType = 'incompatible' y advertencia clara
+  const incompatibleManual = evaluateSingleArbitrageRoute({
+    bank: bankA,
+    buyUsdt: fiwindUsd,
+    sellUsdt: letsbitArs,
+    usdtFees: fees,
+    capitalArs: 1_000_000,
+  });
+  expect(incompatibleManual.cryptoTransferType).toBe('incompatible');
+  expect(incompatibleManual.isOperable).toBe(false);
+  expect(
+    incompatibleManual.warnings.some((w) => w.includes('Sin red USDT común')),
+  ).toBe(true);
 });

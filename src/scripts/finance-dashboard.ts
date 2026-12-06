@@ -2,6 +2,7 @@ import { documentLocale } from '../i18n/ui';
 import {
   applyNetworkOverrideToOpportunity,
   computeArbitrageOpportunities,
+  evaluateSingleArbitrageRoute,
   sortCryptoQuotes,
   sortOfficialUsdQuotes,
 } from '../lib/finanzas/arbitrage';
@@ -286,6 +287,26 @@ export function initializeFinanceDashboard(): void {
   const tableUsdtUsdEl = document.getElementById('fin-table-usdt-usd');
   const tableUsdtArsEl = document.getElementById('fin-table-usdt-ars');
 
+  const manualLoadBestBtn = document.getElementById(
+    'fin-manual-load-best',
+  ) as HTMLButtonElement | null;
+  const manualCapitalEl = document.getElementById(
+    'fin-manual-capital',
+  ) as HTMLInputElement | null;
+  const manualBankEl = document.getElementById(
+    'fin-manual-bank',
+  ) as HTMLSelectElement | null;
+  const manualBuyEl = document.getElementById(
+    'fin-manual-buy',
+  ) as HTMLSelectElement | null;
+  const manualNetworkEl = document.getElementById(
+    'fin-manual-network',
+  ) as HTMLSelectElement | null;
+  const manualSellEl = document.getElementById(
+    'fin-manual-sell',
+  ) as HTMLSelectElement | null;
+  const manualResultEl = document.getElementById('fin-manual-result');
+
   const bestPriceBtn = document.getElementById(
     'fin-markets-best-price',
   ) as HTMLButtonElement | null;
@@ -323,6 +344,12 @@ export function initializeFinanceDashboard(): void {
   let opportunities: ArbitrageOpportunity[] = [];
   let selectedOpportunityId: string | null = null;
   const selectedNetworkByOppId = new Map<string, string>();
+  let manualBankSlug: string | null = null;
+  let manualBuySlug: string | null = null;
+  let manualSellSlug: string | null = null;
+  let manualNetworkId: string | null = null;
+  let manualCapitalArs = prefs.capitalArs;
+  let manualCustomCapital = false;
   let activeSection: FinanzasSection = 'mercado';
   let sortMarketsByBestPrice = false;
   let isLoading = false;
@@ -380,6 +407,9 @@ export function initializeFinanceDashboard(): void {
   capitalInput.value = new Intl.NumberFormat('es-AR', {
     maximumFractionDigits: 2,
   }).format(prefs.capitalArs);
+  if (manualCapitalEl) {
+    manualCapitalEl.value = capitalInput.value;
+  }
   filterOperable.checked = prefs.onlyOperableNow;
   filterP2p.checked = prefs.includeP2p;
   filterProfitable.checked = prefs.onlyProfitable;
@@ -810,6 +840,341 @@ export function initializeFinanceDashboard(): void {
     recomputeAndRender();
   }
 
+  function renderRouteDetailCard(
+    container: HTMLElement,
+    opp: ArbitrageOpportunity,
+    onSelectNetwork: (networkId: string) => void,
+  ) {
+    container.replaceChildren();
+
+    const kpis = el('div', 'fin-kpis');
+
+    const kpiProfit = el('div', 'fin-kpi');
+    kpiProfit.dataset.tone =
+      opp.netProfitArs > 0
+        ? 'positive'
+        : opp.netProfitArs < 0
+          ? 'negative'
+          : 'neutral';
+    kpiProfit.append(
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn ? 'Estimated net profit' : 'Ganancia neta estimada',
+      ),
+      el('strong', 'fin-kpi-value', formatSignedArs(opp.netProfitArs)),
+      el(
+        'span',
+        'fin-kpi-sub',
+        `${isEn ? 'Return' : 'Rentabilidad'}: ${formatPct(opp.profitPct)}`,
+      ),
+    );
+
+    const kpiFinal = el('div', 'fin-kpi');
+    kpiFinal.append(
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn ? 'Estimated final ARS' : 'Capital final estimado',
+      ),
+      el('strong', 'fin-kpi-value', formatArs(opp.finalArs)),
+      el(
+        'span',
+        'fin-kpi-sub',
+        `${isEn ? 'Initial capital' : 'Capital inicial'}: ${formatArs(opp.capitalArs)}`,
+      ),
+    );
+
+    const kpiVolume = el('div', 'fin-kpi');
+    kpiVolume.append(
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn ? 'Intermediate conversion' : 'Conversión intermedia',
+      ),
+      el('strong', 'fin-kpi-value', formatUsdt(opp.usdtNet, 2)),
+      el(
+        'span',
+        'fin-kpi-sub',
+        `${isEn ? 'USD acquired' : 'USD adquiridos'}: ${formatUsd(opp.usdAcquired, 2)}`,
+      ),
+    );
+
+    const kpiCosts = el('div', 'fin-kpi');
+    kpiCosts.append(
+      el(
+        'span',
+        'fin-kpi-label',
+        isEn
+          ? 'Additional costs (transfer)'
+          : 'Costos adicionales (transferencia)',
+      ),
+      el('strong', 'fin-kpi-value', formatArs(opp.additionalCostsArs)),
+      el(
+        'span',
+        'fin-kpi-sub',
+        opp.cryptoTransferType === 'onchain'
+          ? `${formatUsdt(opp.totalTransferFeeUsdt, 2)} · ${formatPct(opp.transferFeePctOfCapital, false)} ${copy.networksCapitalPctLabel} · ${getNetworkDisplayLabel(opp.transferNetwork ?? '')}${
+              opp.isTransferBonified
+                ? ` (${copy.networksBonifiedBadge})`
+                : !opp.isTransferVerified
+                  ? ` (${copy.networksUnverifiedBadge})`
+                  : ''
+            }`
+          : isEn
+            ? `Trading included in totalAsk/totalBid (~${formatArs(opp.includedTradingFeesEstArs)})`
+            : `Trading ya incluido en totalAsk/totalBid (~${formatArs(opp.includedTradingFeesEstArs)})`,
+      ),
+    );
+
+    kpis.append(kpiProfit, kpiFinal, kpiVolume, kpiCosts);
+
+    const route = el('div', 'fin-route');
+
+    const step1 = el('article', 'fin-step');
+    const step1Title = el('div', 'fin-step-title');
+    const step1Badges = el('span', 'fin-step-badges');
+    const step1Status = getStatusBadgeInfo(opp.bank.marketStatus);
+    step1Badges.appendChild(
+      createBadge(
+        opp.bank.marketStatus === 'open'
+          ? opp.bank.hoursLabel
+          : step1Status.label,
+        step1Status.tone,
+      ),
+    );
+    if (opp.bank.quoteTier === 'subscription') {
+      step1Badges.appendChild(
+        createBadge(
+          (isEn ? opp.bank.tierLabelEn : opp.bank.tierLabelEs) ??
+            copy.tierSubBadge,
+          'accent',
+        ),
+      );
+    } else if (opp.bank.quoteTier === 'promotional') {
+      step1Badges.appendChild(createBadge(copy.tierPromoBadge, 'warning'));
+    }
+    if (opp.bank.availabilityConfidence) {
+      const confInfo = getConfidenceBadgeInfo(opp.bank.availabilityConfidence);
+      step1Badges.appendChild(createBadge(confInfo.label, confInfo.tone));
+    }
+    step1Title.append(
+      createPlatformLink(opp.bank.name, opp.bank.url),
+      step1Badges,
+    );
+    step1.append(
+      el(
+        'span',
+        'fin-step-eyebrow',
+        isEn ? '1 · ARS → Official USD' : '1 · ARS → USD Oficial',
+      ),
+      step1Title,
+      el(
+        'span',
+        'fin-step-detail',
+        `${isEn ? 'Buy USD (ask)' : 'Compra USD (ask)'}: ${formatArs(opp.bank.ask)}`,
+      ),
+      ...(opp.bank.verificationSource
+        ? [
+            el(
+              'span',
+              'fin-quote-meta-sub',
+              `${copy.verificationPrefix}${
+                opp.bank.verifiedAt ? ` ${opp.bank.verifiedAt}` : ''
+              } · ${opp.bank.verificationSource}`,
+            ),
+          ]
+        : []),
+      el('span', 'fin-step-output', formatUsd(opp.usdAcquired, 2)),
+    );
+
+    const conn1 = el('div', 'fin-connector');
+    conn1.append(
+      el('span', 'fin-connector-arrow', '→'),
+      el('span', undefined, describeUsdDeposit(opp, isEn)),
+    );
+
+    const step2 = el('article', 'fin-step');
+    const step2Title = el('div', 'fin-step-title');
+    step2Title.append(
+      createPlatformLink(opp.buyUsdt.name, opp.buyUsdt.url),
+      createBadge(
+        opp.buyUsdt.isStale
+          ? isEn
+            ? 'Stale'
+            : 'Desactualizada'
+          : isEn
+            ? 'Fresh'
+            : 'Vigente',
+        opp.buyUsdt.isStale ? 'warning' : 'accent',
+      ),
+    );
+    step2.append(
+      el('span', 'fin-step-eyebrow', '2 · USD → USDT'),
+      step2Title,
+      el(
+        'span',
+        'fin-step-detail',
+        `totalAsk: US$ ${opp.buyUsdt.totalAsk.toFixed(4)} / USDT`,
+      ),
+      el('span', 'fin-step-output', formatUsdt(opp.usdtAcquiredGross, 2)),
+    );
+
+    const conn2 = el('div', 'fin-connector');
+    conn2.append(
+      el('span', 'fin-connector-arrow', '→'),
+      el('span', undefined, describeCryptoTransfer(opp, isEn)),
+    );
+
+    const step3 = el('article', 'fin-step');
+    const step3Title = el('div', 'fin-step-title');
+    step3Title.append(
+      createPlatformLink(opp.sellUsdt.name, opp.sellUsdt.url),
+      createBadge(
+        opp.sellUsdt.arsWithdrawMethod === 'p2p' ? 'P2P' : 'CVU/CBU',
+        opp.sellUsdt.arsWithdrawMethod === 'p2p' ? 'warning' : 'positive',
+      ),
+    );
+    step3.append(
+      el('span', 'fin-step-eyebrow', '3 · USDT → ARS'),
+      step3Title,
+      el(
+        'span',
+        'fin-step-detail',
+        `totalBid: ${formatArs(opp.sellUsdt.totalBid)} / USDT`,
+      ),
+      el('span', 'fin-step-output', formatArs(opp.finalArs)),
+    );
+
+    route.append(step1, conn1, step2, conn2, step3);
+    container.append(kpis, route);
+
+    if (
+      opp.cryptoTransferType === 'onchain' &&
+      opp.availableNetworks.length > 0
+    ) {
+      const panel = el('section', 'fin-networks-panel');
+      panel.setAttribute('aria-label', copy.networksPanelTitle);
+
+      const panelHead = el('div', 'fin-networks-head');
+      panelHead.appendChild(
+        el('h3', 'fin-networks-title', copy.networksPanelTitle),
+      );
+
+      const feesTs =
+        opp.transferFeeUpdatedAt ?? snapshot?.sources.fees.updatedAt ?? null;
+      if (feesTs) {
+        panelHead.appendChild(
+          el(
+            'span',
+            'fin-networks-updated fin-num',
+            `${copy.networksFeesUpdatedPrefix} ${formatBuenosAiresDateTime(feesTs)}`,
+          ),
+        );
+      }
+
+      const grid = el('div', 'fin-networks-grid');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', copy.networksPanelTitle);
+
+      opp.availableNetworks.forEach((netOpt, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fin-network-option';
+        btn.dataset.networkId = netOpt.network;
+        const isSelected = opp.transferNetwork === netOpt.network;
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+        const topRow = el('div', 'fin-network-option-top');
+        topRow.appendChild(el('span', 'fin-network-name', netOpt.label));
+
+        const badges = el('span', 'fin-network-badges');
+        if (netOpt.isBonified) {
+          badges.appendChild(
+            createBadge(copy.networksBonifiedBadge, 'positive'),
+          );
+        }
+        if (index === 0 && netOpt.verified && netOpt.meetsMinimums) {
+          badges.appendChild(createBadge(copy.networksCheapestBadge, 'accent'));
+        }
+        if (netOpt.requiresMemo) {
+          badges.appendChild(createBadge(copy.networksMemoBadge, 'warning'));
+        }
+        if (!netOpt.verified) {
+          badges.appendChild(
+            createBadge(copy.networksUnverifiedBadge, 'warning'),
+          );
+        }
+        if (!netOpt.meetsMinimums) {
+          badges.appendChild(
+            createBadge(copy.networksBelowMinBadge, 'negative'),
+          );
+        }
+        topRow.appendChild(badges);
+
+        const costText =
+          netOpt.withdrawFeeUsdt === null
+            ? copy.networksUnverifiedBadge
+            : `${formatUsdt(netOpt.totalFeeUsdt, 2)} · ${formatArs(netOpt.feeArs)} · ${formatPct(netOpt.feeCapitalPct, false)} ${copy.networksCapitalPctLabel}`;
+        const costRow = el('div', 'fin-network-option-cost fin-num', costText);
+
+        btn.append(topRow, costRow);
+
+        const subParts: string[] = [];
+        if (netOpt.depositFeeUsdt > 0 && netOpt.withdrawFeeUsdt !== null) {
+          subParts.push(
+            `${copy.networksWithdrawLabel} ${formatUsdt(netOpt.withdrawFeeUsdt, 2)} + ${copy.networksDepositLabel} ${formatUsdt(netOpt.depositFeeUsdt, 2)}`,
+          );
+        }
+        if (netOpt.minWithdrawUsdt !== null || netOpt.minDepositUsdt !== null) {
+          const wMin =
+            netOpt.minWithdrawUsdt !== null
+              ? formatUsdt(netOpt.minWithdrawUsdt, 2)
+              : '—';
+          const dMin =
+            netOpt.minDepositUsdt !== null
+              ? formatUsdt(netOpt.minDepositUsdt, 2)
+              : '—';
+          subParts.push(`${copy.networksMinLabel} ${wMin} / ${dMin}`);
+        }
+        if (subParts.length > 0) {
+          btn.appendChild(
+            el('div', 'fin-network-option-sub fin-num', subParts.join(' · ')),
+          );
+        }
+
+        btn.addEventListener('click', () => {
+          onSelectNetwork(netOpt.network);
+        });
+
+        grid.appendChild(btn);
+      });
+
+      panel.append(panelHead, grid);
+
+      if (opp.transferRequiresMemo) {
+        const memoText = isEn
+          ? (opp.transferMemoNoteEn ??
+            `${getNetworkDisplayLabel(opp.transferNetwork ?? '')} requires a MEMO/tag on custodial transfers.`)
+          : (opp.transferMemoNoteEs ??
+            `La red ${getNetworkDisplayLabel(opp.transferNetwork ?? '')} requiere MEMO/comentario obligatorio en plataformas custodiales.`);
+        const memoBox = el('div', 'fin-memo-notice', memoText);
+        memoBox.setAttribute('role', 'note');
+        panel.appendChild(memoBox);
+      }
+
+      container.appendChild(panel);
+    }
+
+    if (opp.warnings.length > 0) {
+      const warningsRow = el('div', 'fin-warnings-row');
+      for (const warn of opp.warnings) {
+        warningsRow.appendChild(createBadge(warn, 'warning'));
+      }
+      container.appendChild(warningsRow);
+    }
+  }
+
   function renderBestOpportunity() {
     bestContainer!.replaceChildren();
 
@@ -873,335 +1238,10 @@ export function initializeFinanceDashboard(): void {
           : copy.bestSubManual;
     }
 
-    const kpis = el('div', 'fin-kpis');
-
-    const kpiProfit = el('div', 'fin-kpi');
-    kpiProfit.dataset.tone =
-      activeOpp.netProfitArs > 0
-        ? 'positive'
-        : activeOpp.netProfitArs < 0
-          ? 'negative'
-          : 'neutral';
-    kpiProfit.append(
-      el(
-        'span',
-        'fin-kpi-label',
-        isEn ? 'Estimated net profit' : 'Ganancia neta estimada',
-      ),
-      el('strong', 'fin-kpi-value', formatSignedArs(activeOpp.netProfitArs)),
-      el(
-        'span',
-        'fin-kpi-sub',
-        `${isEn ? 'Return' : 'Rentabilidad'}: ${formatPct(activeOpp.profitPct)}`,
-      ),
-    );
-
-    const kpiFinal = el('div', 'fin-kpi');
-    kpiFinal.append(
-      el(
-        'span',
-        'fin-kpi-label',
-        isEn ? 'Estimated final ARS' : 'Capital final estimado',
-      ),
-      el('strong', 'fin-kpi-value', formatArs(activeOpp.finalArs)),
-      el(
-        'span',
-        'fin-kpi-sub',
-        `${isEn ? 'Initial capital' : 'Capital inicial'}: ${formatArs(activeOpp.capitalArs)}`,
-      ),
-    );
-
-    const kpiVolume = el('div', 'fin-kpi');
-    kpiVolume.append(
-      el(
-        'span',
-        'fin-kpi-label',
-        isEn ? 'Intermediate conversion' : 'Conversión intermedia',
-      ),
-      el('strong', 'fin-kpi-value', formatUsdt(activeOpp.usdtNet, 2)),
-      el(
-        'span',
-        'fin-kpi-sub',
-        `${isEn ? 'USD acquired' : 'USD adquiridos'}: ${formatUsd(activeOpp.usdAcquired, 2)}`,
-      ),
-    );
-
-    const kpiCosts = el('div', 'fin-kpi');
-    kpiCosts.append(
-      el(
-        'span',
-        'fin-kpi-label',
-        isEn
-          ? 'Additional costs (transfer)'
-          : 'Costos adicionales (transferencia)',
-      ),
-      el('strong', 'fin-kpi-value', formatArs(activeOpp.additionalCostsArs)),
-      el(
-        'span',
-        'fin-kpi-sub',
-        activeOpp.cryptoTransferType === 'onchain'
-          ? `${formatUsdt(activeOpp.totalTransferFeeUsdt, 2)} · ${formatPct(activeOpp.transferFeePctOfCapital, false)} ${copy.networksCapitalPctLabel} · ${getNetworkDisplayLabel(activeOpp.transferNetwork ?? '')}${
-              activeOpp.isTransferBonified
-                ? ` (${copy.networksBonifiedBadge})`
-                : !activeOpp.isTransferVerified
-                  ? ` (${copy.networksUnverifiedBadge})`
-                  : ''
-            }`
-          : isEn
-            ? `Trading included in totalAsk/totalBid (~${formatArs(activeOpp.includedTradingFeesEstArs)})`
-            : `Trading ya incluido en totalAsk/totalBid (~${formatArs(activeOpp.includedTradingFeesEstArs)})`,
-      ),
-    );
-
-    kpis.append(kpiProfit, kpiFinal, kpiVolume, kpiCosts);
-
-    const route = el('div', 'fin-route');
-
-    const step1 = el('article', 'fin-step');
-    const step1Title = el('div', 'fin-step-title');
-    const step1Badges = el('span', 'fin-step-badges');
-    const step1Status = getStatusBadgeInfo(activeOpp.bank.marketStatus);
-    step1Badges.appendChild(
-      createBadge(
-        activeOpp.bank.marketStatus === 'open'
-          ? activeOpp.bank.hoursLabel
-          : step1Status.label,
-        step1Status.tone,
-      ),
-    );
-    if (activeOpp.bank.quoteTier === 'subscription') {
-      step1Badges.appendChild(
-        createBadge(
-          (isEn ? activeOpp.bank.tierLabelEn : activeOpp.bank.tierLabelEs) ??
-            copy.tierSubBadge,
-          'accent',
-        ),
-      );
-    } else if (activeOpp.bank.quoteTier === 'promotional') {
-      step1Badges.appendChild(createBadge(copy.tierPromoBadge, 'warning'));
-    }
-    if (activeOpp.bank.availabilityConfidence) {
-      const confInfo = getConfidenceBadgeInfo(
-        activeOpp.bank.availabilityConfidence,
-      );
-      step1Badges.appendChild(createBadge(confInfo.label, confInfo.tone));
-    }
-    step1Title.append(
-      createPlatformLink(activeOpp.bank.name, activeOpp.bank.url),
-      step1Badges,
-    );
-    step1.append(
-      el(
-        'span',
-        'fin-step-eyebrow',
-        isEn ? '1 · ARS → Official USD' : '1 · ARS → USD Oficial',
-      ),
-      step1Title,
-      el(
-        'span',
-        'fin-step-detail',
-        `${isEn ? 'Buy USD (ask)' : 'Compra USD (ask)'}: ${formatArs(activeOpp.bank.ask)}`,
-      ),
-      ...(activeOpp.bank.verificationSource
-        ? [
-            el(
-              'span',
-              'fin-quote-meta-sub',
-              `${copy.verificationPrefix}${
-                activeOpp.bank.verifiedAt ? ` ${activeOpp.bank.verifiedAt}` : ''
-              } · ${activeOpp.bank.verificationSource}`,
-            ),
-          ]
-        : []),
-      el('span', 'fin-step-output', formatUsd(activeOpp.usdAcquired, 2)),
-    );
-
-    const conn1 = el('div', 'fin-connector');
-    conn1.append(
-      el('span', 'fin-connector-arrow', '→'),
-      el('span', undefined, describeUsdDeposit(activeOpp, isEn)),
-    );
-
-    const step2 = el('article', 'fin-step');
-    const step2Title = el('div', 'fin-step-title');
-    step2Title.append(
-      createPlatformLink(activeOpp.buyUsdt.name, activeOpp.buyUsdt.url),
-      createBadge(
-        activeOpp.buyUsdt.isStale
-          ? isEn
-            ? 'Stale'
-            : 'Desactualizada'
-          : isEn
-            ? 'Fresh'
-            : 'Vigente',
-        activeOpp.buyUsdt.isStale ? 'warning' : 'accent',
-      ),
-    );
-    step2.append(
-      el('span', 'fin-step-eyebrow', '2 · USD → USDT'),
-      step2Title,
-      el(
-        'span',
-        'fin-step-detail',
-        `totalAsk: US$ ${activeOpp.buyUsdt.totalAsk.toFixed(4)} / USDT`,
-      ),
-      el('span', 'fin-step-output', formatUsdt(activeOpp.usdtAcquiredGross, 2)),
-    );
-
-    const conn2 = el('div', 'fin-connector');
-    conn2.append(
-      el('span', 'fin-connector-arrow', '→'),
-      el('span', undefined, describeCryptoTransfer(activeOpp, isEn)),
-    );
-
-    const step3 = el('article', 'fin-step');
-    const step3Title = el('div', 'fin-step-title');
-    step3Title.append(
-      createPlatformLink(activeOpp.sellUsdt.name, activeOpp.sellUsdt.url),
-      createBadge(
-        activeOpp.sellUsdt.arsWithdrawMethod === 'p2p' ? 'P2P' : 'CVU/CBU',
-        activeOpp.sellUsdt.arsWithdrawMethod === 'p2p' ? 'warning' : 'positive',
-      ),
-    );
-    step3.append(
-      el('span', 'fin-step-eyebrow', '3 · USDT → ARS'),
-      step3Title,
-      el(
-        'span',
-        'fin-step-detail',
-        `totalBid: ${formatArs(activeOpp.sellUsdt.totalBid)} / USDT`,
-      ),
-      el('span', 'fin-step-output', formatArs(activeOpp.finalArs)),
-    );
-
-    route.append(step1, conn1, step2, conn2, step3);
-    bestContainer!.append(kpis, route);
-
-    if (
-      activeOpp.cryptoTransferType === 'onchain' &&
-      activeOpp.availableNetworks.length > 0
-    ) {
-      const panel = el('section', 'fin-networks-panel');
-      panel.setAttribute('aria-label', copy.networksPanelTitle);
-
-      const panelHead = el('div', 'fin-networks-head');
-      panelHead.appendChild(
-        el('h3', 'fin-networks-title', copy.networksPanelTitle),
-      );
-
-      const feesTs =
-        activeOpp.transferFeeUpdatedAt ?? snapshot.sources.fees.updatedAt;
-      if (feesTs) {
-        panelHead.appendChild(
-          el(
-            'span',
-            'fin-networks-updated fin-num',
-            `${copy.networksFeesUpdatedPrefix} ${formatBuenosAiresDateTime(feesTs)}`,
-          ),
-        );
-      }
-
-      const grid = el('div', 'fin-networks-grid');
-      grid.setAttribute('role', 'group');
-      grid.setAttribute('aria-label', copy.networksPanelTitle);
-
-      activeOpp.availableNetworks.forEach((netOpt, index) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'fin-network-option';
-        btn.dataset.networkId = netOpt.network;
-        const isSelected = activeOpp.transferNetwork === netOpt.network;
-        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
-
-        const topRow = el('div', 'fin-network-option-top');
-        topRow.appendChild(el('span', 'fin-network-name', netOpt.label));
-
-        const badges = el('span', 'fin-network-badges');
-        if (netOpt.isBonified) {
-          badges.appendChild(
-            createBadge(copy.networksBonifiedBadge, 'positive'),
-          );
-        }
-        if (index === 0 && netOpt.verified && netOpt.meetsMinimums) {
-          badges.appendChild(createBadge(copy.networksCheapestBadge, 'accent'));
-        }
-        if (netOpt.requiresMemo) {
-          badges.appendChild(createBadge(copy.networksMemoBadge, 'warning'));
-        }
-        if (!netOpt.verified) {
-          badges.appendChild(
-            createBadge(copy.networksUnverifiedBadge, 'warning'),
-          );
-        }
-        if (!netOpt.meetsMinimums) {
-          badges.appendChild(
-            createBadge(copy.networksBelowMinBadge, 'negative'),
-          );
-        }
-        topRow.appendChild(badges);
-
-        const costText =
-          netOpt.withdrawFeeUsdt === null
-            ? copy.networksUnverifiedBadge
-            : `${formatUsdt(netOpt.totalFeeUsdt, 2)} · ${formatArs(netOpt.feeArs)} · ${formatPct(netOpt.feeCapitalPct, false)} ${copy.networksCapitalPctLabel}`;
-        const costRow = el('div', 'fin-network-option-cost fin-num', costText);
-
-        btn.append(topRow, costRow);
-
-        const subParts: string[] = [];
-        if (netOpt.depositFeeUsdt > 0 && netOpt.withdrawFeeUsdt !== null) {
-          subParts.push(
-            `${copy.networksWithdrawLabel} ${formatUsdt(netOpt.withdrawFeeUsdt, 2)} + ${copy.networksDepositLabel} ${formatUsdt(netOpt.depositFeeUsdt, 2)}`,
-          );
-        }
-        if (netOpt.minWithdrawUsdt !== null || netOpt.minDepositUsdt !== null) {
-          const wMin =
-            netOpt.minWithdrawUsdt !== null
-              ? formatUsdt(netOpt.minWithdrawUsdt, 2)
-              : '—';
-          const dMin =
-            netOpt.minDepositUsdt !== null
-              ? formatUsdt(netOpt.minDepositUsdt, 2)
-              : '—';
-          subParts.push(`${copy.networksMinLabel} ${wMin} / ${dMin}`);
-        }
-        if (subParts.length > 0) {
-          btn.appendChild(
-            el('div', 'fin-network-option-sub fin-num', subParts.join(' · ')),
-          );
-        }
-
-        btn.addEventListener('click', () => {
-          selectedNetworkByOppId.set(activeOpp.id, netOpt.network);
-          recomputeAndRender();
-        });
-
-        grid.appendChild(btn);
-      });
-
-      panel.append(panelHead, grid);
-
-      if (activeOpp.transferRequiresMemo) {
-        const memoText = isEn
-          ? (activeOpp.transferMemoNoteEn ??
-            `${getNetworkDisplayLabel(activeOpp.transferNetwork ?? '')} requires a MEMO/tag on custodial transfers.`)
-          : (activeOpp.transferMemoNoteEs ??
-            `La red ${getNetworkDisplayLabel(activeOpp.transferNetwork ?? '')} requiere MEMO/comentario obligatorio en plataformas custodiales.`);
-        const memoBox = el('div', 'fin-memo-notice', memoText);
-        memoBox.setAttribute('role', 'note');
-        panel.appendChild(memoBox);
-      }
-
-      bestContainer!.appendChild(panel);
-    }
-
-    if (activeOpp.warnings.length > 0) {
-      const warningsRow = el('div', 'fin-warnings-row');
-      for (const warn of activeOpp.warnings) {
-        warningsRow.appendChild(createBadge(warn, 'warning'));
-      }
-      bestContainer!.appendChild(warningsRow);
-    }
+    renderRouteDetailCard(bestContainer!, activeOpp, (netId) => {
+      selectedNetworkByOppId.set(activeOpp.id, netId);
+      recomputeAndRender();
+    });
   }
 
   function renderOpportunitiesTable() {
@@ -1299,11 +1339,11 @@ export function initializeFinanceDashboard(): void {
         document.createTextNode(' → '),
         createPlatformLink(opp.sellUsdt.name, opp.sellUsdt.url),
       );
-      const sub = el(
-        'div',
-        'fin-circuit-sub',
-        describeCryptoTransfer(opp, isEn),
-      );
+      const subText =
+        opp.cryptoTransferType === 'onchain' && opp.availableNetworks.length > 1
+          ? `${describeCryptoTransfer(opp, isEn)} · ${opp.availableNetworks.length} ${copy.manualSimNetworksCountSuffix}`
+          : describeCryptoTransfer(opp, isEn);
+      const sub = el('div', 'fin-circuit-sub', subText);
       cell.append(main, sub);
       th.appendChild(cell);
 
@@ -1720,10 +1760,171 @@ export function initializeFinanceDashboard(): void {
     );
   }
 
+  function syncManualSelectors(current: MarketSnapshot) {
+    if (!manualBankEl || !manualBuyEl || !manualSellEl) return;
+
+    const effectiveBanks = sortOfficialUsdQuotes(
+      getEffectiveOfficialUsd(current),
+      false,
+      prefs.enabledPlans,
+    ).filter((b) => Number.isFinite(b.ask) && b.ask > 0);
+    const validBuyers = sortCryptoQuotes(current.usdtUsd, 'usd', false).filter(
+      (q) => q.hasLiquidity && Number.isFinite(q.totalAsk) && q.totalAsk > 0,
+    );
+    const validSellers = sortCryptoQuotes(current.usdtArs, 'ars', false).filter(
+      (q) => q.hasLiquidity && Number.isFinite(q.totalBid) && q.totalBid > 0,
+    );
+
+    const bestDefault = opportunities[0];
+    if (
+      !manualBankSlug ||
+      !effectiveBanks.some((b) => b.slug === manualBankSlug)
+    ) {
+      manualBankSlug =
+        bestDefault?.bank.slug ?? effectiveBanks[0]?.slug ?? null;
+    }
+    if (!manualBuySlug || !validBuyers.some((q) => q.slug === manualBuySlug)) {
+      manualBuySlug = bestDefault?.buyUsdt.slug ?? validBuyers[0]?.slug ?? null;
+    }
+    if (
+      !manualSellSlug ||
+      !validSellers.some((q) => q.slug === manualSellSlug)
+    ) {
+      manualSellSlug =
+        bestDefault?.sellUsdt.slug ?? validSellers[0]?.slug ?? null;
+    }
+
+    manualBankEl.replaceChildren();
+    for (const bank of effectiveBanks) {
+      const opt = document.createElement('option');
+      opt.value = bank.slug;
+      const statusSuffix =
+        bank.marketStatus === 'open'
+          ? ''
+          : ` · ${getStatusBadgeInfo(bank.marketStatus).label}`;
+      opt.textContent = `${bank.name} (${formatArs(bank.ask)}${statusSuffix})`;
+      manualBankEl.appendChild(opt);
+    }
+    if (manualBankSlug) manualBankEl.value = manualBankSlug;
+
+    manualBuyEl.replaceChildren();
+    for (const q of validBuyers) {
+      const opt = document.createElement('option');
+      opt.value = q.slug;
+      opt.textContent = `${q.name} (US$ ${q.totalAsk.toFixed(4)})`;
+      manualBuyEl.appendChild(opt);
+    }
+    if (manualBuySlug) manualBuyEl.value = manualBuySlug;
+
+    manualSellEl.replaceChildren();
+    for (const q of validSellers) {
+      const opt = document.createElement('option');
+      opt.value = q.slug;
+      opt.textContent = `${q.name} (${formatArs(q.totalBid)})`;
+      manualSellEl.appendChild(opt);
+    }
+    if (manualSellSlug) manualSellEl.value = manualSellSlug;
+  }
+
+  function renderManualSimulator() {
+    if (!manualResultEl) return;
+    if (!snapshot) {
+      manualResultEl.replaceChildren(
+        el('div', 'fin-empty', copy.manualSimEmpty),
+      );
+      return;
+    }
+
+    const effectiveBanks = getEffectiveOfficialUsd(snapshot);
+    const bank =
+      effectiveBanks.find((b) => b.slug === manualBankSlug) ??
+      effectiveBanks[0] ??
+      null;
+    const buy =
+      snapshot.usdtUsd.find(
+        (q) => q.slug === manualBuySlug && q.hasLiquidity,
+      ) ??
+      snapshot.usdtUsd.find((q) => q.hasLiquidity) ??
+      null;
+    const sell =
+      snapshot.usdtArs.find(
+        (q) => q.slug === manualSellSlug && q.hasLiquidity,
+      ) ??
+      snapshot.usdtArs.find((q) => q.hasLiquidity) ??
+      null;
+
+    if (!bank || !buy || !sell) {
+      manualResultEl.replaceChildren(
+        el('div', 'fin-empty', copy.manualSimEmpty),
+      );
+      return;
+    }
+
+    const simOpp = evaluateSingleArbitrageRoute({
+      bank,
+      buyUsdt: buy,
+      sellUsdt: sell,
+      usdtFees: snapshot.usdtFees,
+      capitalArs: manualCapitalArs,
+      enabledPlans: prefs.enabledPlans,
+      preferredNetwork: manualNetworkId ?? undefined,
+    });
+
+    if (manualNetworkEl) {
+      manualNetworkEl.replaceChildren();
+      if (simOpp.cryptoTransferType === 'same_platform') {
+        manualNetworkEl.disabled = true;
+        const opt = document.createElement('option');
+        opt.value = '__same__';
+        opt.textContent = copy.manualSimSamePlatform;
+        manualNetworkEl.appendChild(opt);
+      } else if (simOpp.cryptoTransferType === 'internal') {
+        manualNetworkEl.disabled = true;
+        const opt = document.createElement('option');
+        opt.value = '__internal__';
+        opt.textContent = copy.manualSimInternal;
+        manualNetworkEl.appendChild(opt);
+      } else if (simOpp.availableNetworks.length === 0) {
+        manualNetworkEl.disabled = true;
+        const opt = document.createElement('option');
+        opt.value = '__none__';
+        opt.textContent = copy.manualSimNoCommonNetwork;
+        manualNetworkEl.appendChild(opt);
+      } else {
+        manualNetworkEl.disabled = false;
+        for (const netOpt of simOpp.availableNetworks) {
+          const opt = document.createElement('option');
+          opt.value = netOpt.network;
+          const tag = netOpt.isBonified
+            ? ` · ${copy.networksBonifiedBadge}`
+            : !netOpt.verified
+              ? ` · ${copy.networksUnverifiedBadge}`
+              : '';
+          const memo = netOpt.requiresMemo ? ' [MEMO]' : '';
+          const costStr =
+            netOpt.withdrawFeeUsdt === null
+              ? copy.networksUnverifiedBadge
+              : formatUsdt(netOpt.totalFeeUsdt, 2);
+          opt.textContent = `${netOpt.label} (${costStr}${tag})${memo}`;
+          manualNetworkEl.appendChild(opt);
+        }
+        if (simOpp.transferNetwork) {
+          manualNetworkEl.value = simOpp.transferNetwork;
+        }
+      }
+    }
+
+    renderRouteDetailCard(manualResultEl, simOpp, (netId) => {
+      manualNetworkId = netId;
+      renderManualSimulator();
+    });
+  }
+
   function recomputeAndRender() {
     if (!snapshot) {
       renderBestOpportunity();
       renderOpportunitiesTable();
+      renderManualSimulator();
       return;
     }
 
@@ -1768,6 +1969,8 @@ export function initializeFinanceDashboard(): void {
 
     renderBestOpportunity();
     renderOpportunitiesTable();
+    syncManualSelectors(snapshot);
+    renderManualSimulator();
   }
 
   async function fetchSnapshot(forceRefresh = false) {
@@ -1867,6 +2070,14 @@ export function initializeFinanceDashboard(): void {
   function applyCapitalChange(newCapital: number, triggerServerCheck: boolean) {
     const clamped = Math.min(500_000_000, Math.max(1000, newCapital));
     prefs.capitalArs = clamped;
+    if (!manualCustomCapital) {
+      manualCapitalArs = clamped;
+      if (manualCapitalEl) {
+        manualCapitalEl.value = new Intl.NumberFormat('es-AR', {
+          maximumFractionDigits: 2,
+        }).format(clamped);
+      }
+    }
     savePreferences(prefs);
     syncPresetButtons();
     recomputeAndRender();
@@ -2004,6 +2215,73 @@ export function initializeFinanceDashboard(): void {
       renderMarketTables();
       recomputeAndRender();
     }
+  });
+
+  manualBankEl?.addEventListener('change', () => {
+    manualBankSlug = manualBankEl.value || null;
+    renderManualSimulator();
+  });
+
+  manualBuyEl?.addEventListener('change', () => {
+    manualBuySlug = manualBuyEl.value || null;
+    manualNetworkId = null;
+    renderManualSimulator();
+  });
+
+  manualSellEl?.addEventListener('change', () => {
+    manualSellSlug = manualSellEl.value || null;
+    manualNetworkId = null;
+    renderManualSimulator();
+  });
+
+  manualNetworkEl?.addEventListener('change', () => {
+    manualNetworkId = manualNetworkEl.value || null;
+    renderManualSimulator();
+  });
+
+  manualCapitalEl?.addEventListener('input', () => {
+    const parsed = parseArgentineNumber(manualCapitalEl.value);
+    if (parsed !== null) {
+      manualCustomCapital = true;
+      manualCapitalArs = Math.min(500_000_000, Math.max(1000, parsed));
+      renderManualSimulator();
+    }
+  });
+
+  manualCapitalEl?.addEventListener('blur', () => {
+    const parsed = parseArgentineNumber(manualCapitalEl.value);
+    const finalValue = parsed
+      ? Math.min(500_000_000, Math.max(1000, parsed))
+      : manualCapitalArs;
+    manualCapitalArs = finalValue;
+    manualCapitalEl.value = new Intl.NumberFormat('es-AR', {
+      maximumFractionDigits: 2,
+    }).format(finalValue);
+  });
+
+  manualLoadBestBtn?.addEventListener('click', () => {
+    const best = opportunities[0];
+    if (!snapshot) return;
+    manualCustomCapital = false;
+    manualCapitalArs = prefs.capitalArs;
+    if (manualCapitalEl) {
+      manualCapitalEl.value = new Intl.NumberFormat('es-AR', {
+        maximumFractionDigits: 2,
+      }).format(manualCapitalArs);
+    }
+    if (best) {
+      manualBankSlug = best.bank.slug;
+      manualBuySlug = best.buyUsdt.slug;
+      manualSellSlug = best.sellUsdt.slug;
+      manualNetworkId = best.transferNetwork;
+    } else {
+      manualBankSlug = null;
+      manualBuySlug = null;
+      manualSellSlug = null;
+      manualNetworkId = null;
+    }
+    syncManualSelectors(snapshot);
+    renderManualSimulator();
   });
 
   for (const tab of marketTabs) {

@@ -313,7 +313,12 @@ const t = getFinanzasCopy(locale);
 
       <section class="fin-card" aria-labelledby="fin-opps-title">
         <div class="fin-section-head">
-          <h2 id="fin-opps-title">{t.oppsTitle}</h2>
+          <div>
+            <h2 id="fin-opps-title">{t.oppsTitle}</h2>
+            <p class="fin-section-meta" style="margin-top: 4px;">
+              {t.oppsSubtitle}
+            </p>
+          </div>
           <span id="fin-opps-count" class="fin-section-meta fin-num">
             0 {t.routePlural}
           </span>
@@ -403,6 +408,60 @@ const t = getFinanzasCopy(locale);
           >
             <div id="fin-table-usdt-ars"></div>
           </div>
+        </div>
+      </section>
+
+      <section
+        id="fin-manual-simulator"
+        class="fin-card fin-manual-card"
+        aria-labelledby="fin-manual-title"
+      >
+        <div class="fin-section-head">
+          <div>
+            <h2 id="fin-manual-title">{t.manualSimTitle}</h2>
+            <p class="fin-section-meta" style="margin-top: 4px;">
+              {t.manualSimSubtitle}
+            </p>
+          </div>
+          <button
+            id="fin-manual-load-best"
+            type="button"
+            class="fin-btn fin-btn-sm"
+          >
+            {t.manualSimLoadBestBtn}
+          </button>
+        </div>
+
+        <div class="fin-manual-controls">
+          <div class="fin-filter-field">
+            <label for="fin-manual-capital">{t.manualSimCapitalLabel}</label>
+            <input
+              id="fin-manual-capital"
+              type="text"
+              inputmode="decimal"
+              value="1.000.000"
+            />
+          </div>
+          <div class="fin-filter-field">
+            <label for="fin-manual-bank">{t.manualSimBankLabel}</label>
+            <select id="fin-manual-bank"></select>
+          </div>
+          <div class="fin-filter-field">
+            <label for="fin-manual-buy">{t.manualSimBuyLabel}</label>
+            <select id="fin-manual-buy"></select>
+          </div>
+          <div class="fin-filter-field">
+            <label for="fin-manual-network">{t.manualSimNetworkLabel}</label>
+            <select id="fin-manual-network"></select>
+          </div>
+          <div class="fin-filter-field">
+            <label for="fin-manual-sell">{t.manualSimSellLabel}</label>
+            <select id="fin-manual-sell"></select>
+          </div>
+        </div>
+
+        <div id="fin-manual-result" class="fin-manual-result">
+          <div class="fin-empty">{t.manualSimEmpty}</div>
         </div>
       </section>
     </section>

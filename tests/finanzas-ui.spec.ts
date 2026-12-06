@@ -1285,7 +1285,7 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
   await expect(bestCard).toContainText('0,00 USDT');
   await expect(bestCard).toContainText('0,00 %');
 
-  const netPanel = page.locator('.fin-networks-panel');
+  const netPanel = bestCard.locator('.fin-networks-panel');
   await expect(netPanel).toContainText('Comisiones actualizadas:');
   await expect(netPanel).toContainText('MEMO/comentario');
 
@@ -1491,6 +1491,209 @@ test('auditoría Dólar Oficial en UI: exclusión de Plan Ultra, mantenimiento U
   await expect(tableOficial).toContainText('1.670,00');
   await expect(tableOficial).toContainText('Corregido');
   await expect(bestCard).toContainText('Reba');
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `overflow en ${width}px`,
+    ).toBeLessThanOrEqual(width);
+  }
+});
+
+test('vueltas únicas sin duplicar por red y simulador manual de vuelta al fondo de Mercado', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const nowIso = '2026-12-06T15:00:00.000Z';
+  const snapshot: MarketSnapshot = {
+    fetchedAt: nowIso,
+    capitalArs: 1_000_000,
+    volumeUsdt: 600,
+    referenceUsdAsk: 1620,
+    cached: false,
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtUsd: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtArs: { ok: true, status: 'live', updatedAt: nowIso },
+      fees: { ok: true, status: 'live', updatedAt: nowIso },
+    },
+    officialUsd: [
+      {
+        slug: 'brubank',
+        name: 'Brubank',
+        ask: 1620,
+        bid: 1595,
+        isBank: true,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.brubank.com/',
+        quoteTier: 'normal',
+        availabilityConfidence: 'confirmed',
+        verificationSource: 'Prueba real app',
+        verifiedAt: '2026-12-06',
+      },
+      {
+        slug: 'reba',
+        name: 'Reba',
+        ask: 1650,
+        bid: 1550,
+        isBank: false,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.reba.com.ar/',
+        quoteTier: 'normal',
+        availabilityConfidence: 'confirmed',
+        verificationSource: 'reba.com.ar',
+        verifiedAt: '2026-12-06',
+      },
+    ],
+    usdtUsd: [
+      {
+        slug: 'fiwind',
+        name: 'Fiwind',
+        ask: 1.045,
+        totalAsk: 1.045,
+        bid: 1.03,
+        totalBid: 1.03,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdtArs: [
+      {
+        slug: 'satoshitango',
+        name: 'SatoshiTango',
+        ask: 1760,
+        totalAsk: 1760,
+        bid: 1740,
+        totalBid: 1740,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.satoshitango.com/',
+      },
+    ],
+    usdtFees: {
+      fiwind: {
+        TON: {
+          withdraw: 0,
+          time: 1796569200,
+          verified: true,
+          requiresMemo: true,
+        },
+        POLYGON: { withdraw: 0.5, time: 1796569200, verified: true },
+        BSC: { withdraw: 0.5, time: 1796569200, verified: true },
+      },
+      satoshitango: {
+        TON: {
+          withdraw: 0.1,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+          requiresMemo: true,
+        },
+        POLYGON: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+        BSC: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+      },
+    },
+    opportunities: [],
+  };
+
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(snapshot),
+    }),
+  );
+
+  await page.goto('/finanzas');
+
+  // 1. Títulos de Vuelta / Rutas sugeridas + exactamente 2 rutas únicas (Brubank y Reba, nunca 2x3=6 por cada red)
+  await expect(page.locator('#fin-best-title')).toContainText(
+    'Mejor vuelta sugerida',
+  );
+  await expect(page.locator('#fin-opps-title')).toContainText(
+    'Rutas sugeridas de la vuelta',
+  );
+  await expect(page.locator('#fin-opps-count')).toContainText('2 rutas');
+  await expect(page.locator('#fin-opps-container tbody tr')).toHaveCount(2);
+  await expect(page.locator('#fin-opps-container')).toContainText('3 redes');
+
+  // Cambiar de red en la vuelta superior no duplica filas en Rutas sugeridas
+  const bestNetPanel = page.locator('.fin-best-card .fin-networks-panel');
+  await bestNetPanel.locator('[data-network-id="POLYGON"]').click();
+  await expect(page.locator('#fin-opps-count')).toContainText('2 rutas');
+  await expect(
+    page.locator('#fin-opps-container tbody tr').first(),
+  ).toContainText('Polygon (POL)');
+
+  // 2. Simulador manual ubicado al fondo de Mercado (después de Cotizaciones de mercado)
+  const orderOk = await page.evaluate(() => {
+    const markets = document.getElementById('fin-markets-title');
+    const manual = document.getElementById('fin-manual-simulator');
+    if (!markets || !manual) return false;
+    return Boolean(
+      markets.compareDocumentPosition(manual) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+  expect(orderOk).toBe(true);
+
+  const manualSec = page.locator('#fin-manual-simulator');
+  const manualResult = page.locator('#fin-manual-result');
+  await expect(manualSec).toBeVisible();
+  await expect(manualResult).toContainText('Brubank');
+  await expect(manualResult).toContainText('TON Network');
+
+  // Seleccionar entidades individuales y cambiar capital y red en el simulador manual
+  await page.locator('#fin-manual-bank').selectOption('reba');
+  await expect(manualResult).toContainText('Reba');
+  await expect(manualResult).toContainText('1.650,00');
+
+  await page.locator('#fin-manual-capital').fill('2000000');
+  await expect(manualResult).toContainText('2.000.000,00');
+
+  await page.locator('#fin-manual-network').selectOption('POLYGON');
+  await expect(manualResult).toContainText('0,50 USDT');
+  await expect(manualResult).toContainText('870,00');
+
+  // Botón "Cargar mejor ruta sugerida" sincroniza desde la mejor ruta superior
+  await page.locator('#fin-manual-load-best').click();
+  await expect(page.locator('#fin-manual-bank')).toHaveValue('brubank');
+  await expect(manualResult).toContainText('Brubank');
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

@@ -556,6 +556,152 @@ export function applyNetworkOverrideToOpportunity(
   };
 }
 
+export function evaluateSingleArbitrageRoute(params: {
+  bank: OfficialUsdQuote;
+  buyUsdt: CryptoQuote;
+  sellUsdt: CryptoQuote;
+  usdtFees: UsdtFeesMap;
+  capitalArs: number;
+  enabledPlans?: string[];
+  preferredNetwork?: string;
+}): ArbitrageOpportunity {
+  const {
+    bank,
+    buyUsdt: buy,
+    sellUsdt: sell,
+    usdtFees,
+    preferredNetwork,
+  } = params;
+  const capitalArs = Number.isFinite(params.capitalArs)
+    ? Math.max(1000, params.capitalArs)
+    : 1_000_000;
+  const enabledPlansSet = new Set(
+    (params.enabledPlans ?? []).map((p) => p.toLowerCase()),
+  );
+
+  const usdCompat = resolveUsdTransferCompatibility(buy);
+  const isBuyP2p = buy.usdDepositMethod === 'p2p';
+  const isSellP2p = sell.arsWithdrawMethod === 'p2p';
+  const isP2pRoute = isBuyP2p || isSellP2p;
+
+  const usdAcquired = capitalArs / bank.ask;
+  // totalAsk en CriptoYa ya contempla las comisiones de compra/depósito de USDT.
+  const usdtAcquiredGross = usdAcquired / buy.totalAsk;
+
+  const transfer = resolveCryptoTransfer(buy.slug, sell.slug, usdtFees, {
+    usdtGross: usdtAcquiredGross,
+    sellTotalBid: sell.totalBid,
+    capitalArs,
+    preferredNetwork,
+  });
+
+  const selectedOpt = transfer.selectedOption;
+  const isTransferVerified =
+    transfer.type === 'same_platform' ||
+    transfer.type === 'internal' ||
+    Boolean(selectedOpt?.verified);
+  const isTransferBonified =
+    transfer.type === 'onchain' && Boolean(selectedOpt?.isBonified);
+  const transferRequiresMemo = Boolean(selectedOpt?.requiresMemo);
+  const transferMeetsMinimums =
+    transfer.type !== 'onchain' || (selectedOpt?.meetsMinimums ?? true);
+
+  const isUserPlanEligible =
+    bank.quoteTier !== 'subscription' ||
+    !bank.requiredPlanId ||
+    enabledPlansSet.has(bank.requiredPlanId.toLowerCase());
+
+  const hasStaleData = bank.isStale || buy.isStale || sell.isStale;
+  const hasClosedMarket = bank.marketStatus !== 'open';
+  const isOperable =
+    !hasStaleData &&
+    !hasClosedMarket &&
+    isUserPlanEligible &&
+    usdCompat !== 'incompatible' &&
+    sell.arsWithdrawMethod !== 'international' &&
+    transfer.compatible &&
+    transferMeetsMinimums;
+
+  const withdrawFeeUsdt = transfer.withdrawFeeUsdt;
+  const depositFeeUsdt = transfer.depositFeeUsdt;
+  const totalTransferFeeUsdt = transfer.feeUsdt;
+  // Solo se descuenta el costo de transferencia si corresponde transferir a otra plataforma.
+  const usdtNet = Math.max(0, usdtAcquiredGross - totalTransferFeeUsdt);
+  // totalBid en CriptoYa ya contempla las comisiones de venta/retiro ARS.
+  const finalArs = usdtNet * sell.totalBid;
+
+  const additionalCostsArs = totalTransferFeeUsdt * sell.totalBid;
+  const transferFeePctOfCapital =
+    capitalArs > 0 ? (additionalCostsArs / capitalArs) * 100 : 0;
+
+  const buyTradingFeeUsdt =
+    buy.ask > 0 && buy.totalAsk >= buy.ask
+      ? usdAcquired / buy.ask - usdtAcquiredGross
+      : 0;
+  const sellTradingFeeArs =
+    sell.bid > 0 && sell.bid >= sell.totalBid
+      ? usdtNet * (sell.bid - sell.totalBid)
+      : 0;
+  const includedTradingFeesEstArs =
+    buyTradingFeeUsdt * sell.totalBid + sellTradingFeeArs;
+
+  const netProfitArs = finalArs - capitalArs;
+  const profitPct = (netProfitArs / capitalArs) * 100;
+
+  const warnings = buildRouteWarnings({
+    bank,
+    buy,
+    sell,
+    usdCompat,
+    transferCompatible: transfer.compatible,
+    isTransferVerified,
+    transferRequiresMemo,
+    transferMeetsMinimums,
+    isUserPlanEligible,
+    usdtAcquiredGross,
+    usdtNet,
+  });
+
+  return {
+    id: `${bank.slug}__${buy.slug}__${sell.slug}`,
+    bank,
+    buyUsdt: buy,
+    sellUsdt: sell,
+    capitalArs,
+    usdAcquired,
+    usdtAcquiredGross,
+    withdrawFeeUsdt,
+    depositFeeUsdt,
+    totalTransferFeeUsdt,
+    transferFeePctOfCapital,
+    usdtNet,
+    finalArs,
+    additionalCostsArs,
+    includedTradingFeesEstArs,
+    netProfitArs,
+    profitPct,
+    usdTransferCompatibility: usdCompat,
+    cryptoTransferType: transfer.type,
+    transferNetwork: transfer.network,
+    isTransferBonified,
+    isTransferVerified,
+    transferRequiresMemo,
+    transferMemoNoteEs: selectedOpt?.memoNoteEs,
+    transferMemoNoteEn: selectedOpt?.memoNoteEn,
+    transferMinWithdrawUsdt: selectedOpt?.minWithdrawUsdt ?? null,
+    transferMinDepositUsdt: selectedOpt?.minDepositUsdt ?? null,
+    transferMeetsMinimums,
+    transferFeeUpdatedAt: selectedOpt?.updatedAt ?? null,
+    availableNetworks: transfer.availableNetworks,
+    hasStaleData,
+    hasClosedMarket,
+    isUserPlanEligible,
+    isP2pRoute,
+    isOperable,
+    warnings,
+  };
+}
+
 export function computeArbitrageOpportunities(params: {
   officialUsd: OfficialUsdQuote[];
   usdtUsd: CryptoQuote[];
@@ -574,9 +720,6 @@ export function computeArbitrageOpportunities(params: {
     options.selectedExchanges !== undefined
       ? new Set(options.selectedExchanges)
       : null;
-  const enabledPlansSet = new Set(
-    (options.enabledPlans ?? []).map((p) => p.toLowerCase()),
-  );
   const onlyOperableNow = options.onlyOperableNow ?? true;
   const includeP2p = options.includeP2p ?? true;
   const includeIncompatible = options.includeIncompatible ?? false;
@@ -603,7 +746,9 @@ export function computeArbitrageOpportunities(params: {
       (!exchangeFilter || exchangeFilter.has(q.slug)),
   );
 
-  const results: ArbitrageOpportunity[] = [];
+  // Garantiza estrictamente 1 ruta única por tríada (banco, compra, venta):
+  // cambiar de red no crea otra ruta sino que elige otra alternativa en `availableNetworks`.
+  const uniqueRoutes = new Map<string, ArbitrageOpportunity>();
 
   for (const bank of banks) {
     for (const buy of buyers) {
@@ -624,134 +769,45 @@ export function computeArbitrageOpportunities(params: {
           continue;
         }
 
-        const usdAcquired = capitalArs / bank.ask;
-        // totalAsk en CriptoYa ya contempla las comisiones de compra/depósito de USDT.
-        const usdtAcquiredGross = usdAcquired / buy.totalAsk;
-
-        const transfer = resolveCryptoTransfer(buy.slug, sell.slug, usdtFees, {
-          usdtGross: usdtAcquiredGross,
-          sellTotalBid: sell.totalBid,
-          capitalArs,
-        });
-        if (!includeIncompatible && !transfer.compatible) continue;
-
-        const selectedOpt = transfer.selectedOption;
-        const isTransferVerified =
-          transfer.type === 'same_platform' ||
-          transfer.type === 'internal' ||
-          Boolean(selectedOpt?.verified);
-        const isTransferBonified =
-          transfer.type === 'onchain' && Boolean(selectedOpt?.isBonified);
-        const transferRequiresMemo = Boolean(selectedOpt?.requiresMemo);
-        const transferMeetsMinimums =
-          transfer.type !== 'onchain' || (selectedOpt?.meetsMinimums ?? true);
-
-        const isUserPlanEligible =
-          bank.quoteTier !== 'subscription' ||
-          !bank.requiredPlanId ||
-          enabledPlansSet.has(bank.requiredPlanId.toLowerCase());
-
-        if ((onlyOperableNow || !includeIncompatible) && !isUserPlanEligible) {
-          continue;
-        }
-
-        const hasStaleData = bank.isStale || buy.isStale || sell.isStale;
-        const hasClosedMarket = bank.marketStatus !== 'open';
-        const isOperable =
-          !hasStaleData &&
-          !hasClosedMarket &&
-          isUserPlanEligible &&
-          usdCompat !== 'incompatible' &&
-          sell.arsWithdrawMethod !== 'international' &&
-          transfer.compatible &&
-          transferMeetsMinimums;
-
-        if (onlyOperableNow && (hasStaleData || hasClosedMarket)) {
-          continue;
-        }
-
-        const withdrawFeeUsdt = transfer.withdrawFeeUsdt;
-        const depositFeeUsdt = transfer.depositFeeUsdt;
-        const totalTransferFeeUsdt = transfer.feeUsdt;
-        // Solo se descuenta el costo de transferencia si corresponde transferir a otra plataforma.
-        const usdtNet = Math.max(0, usdtAcquiredGross - totalTransferFeeUsdt);
-        // totalBid en CriptoYa ya contempla las comisiones de venta/retiro ARS.
-        const finalArs = usdtNet * sell.totalBid;
-
-        const additionalCostsArs = totalTransferFeeUsdt * sell.totalBid;
-        const transferFeePctOfCapital =
-          capitalArs > 0 ? (additionalCostsArs / capitalArs) * 100 : 0;
-
-        const buyTradingFeeUsdt =
-          buy.ask > 0 && buy.totalAsk >= buy.ask
-            ? usdAcquired / buy.ask - usdtAcquiredGross
-            : 0;
-        const sellTradingFeeArs =
-          sell.bid > 0 && sell.bid >= sell.totalBid
-            ? usdtNet * (sell.bid - sell.totalBid)
-            : 0;
-        const includedTradingFeesEstArs =
-          buyTradingFeeUsdt * sell.totalBid + sellTradingFeeArs;
-
-        const netProfitArs = finalArs - capitalArs;
-        const profitPct = (netProfitArs / capitalArs) * 100;
-
-        const warnings = buildRouteWarnings({
-          bank,
-          buy,
-          sell,
-          usdCompat,
-          transferCompatible: transfer.compatible,
-          isTransferVerified,
-          transferRequiresMemo,
-          transferMeetsMinimums,
-          isUserPlanEligible,
-          usdtAcquiredGross,
-          usdtNet,
-        });
-
-        results.push({
-          id: `${bank.slug}__${buy.slug}__${sell.slug}`,
+        const route = evaluateSingleArbitrageRoute({
           bank,
           buyUsdt: buy,
           sellUsdt: sell,
+          usdtFees,
           capitalArs,
-          usdAcquired,
-          usdtAcquiredGross,
-          withdrawFeeUsdt,
-          depositFeeUsdt,
-          totalTransferFeeUsdt,
-          transferFeePctOfCapital,
-          usdtNet,
-          finalArs,
-          additionalCostsArs,
-          includedTradingFeesEstArs,
-          netProfitArs,
-          profitPct,
-          usdTransferCompatibility: usdCompat,
-          cryptoTransferType: transfer.type,
-          transferNetwork: transfer.network,
-          isTransferBonified,
-          isTransferVerified,
-          transferRequiresMemo,
-          transferMemoNoteEs: selectedOpt?.memoNoteEs,
-          transferMemoNoteEn: selectedOpt?.memoNoteEn,
-          transferMinWithdrawUsdt: selectedOpt?.minWithdrawUsdt ?? null,
-          transferMinDepositUsdt: selectedOpt?.minDepositUsdt ?? null,
-          transferMeetsMinimums,
-          transferFeeUpdatedAt: selectedOpt?.updatedAt ?? null,
-          availableNetworks: transfer.availableNetworks,
-          hasStaleData,
-          hasClosedMarket,
-          isUserPlanEligible,
-          isP2pRoute,
-          isOperable,
-          warnings,
+          enabledPlans: options.enabledPlans,
         });
+
+        if (
+          !includeIncompatible &&
+          route.cryptoTransferType === 'incompatible'
+        ) {
+          continue;
+        }
+        if (
+          (onlyOperableNow || !includeIncompatible) &&
+          route.isUserPlanEligible === false
+        ) {
+          continue;
+        }
+        if (onlyOperableNow && (route.hasStaleData || route.hasClosedMarket)) {
+          continue;
+        }
+
+        const routeKey = `${bank.slug.toLowerCase()}__${buy.slug.toLowerCase()}__${sell.slug.toLowerCase()}`;
+        const existing = uniqueRoutes.get(routeKey);
+        if (
+          !existing ||
+          (route.isOperable && !existing.isOperable) ||
+          route.profitPct > existing.profitPct
+        ) {
+          uniqueRoutes.set(routeKey, route);
+        }
       }
     }
   }
 
+  const results = Array.from(uniqueRoutes.values());
   results.sort((a, b) => {
     if (a.isOperable !== b.isOperable) {
       return a.isOperable ? -1 : 1;
