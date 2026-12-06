@@ -682,7 +682,7 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
   await expect(bestCard).toContainText('Fiwind');
   await expect(bestCard).toContainText("Let'sBit");
   await expect(bestCard).toContainText('Polygon (POL)');
-  await expect(page.locator('#fin-opps-count')).toContainText('4 rutas');
+  await expect(page.locator('#fin-opps-count')).toContainText('4 vueltas');
 
   // Tabs y orden de cotizaciones: por defecto Abierto vigente -> Cerrado -> Desactualizado al final
   const oficialRows = page.locator('#fin-table-oficial tbody tr');
@@ -994,7 +994,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(page.locator('#fin-jump-hot-btn')).toContainText(
     'Jump to Top entities',
   );
-  await expect(page.locator('#fin-hot-list')).toContainText('Best route');
+  await expect(page.locator('#fin-hot-list')).toContainText('Best loop');
   await expect(
     page.locator(
       '#fin-entities-grid details.fin-entity-row[data-entity-id="brubank"] summary.fin-entity-row-summary',
@@ -1641,21 +1641,21 @@ test('vueltas únicas sin duplicar por red y simulador manual de vuelta al fondo
 
   await page.goto('/finanzas');
 
-  // 1. Títulos de Vuelta / Rutas sugeridas + exactamente 2 rutas únicas (Brubank y Reba, nunca 2x3=6 por cada red)
+  // 1. Títulos unificados en Vueltas + exactamente 2 vueltas únicas (Brubank y Reba, nunca 2x3=6 por cada red)
   await expect(page.locator('#fin-best-title')).toContainText(
     'Mejor vuelta sugerida',
   );
   await expect(page.locator('#fin-opps-title')).toContainText(
-    'Rutas sugeridas de la vuelta',
+    'Vueltas sugeridas',
   );
-  await expect(page.locator('#fin-opps-count')).toContainText('2 rutas');
+  await expect(page.locator('#fin-opps-count')).toContainText('2 vueltas');
   await expect(page.locator('#fin-opps-container tbody tr')).toHaveCount(2);
   await expect(page.locator('#fin-opps-container')).toContainText('3 redes');
 
-  // Cambiar de red en la vuelta superior no duplica filas en Rutas sugeridas
+  // Cambiar de red en la vuelta superior no duplica filas en Vueltas sugeridas
   const bestNetPanel = page.locator('.fin-best-card .fin-networks-panel');
   await bestNetPanel.locator('[data-network-id="POLYGON"]').click();
-  await expect(page.locator('#fin-opps-count')).toContainText('2 rutas');
+  await expect(page.locator('#fin-opps-count')).toContainText('2 vueltas');
   await expect(
     page.locator('#fin-opps-container tbody tr').first(),
   ).toContainText('Polygon (POL)');
@@ -1690,7 +1690,7 @@ test('vueltas únicas sin duplicar por red y simulador manual de vuelta al fondo
   await expect(manualResult).toContainText('0,50 USDT');
   await expect(manualResult).toContainText('870,00');
 
-  // Botón "Cargar mejor ruta sugerida" sincroniza desde la mejor ruta superior
+  // Botón "Cargar mejor vuelta sugerida" sincroniza desde la mejor vuelta superior
   await page.locator('#fin-manual-load-best').click();
   await expect(page.locator('#fin-manual-bank')).toHaveValue('brubank');
   await expect(manualResult).toContainText('Brubank');
@@ -1702,4 +1702,210 @@ test('vueltas únicas sin duplicar por red y simulador manual de vuelta al fondo
       `overflow en ${width}px`,
     ).toBeLessThanOrEqual(width);
   }
+});
+
+test('cambiar de red nunca salta de entidades y el título distingue Mejor vuelta sugerida de Vuelta seleccionada', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const nowIso = '2026-12-06T15:00:00.000Z';
+  const snapshot: MarketSnapshot = {
+    fetchedAt: nowIso,
+    capitalArs: 1_000_000,
+    volumeUsdt: 600,
+    referenceUsdAsk: 1640,
+    cached: false,
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtUsd: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtArs: { ok: true, status: 'live', updatedAt: nowIso },
+      fees: { ok: true, status: 'live', updatedAt: nowIso },
+    },
+    officialUsd: [
+      {
+        slug: 'brubank',
+        name: 'Brubank',
+        ask: 1640,
+        bid: 1600,
+        isBank: true,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.brubank.com/',
+        quoteTier: 'normal',
+        availabilityConfidence: 'confirmed',
+        verificationSource: 'Prueba real app',
+        verifiedAt: '2026-12-06',
+      },
+      {
+        slug: 'reba',
+        name: 'Reba',
+        ask: 1642,
+        bid: 1550,
+        isBank: false,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.reba.com.ar/',
+        quoteTier: 'normal',
+        availabilityConfidence: 'confirmed',
+        verificationSource: 'reba.com.ar',
+        verifiedAt: '2026-12-06',
+      },
+    ],
+    usdtUsd: [
+      {
+        slug: 'fiwind',
+        name: 'Fiwind',
+        ask: 1.0005,
+        totalAsk: 1.0005,
+        bid: 0.99,
+        totalBid: 0.99,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdtArs: [
+      {
+        slug: 'satoshitango',
+        name: 'SatoshiTango',
+        ask: 1760,
+        totalAsk: 1760,
+        bid: 1740,
+        totalBid: 1740,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.satoshitango.com/',
+      },
+    ],
+    usdtFees: {
+      fiwind: {
+        TON: {
+          withdraw: 0,
+          time: 1796569200,
+          verified: true,
+          requiresMemo: true,
+        },
+        POLYGON: { withdraw: 0.5, time: 1796569200, verified: true },
+        TRON: { withdraw: 3, time: 1796569200, verified: true },
+        ETH: { withdraw: 50, time: 1796569200, verified: true },
+      },
+      satoshitango: {
+        TON: {
+          withdraw: 0.1,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+          requiresMemo: true,
+        },
+        POLYGON: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+        TRON: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+        ETH: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+      },
+    },
+    opportunities: [],
+  };
+
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(snapshot),
+    }),
+  );
+
+  await page.goto('/finanzas');
+
+  const bestCard = page.locator('.fin-best-card');
+  const bestTitle = page.locator('#fin-best-title');
+  const backToBestBtn = page.locator('#fin-back-to-best-btn');
+  const rows = page.locator('#fin-opps-container tbody tr');
+
+  // Estado inicial: #1 es Brubank con TON Network -> "Mejor vuelta sugerida", botón de retorno oculto
+  await expect(bestTitle).toHaveText('Mejor vuelta sugerida');
+  await expect(backToBestBtn).toBeHidden();
+  await expect(bestCard).toContainText('Brubank');
+  await expect(bestCard).toContainText('TON Network');
+  await expect(rows.nth(0)).toContainText('Brubank');
+  await expect(rows.nth(1)).toContainText('Reba');
+
+  // Al cambiar a TRON (3 USDT), Reba pasa a ser más rentable (#1), pero la tarjeta NO debe saltar a Reba:
+  // debe mantenerse en Brubank y cambiar su título a "Vuelta seleccionada".
+  await bestCard
+    .locator('.fin-networks-panel [data-network-id="TRON"]')
+    .click();
+  await expect(bestCard).toContainText('Brubank');
+  await expect(bestCard).not.toContainText('Reba');
+  await expect(bestCard).toContainText('Tron (TRC20)');
+  await expect(bestTitle).toHaveText('Vuelta seleccionada');
+  await expect(backToBestBtn).toBeVisible();
+  await expect(rows.nth(0)).toContainText('Reba');
+  await expect(rows.nth(1)).toContainText('Brubank');
+
+  // Incluso con "Solo rentables" activo, cambiar a una red cara que dé pérdida (ETH 50 USDT) tampoco debe saltar de entidad
+  await page.locator('#fin-filter-profitable').check();
+  await bestCard
+    .locator('.fin-networks-panel [data-network-id="ETHEREUM"]')
+    .click();
+  await expect(bestCard).toContainText('Brubank');
+  await expect(bestCard).toContainText('Ethereum (ERC20)');
+  await expect(bestTitle).toHaveText('Vuelta seleccionada');
+  await expect(backToBestBtn).toBeVisible();
+
+  // Botón "Ver mejor vuelta (#1)" vuelve a la mejor vuelta actual (Reba)
+  await backToBestBtn.click();
+  await expect(bestCard).toContainText('Reba');
+  await expect(bestTitle).toHaveText('Mejor vuelta sugerida');
+  await expect(backToBestBtn).toBeHidden();
+
+  // Desactivar "Solo rentables" y seleccionar Brubank desde la tabla usando "Ver vuelta"
+  await page.locator('#fin-filter-profitable').uncheck();
+  const brubankRow = rows.filter({ hasText: 'Brubank' });
+  await expect(brubankRow.locator('.fin-inspect-btn')).toHaveText('Ver vuelta');
+  await brubankRow.locator('.fin-inspect-btn').click();
+  await expect(bestCard).toContainText('Brubank');
+  await expect(bestTitle).toHaveText('Vuelta seleccionada');
+  await expect(backToBestBtn).toBeVisible();
+
+  // Volver a elegir TON en Brubank la convierte otra vez en la #1 -> el título vuelve a "Mejor vuelta sugerida"
+  await bestCard.locator('.fin-networks-panel [data-network-id="TON"]').click();
+  await expect(bestCard).toContainText('Brubank');
+  await expect(bestCard).toContainText('TON Network');
+  await expect(bestTitle).toHaveText('Mejor vuelta sugerida');
+  await expect(backToBestBtn).toBeHidden();
 });

@@ -278,8 +278,12 @@ export function initializeFinanceDashboard(): void {
   const selectArBtn = document.getElementById('fin-platforms-ar');
   const selectNoneBtn = document.getElementById('fin-platforms-none');
 
+  const bestTitleEl = document.getElementById('fin-best-title');
   const bestContainer = document.getElementById('fin-best-container');
   const bestSubtitle = document.getElementById('fin-best-subtitle');
+  const backToBestBtn = document.getElementById(
+    'fin-back-to-best-btn',
+  ) as HTMLButtonElement | null;
   const oppsContainer = document.getElementById('fin-opps-container');
   const oppsCountEl = document.getElementById('fin-opps-count');
 
@@ -341,6 +345,7 @@ export function initializeFinanceDashboard(): void {
 
   let prefs = loadPreferences();
   let snapshot: MarketSnapshot | null = null;
+  let allComputedOpportunities: ArbitrageOpportunity[] = [];
   let opportunities: ArbitrageOpportunity[] = [];
   let selectedOpportunityId: string | null = null;
   const selectedNetworkByOppId = new Map<string, string>();
@@ -1179,6 +1184,15 @@ export function initializeFinanceDashboard(): void {
     bestContainer!.replaceChildren();
 
     if (!snapshot) {
+      if (bestTitleEl) {
+        bestTitleEl.textContent = copy.bestTitle;
+      }
+      if (bestSubtitle) {
+        bestSubtitle.textContent = copy.bestSubDefault;
+      }
+      if (backToBestBtn) {
+        backToBestBtn.hidden = true;
+      }
       if (isLoading) {
         const sk = el('div', 'fin-skeleton');
         sk.setAttribute('aria-hidden', 'true');
@@ -1200,13 +1214,22 @@ export function initializeFinanceDashboard(): void {
     }
 
     const activeOpp =
-      opportunities.find((o) => o.id === selectedOpportunityId) ??
+      (selectedOpportunityId
+        ? (opportunities.find((o) => o.id === selectedOpportunityId) ??
+          allComputedOpportunities.find((o) => o.id === selectedOpportunityId))
+        : null) ??
       opportunities[0] ??
       null;
 
     if (!activeOpp) {
+      if (bestTitleEl) {
+        bestTitleEl.textContent = copy.bestTitle;
+      }
       if (bestSubtitle) {
         bestSubtitle.textContent = copy.bestSubEmpty;
+      }
+      if (backToBestBtn) {
+        backToBestBtn.hidden = true;
       }
       const empty = el('div', 'fin-empty');
       empty.appendChild(
@@ -1231,14 +1254,25 @@ export function initializeFinanceDashboard(): void {
       return;
     }
 
+    const topOpp = opportunities[0] ?? null;
+    const isTopBest = Boolean(topOpp && activeOpp.id === topOpp.id);
+
+    if (bestTitleEl) {
+      bestTitleEl.textContent = isTopBest
+        ? copy.bestTitle
+        : copy.bestTitleSelected;
+    }
     if (bestSubtitle) {
-      bestSubtitle.textContent =
-        activeOpp.id === opportunities[0]?.id
-          ? copy.bestSubTop
-          : copy.bestSubManual;
+      bestSubtitle.textContent = isTopBest
+        ? copy.bestSubTop
+        : copy.bestSubManual;
+    }
+    if (backToBestBtn) {
+      backToBestBtn.hidden = isTopBest || !topOpp;
     }
 
     renderRouteDetailCard(bestContainer!, activeOpp, (netId) => {
+      selectedOpportunityId = activeOpp.id;
       selectedNetworkByOppId.set(activeOpp.id, netId);
       recomputeAndRender();
     });
@@ -1318,9 +1352,7 @@ export function initializeFinanceDashboard(): void {
     table.appendChild(thead);
 
     const tbody = document.createElement('tbody');
-    const activeId =
-      opportunities.find((o) => o.id === selectedOpportunityId)?.id ??
-      opportunities[0]?.id;
+    const activeId = selectedOpportunityId ?? opportunities[0]?.id;
 
     for (const opp of opportunities) {
       const tr = document.createElement('tr');
@@ -1415,11 +1447,11 @@ export function initializeFinanceDashboard(): void {
       const btn = el(
         'button',
         'fin-inspect-btn',
-        isEn ? 'Inspect' : 'Ver ruta',
+        isEn ? 'View loop' : 'Ver vuelta',
       );
       btn.type = 'button';
       btn.addEventListener('click', () => {
-        selectedOpportunityId = opp.id;
+        selectedOpportunityId = opp.id === opportunities[0]?.id ? null : opp.id;
         renderBestOpportunity();
         renderOpportunitiesTable();
         bestContainer?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1922,6 +1954,7 @@ export function initializeFinanceDashboard(): void {
 
   function recomputeAndRender() {
     if (!snapshot) {
+      allComputedOpportunities = [];
       renderBestOpportunity();
       renderOpportunitiesTable();
       renderManualSimulator();
@@ -1963,9 +1996,17 @@ export function initializeFinanceDashboard(): void {
       return a.additionalCostsArs - b.additionalCostsArs;
     });
 
+    allComputedOpportunities = computed;
     opportunities = prefs.onlyProfitable
       ? computed.filter((o) => o.netProfitArs > 0)
       : computed;
+
+    if (
+      selectedOpportunityId &&
+      !allComputedOpportunities.some((o) => o.id === selectedOpportunityId)
+    ) {
+      selectedOpportunityId = null;
+    }
 
     renderBestOpportunity();
     renderOpportunitiesTable();
@@ -2257,6 +2298,12 @@ export function initializeFinanceDashboard(): void {
     manualCapitalEl.value = new Intl.NumberFormat('es-AR', {
       maximumFractionDigits: 2,
     }).format(finalValue);
+  });
+
+  backToBestBtn?.addEventListener('click', () => {
+    selectedOpportunityId = null;
+    renderBestOpportunity();
+    renderOpportunitiesTable();
   });
 
   manualLoadBestBtn?.addEventListener('click', () => {

@@ -301,10 +301,24 @@ const t = getFinanzasCopy(locale);
 
       <section class="fin-card fin-best-card" aria-labelledby="fin-best-title">
         <div class="fin-section-head">
-          <h2 id="fin-best-title">{t.bestTitle}</h2>
-          <span id="fin-best-subtitle" class="fin-section-meta">
-            {t.bestSubDefault}
-          </span>
+          <div>
+            <h2 id="fin-best-title">{t.bestTitle}</h2>
+            <p
+              id="fin-best-subtitle"
+              class="fin-section-meta"
+              style="margin-top: 4px;"
+            >
+              {t.bestSubDefault}
+            </p>
+          </div>
+          <button
+            id="fin-back-to-best-btn"
+            type="button"
+            class="fin-btn fin-btn-sm"
+            hidden
+          >
+            {t.backToBestBtn}
+          </button>
         </div>
         <div id="fin-best-container">
           <div class="fin-skeleton" aria-hidden="true"></div>

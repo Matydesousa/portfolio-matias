@@ -139,6 +139,10 @@
     color 160ms ease;
 }
 
+.fin-btn[hidden] {
+  display: none;
+}
+
 .fin-btn:hover:not(:disabled) {
   background: #8ab7f029;
   border-color: var(--accent);

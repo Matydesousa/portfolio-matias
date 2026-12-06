@@ -32,9 +32,9 @@ export const finanzasCopy = {
       'Ajusta el volumen consultado en CriptoYa y recalcula las comisiones fijas de red.',
     filtersLegend: 'Criterios de filtrado',
     filterOperable: 'Solo mercados abiertos y cotizaciones vigentes (≤ 15 min)',
-    filterP2p: 'Incluir rutas P2P (Binance P2P, Bybit P2P, OKX P2P, etc.)',
+    filterP2p: 'Incluir vueltas P2P (Binance P2P, Bybit P2P, OKX P2P, etc.)',
     filterProfitable: 'Mostrar solo oportunidades rentables (> 0 %)',
-    filterIncompatible: 'Incluir rutas incompatibles o sin red verificada',
+    filterIncompatible: 'Incluir vueltas incompatibles o sin red verificada',
     myPlatformsSummaryTitle:
       'Mis plataformas (bancos, billeteras y exchanges donde tengo cuenta)',
     allEnabled: 'Todas habilitadas',
@@ -62,22 +62,24 @@ export const finanzasCopy = {
     overrideApplyBtn: 'Aplicar corrección',
     overrideRemoveBtn: 'Quitar',
     bestTitle: 'Mejor vuelta sugerida',
+    bestTitleSelected: 'Vuelta seleccionada',
+    backToBestBtn: 'Ver mejor vuelta (#1)',
     bestSubDefault:
-      'Ruta destacada según filtros actuales (red óptima por defecto)',
+      'Vuelta destacada según filtros actuales (red óptima por defecto)',
     bestSubTop:
-      'Mejor ruta sugerida · 1 ruta por combinación de entidades (red más conveniente por defecto)',
+      'Opción #1 más rentable · 1 vuelta por combinación de entidades (red más conveniente por defecto)',
     bestSubManual:
-      'Ruta de la vuelta seleccionada para inspección (podés cambiar de red abajo)',
-    bestSubEmpty: 'Sin rutas compatibles con los filtros actuales',
-    oppsTitle: 'Rutas sugeridas de la vuelta',
+      'Vuelta seleccionada para inspección (podés cambiar de red abajo o volver a la mejor vuelta)',
+    bestSubEmpty: 'Sin vueltas compatibles con los filtros actuales',
+    oppsTitle: 'Vueltas sugeridas',
     oppsSubtitle:
-      'Cada fila es una combinación única de entidades; cambiar de red no genera una ruta distinta.',
-    routeSingular: 'ruta',
-    routePlural: 'rutas',
+      'La opción #1 es la mejor vuelta actual y el resto son más opciones. Cada fila es una combinación única de entidades; cambiar de red no cambia de vuelta.',
+    routeSingular: 'vuelta',
+    routePlural: 'vueltas',
     manualSimTitle: 'Simulador manual de vuelta',
     manualSimSubtitle:
       'Elegí de forma individual banco, exchange de compra, red y exchange de venta para simular cualquier vuelta con las cotizaciones vigentes.',
-    manualSimLoadBestBtn: 'Cargar mejor ruta sugerida',
+    manualSimLoadBestBtn: 'Cargar mejor vuelta sugerida',
     manualSimCapitalLabel: 'Capital inicial (ARS)',
     manualSimBankLabel: '1 · Banco / Billetera (USD Oficial)',
     manualSimBuyLabel: '2 · Compra USDT (USD → USDT)',
@@ -224,7 +226,7 @@ export const finanzasCopy = {
     /* Top entidades más calientes */
     hotTitle: 'Top entidades más calientes del mercado',
     hotSubtitle:
-      'Ranking en vivo de las mejores apps para tener cuenta según precios actuales, presencia en las mejores rutas de arbitraje, comisiones y disponibilidad.',
+      'Ranking en vivo de las mejores apps para tener cuenta según precios actuales, presencia en las mejores vueltas de arbitraje, comisiones y disponibilidad.',
     hotTop10: 'Top 10',
     hotTop15: 'Top 15',
     hotFilterAll: 'Todos',
@@ -234,7 +236,7 @@ export const finanzasCopy = {
     hotLimitAria: 'Cantidad de posiciones',
     hotMetaPrefix: 'Índice de calor en vivo ·',
     hotMethodologyNote:
-      'Índice 0–100 calculado con cotizaciones reales del mercado: 40 % competitividad de precio en su pata, 35 % presencia y rentabilidad en el Top 25 de rutas de arbitraje, 15 % rieles locales (CBU/CVU) y costos de retiro, y 10 % disponibilidad horaria y frescura del dato.',
+      'Índice 0–100 calculado con cotizaciones reales del mercado: 40 % competitividad de precio en su pata, 35 % presencia y rentabilidad en el Top 25 de vueltas de arbitraje, 15 % rieles locales (CBU/CVU) y costos de retiro, y 10 % disponibilidad horaria y frescura del dato.',
     hotOffHoursNotice:
       'Fuera de horario bancario o fin de semana: el ranking incluye cotizaciones de bancos cerrados como referencia teórica para evaluar dónde conviene abrir cuenta.',
     hotLoading:
@@ -242,9 +244,9 @@ export const finanzasCopy = {
     hotEmpty:
       'No hay suficientes cotizaciones activas para armar este ranking.',
     hotScoreLabel: 'Índice',
-    hotBestRouteLabel: 'Mejor ruta',
-    hotInTopRoutesSingular: 'ruta top',
-    hotInTopRoutesPlural: 'rutas top',
+    hotBestRouteLabel: 'Mejor vuelta',
+    hotInTopRoutesSingular: 'vuelta top',
+    hotInTopRoutesPlural: 'vueltas top',
     hotRoleUsdBuy: 'USD Oficial',
     hotRoleUsdtBuy: 'Compra USDT',
     hotRoleUsdtSell: 'Venta USDT',
@@ -323,9 +325,9 @@ export const finanzasCopy = {
       'Adjusts the queried volume on CriptoYa and recalculates fixed network fees.',
     filtersLegend: 'Filtering criteria',
     filterOperable: 'Open markets and fresh quotes only (≤ 15 min)',
-    filterP2p: 'Include P2P routes (Binance P2P, Bybit P2P, OKX P2P, etc.)',
+    filterP2p: 'Include P2P loops (Binance P2P, Bybit P2P, OKX P2P, etc.)',
     filterProfitable: 'Show profitable opportunities only (> 0 %)',
-    filterIncompatible: 'Include incompatible routes or unverified networks',
+    filterIncompatible: 'Include incompatible loops or unverified networks',
     myPlatformsSummaryTitle:
       'My platforms (banks, wallets, and exchanges where I hold an account)',
     allEnabled: 'All enabled',
@@ -352,22 +354,24 @@ export const finanzasCopy = {
     overrideApplyBtn: 'Apply override',
     overrideRemoveBtn: 'Remove',
     bestTitle: 'Best suggested loop',
+    bestTitleSelected: 'Selected loop',
+    backToBestBtn: 'View best loop (#1)',
     bestSubDefault:
-      'Featured route under current filters (optimal network by default)',
+      'Featured loop under current filters (optimal network by default)',
     bestSubTop:
-      'Top suggested route · 1 route per entity combination (best network by default)',
+      '#1 most profitable option · 1 loop per entity combination (best network by default)',
     bestSubManual:
-      'Selected loop route for inspection (you can switch networks below)',
-    bestSubEmpty: 'No compatible routes with current filters',
-    oppsTitle: 'Suggested loop routes',
+      'Selected loop for inspection (you can switch networks below or return to the best loop)',
+    bestSubEmpty: 'No compatible loops with current filters',
+    oppsTitle: 'Suggested loops',
     oppsSubtitle:
-      'Each row is a unique entity combination; switching networks keeps the same route.',
-    routeSingular: 'route',
-    routePlural: 'routes',
+      '#1 is the current best loop and the rest are more options. Each row is a unique entity combination; switching networks keeps the same loop.',
+    routeSingular: 'loop',
+    routePlural: 'loops',
     manualSimTitle: 'Manual loop simulator',
     manualSimSubtitle:
       'Pick each entity individually (bank, buy exchange, network, and sell exchange) to simulate any loop with live quotes.',
-    manualSimLoadBestBtn: 'Load best suggested route',
+    manualSimLoadBestBtn: 'Load best suggested loop',
     manualSimCapitalLabel: 'Initial capital (ARS)',
     manualSimBankLabel: '1 · Bank / Wallet (Official USD)',
     manualSimBuyLabel: '2 · Buy USDT (USD → USDT)',
@@ -511,7 +515,7 @@ export const finanzasCopy = {
     /* Top hottest market entities */
     hotTitle: 'Top hottest market entities',
     hotSubtitle:
-      'Live ranking of the best apps to hold an account in based on current quotes, presence in top arbitrage routes, fees, and availability.',
+      'Live ranking of the best apps to hold an account in based on current quotes, presence in top arbitrage loops, fees, and availability.',
     hotTop10: 'Top 10',
     hotTop15: 'Top 15',
     hotFilterAll: 'All',
@@ -521,15 +525,15 @@ export const finanzasCopy = {
     hotLimitAria: 'Ranking size',
     hotMetaPrefix: 'Live heat score ·',
     hotMethodologyNote:
-      '0–100 score built from live market quotes: 40% price competitiveness in each leg, 35% presence & return across the Top 25 arbitrage routes, 15% local rails (CBU/CVU) & withdrawal costs, and 10% operating hours & quote freshness.',
+      '0–100 score built from live market quotes: 40% price competitiveness in each leg, 35% presence & return across the Top 25 arbitrage loops, 15% local rails (CBU/CVU) & withdrawal costs, and 10% operating hours & quote freshness.',
     hotOffHoursNotice:
       'Outside banking hours or weekend: the ranking includes closed banks as reference so you can still see where opening an account pays off.',
     hotLoading: 'Computing live ranking from market quotes...',
     hotEmpty: 'Not enough active quotes to build this ranking yet.',
     hotScoreLabel: 'Score',
-    hotBestRouteLabel: 'Best route',
-    hotInTopRoutesSingular: 'top route',
-    hotInTopRoutesPlural: 'top routes',
+    hotBestRouteLabel: 'Best loop',
+    hotInTopRoutesSingular: 'top loop',
+    hotInTopRoutesPlural: 'top loops',
     hotRoleUsdBuy: 'Official USD',
     hotRoleUsdtBuy: 'Buy USDT',
     hotRoleUsdtSell: 'Sell USDT',
