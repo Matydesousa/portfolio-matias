@@ -50,8 +50,6 @@ export function createHistoryController(options: {
   const metaRet24h = document.getElementById('fin-meta-ret-24h');
   const chartRet30d = document.getElementById('fin-chart-ret-30d');
   const metaRet30d = document.getElementById('fin-meta-ret-30d');
-  const chartRetForecast = document.getElementById('fin-chart-ret-forecast');
-  const metaRetForecast = document.getElementById('fin-meta-ret-forecast');
 
   const chartPriceUsd = document.getElementById('fin-chart-price-usd');
   const metaPriceUsd = document.getElementById('fin-meta-price-usd');
@@ -95,15 +93,9 @@ export function createHistoryController(options: {
     container: HTMLElement | null,
     points: StatsBucketPoint[],
     formatVal: (v: number) => string,
-    extraBadgeText?: string,
   ) => {
     if (!container) return;
     container.replaceChildren();
-    if (extraBadgeText) {
-      const badge = el('span', 'fin-badge', extraBadgeText);
-      badge.dataset.tone = 'accent';
-      container.appendChild(badge);
-    }
     if (points.length === 0) return;
 
     const minVal = Math.min(...points.map((p) => p.min));
@@ -132,8 +124,6 @@ export function createHistoryController(options: {
     formatVal: (v: number) => string;
     ariaLabel: string;
     lowerIsBetter?: boolean;
-    dashed?: boolean;
-    extraBadge?: string;
   }) => {
     const {
       host,
@@ -142,10 +132,8 @@ export function createHistoryController(options: {
       formatVal,
       ariaLabel,
       lowerIsBetter = false,
-      dashed = false,
-      extraBadge,
     } = params;
-    renderSummaryPills(metaHost, points, formatVal, extraBadge);
+    renderSummaryPills(metaHost, points, formatVal);
     if (!host) return;
 
     const timestamps = points.map((p) => p.epochMs);
@@ -159,19 +147,16 @@ export function createHistoryController(options: {
         {
           label: t.statsSeriesMax,
           color: maxColor,
-          dashed,
           values: points.map((p) => p.max),
         },
         {
           label: t.statsSeriesAvg,
           color: '#8bb9ff',
-          dashed,
           values: points.map((p) => p.avg),
         },
         {
           label: t.statsSeriesMin,
           color: minColor,
-          dashed,
           values: points.map((p) => p.min),
         },
       ],
@@ -179,17 +164,6 @@ export function createHistoryController(options: {
       emptyText: t.historyNoData,
       ariaLabel,
     });
-  };
-
-  const confidenceText = (c: 'low' | 'medium' | 'high'): string => {
-    switch (c) {
-      case 'high':
-        return t.statsConfHigh;
-      case 'medium':
-        return t.statsConfMedium;
-      default:
-        return t.statsConfLow;
-    }
   };
 
   const renderStats = () => {
@@ -227,39 +201,7 @@ export function createHistoryController(options: {
       ariaLabel: t.statsChart2Title,
     });
 
-    // 3. Estimación próximas 24 h (guía estadística — exige >= 6h o >= 2 días reales)
-    const f = retGroup.forecast24h;
-    if (!f.hasEnoughData) {
-      if (metaRetForecast) {
-        metaRetForecast.replaceChildren();
-        const badgeText =
-          locale === 'en'
-            ? `Collecting (${f.currentHours}/${f.requiredHours} h)`
-            : `En recolección (${f.currentHours}/${f.requiredHours} h)`;
-        const badge = el('span', 'fin-badge', badgeText);
-        badge.dataset.tone = 'warning';
-        metaRetForecast.appendChild(badge);
-      }
-      if (chartRetForecast) {
-        const msg =
-          locale === 'en'
-            ? `Collecting real data to forecast: ${f.currentHours}/${f.requiredHours} h recorded (auto-captured every 15 min).`
-            : `Faltan datos reales para estimar: ${f.currentHours}/${f.requiredHours} h recolectadas (captura automática cada 15 min).`;
-        chartRetForecast.replaceChildren(el('div', 'fin-empty', msg));
-      }
-    } else {
-      renderBandChart({
-        host: chartRetForecast,
-        metaHost: metaRetForecast,
-        points: f.points,
-        formatVal: (v) => formatPct(v),
-        ariaLabel: t.statsChart3Title,
-        dashed: true,
-        extraBadge: confidenceText(f.confidence),
-      });
-    }
-
-    // 4. Dólar Oficial (compra USD)
+    // 3. Dólar Oficial (compra USD)
     const usdPoints =
       priceRanges.usd === '30d'
         ? data.prices.usdOficial.daily30d

@@ -1015,17 +1015,17 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await page.waitForLoadState('load');
   await expect(page.locator('#fin-hot-list')).toContainText('#1');
 
-  // Cambiar a Estadísticas: 6 gráficos (3 de rendimiento min/prom/max + 3 de precios con toggle 24h/30d)
+  // Cambiar a Estadísticas: 5 gráficos reales (2 de rendimiento min/prom/max + 3 de precios con toggle 24h/30d)
   await page.locator('.site-header [data-fin-section="historico"]').click();
   await expect(page.locator('#section-historico')).toBeVisible();
   await expect(page.locator('#fin-history-alerts')).toBeEmpty();
   await expect(page.locator('#fin-history-meta')).toContainText('16 muestras');
   await expect(page.locator('#fin-history-meta')).toContainText('3/30 días');
+  await expect(page.locator('#fin-chart-ret-forecast')).toHaveCount(0);
 
   for (const selector of [
     '#fin-chart-ret-24h svg',
     '#fin-chart-ret-30d svg',
-    '#fin-chart-ret-forecast svg',
     '#fin-chart-price-usd svg',
     '#fin-chart-price-usdtusd svg',
     '#fin-chart-price-usdtars svg',
@@ -1075,9 +1075,10 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(
     page.locator('.site-header [data-fin-section="historico"]'),
   ).toHaveText('Statistics');
-  await expect(page.locator('#fin-ret-forecast-title')).toContainText(
-    'Next 24h forecast (guide)',
+  await expect(page.locator('#fin-ret-24h-title')).toContainText(
+    'Last 24h return',
   );
+  await expect(page.locator('#fin-ret-forecast-title')).toHaveCount(0);
 });
 
 test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio de red en vivo y badge no verificada', async ({
