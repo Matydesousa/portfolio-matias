@@ -691,17 +691,9 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
   await expect(oficialRows.nth(2)).toContainText('Banco Supervielle');
   await expect(page.locator('#fin-table-oficial')).toContainText('Cerrado');
 
-  // Toggle "Mejores precios": ordena estrictamente por precio sin importar Abierto/Cerrado/Desactualizado
-  const bestPriceBtn = page.locator('#fin-markets-best-price');
-  await expect(bestPriceBtn).toHaveAttribute('aria-pressed', 'false');
-  await bestPriceBtn.click();
-  await expect(bestPriceBtn).toHaveAttribute('aria-pressed', 'true');
-  await expect(oficialRows.nth(0)).toContainText('Banco Supervielle');
-  await expect(oficialRows.nth(1)).toContainText('Banco Nación');
-  await expect(oficialRows.nth(2)).toContainText('Brubank');
-  await bestPriceBtn.click();
-  await expect(bestPriceBtn).toHaveAttribute('aria-pressed', 'false');
-  await expect(oficialRows.nth(0)).toContainText('Brubank');
+  // Vista limpia: sin botón "Mejores precios" ni banner informativo de cerradas/stale en #fin-alerts
+  await expect(page.locator('#fin-markets-best-price')).toHaveCount(0);
+  await expect(page.locator('#fin-alerts')).toBeEmpty();
 
   await page.getByRole('tab', { name: 'USDT / USD' }).click();
   await expect(page.locator('#fin-table-usdt-usd')).toBeVisible();
@@ -1455,21 +1447,26 @@ test('auditoría Dólar Oficial en UI: exclusión de Plan Ultra, mantenimiento U
 
   await page.goto('/finanzas');
 
-  // Con Plan Ultra apagado y Ualá en mantenimiento, la única operable es Reba ($ 1.650)
+  // Con Plan Ultra apagado y Ualá en mantenimiento, la única operable es Reba ($ 1.650), sin líneas de "Verif." ni badge "Confirmada"
   const bestCard = page.locator('.fin-best-card');
   await expect(bestCard).toContainText('Reba');
   await expect(bestCard).not.toContainText('Brubank (Plan Ultra)');
   await expect(bestCard).not.toContainText('Ualá');
-  await expect(bestCard).toContainText('Confirmada');
-  await expect(bestCard).toContainText('Verif. 2026-12-06');
+  await expect(bestCard).not.toContainText('Verif.');
+  await expect(bestCard).not.toContainText('Confirmada');
 
-  // La tabla de Dólar Oficial muestra Plan Ultra (Requiere plan), Ualá (Mantenimiento) y fuentes de verificación
+  // La tabla de Dólar Oficial muestra Plan Ultra (Requiere plan) y Ualá (Mantenimiento) sin saturar con "Verif."
   const tableOficial = page.locator('#fin-table-oficial');
   await expect(tableOficial).toContainText('Plan Ultra');
   await expect(tableOficial).toContainText('Requiere plan');
   await expect(tableOficial).toContainText('Mantenimiento');
   await expect(tableOficial).toContainText('02:00–04:00 ART');
-  await expect(tableOficial).toContainText('Prueba real app Brubank');
+  await expect(tableOficial).not.toContainText('Verif.');
+  await expect(
+    tableOficial
+      .locator('.fin-badge[title*="Prueba real app Brubank"]')
+      .first(),
+  ).toBeAttached();
 
   // Al habilitar "Plan Ultra" dentro de Mis plataformas, Brubank ($ 1.645) pasa a ser la Mejor oportunidad
   await page
@@ -1501,7 +1498,7 @@ test('auditoría Dólar Oficial en UI: exclusión de Plan Ultra, mantenimiento U
   }
 });
 
-test('vueltas únicas sin duplicar por red y simulador manual de vuelta al fondo de Mercado', async ({
+test('vueltas únicas sin duplicar por red y sin simulador manual al fondo de Mercado', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1660,40 +1657,8 @@ test('vueltas únicas sin duplicar por red y simulador manual de vuelta al fondo
     page.locator('#fin-opps-container tbody tr').first(),
   ).toContainText('Polygon (POL)');
 
-  // 2. Simulador manual ubicado al fondo de Mercado (después de Cotizaciones de mercado)
-  const orderOk = await page.evaluate(() => {
-    const markets = document.getElementById('fin-markets-title');
-    const manual = document.getElementById('fin-manual-simulator');
-    if (!markets || !manual) return false;
-    return Boolean(
-      markets.compareDocumentPosition(manual) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
-  });
-  expect(orderOk).toBe(true);
-
-  const manualSec = page.locator('#fin-manual-simulator');
-  const manualResult = page.locator('#fin-manual-result');
-  await expect(manualSec).toBeVisible();
-  await expect(manualResult).toContainText('Brubank');
-  await expect(manualResult).toContainText('TON Network');
-
-  // Seleccionar entidades individuales y cambiar capital y red en el simulador manual
-  await page.locator('#fin-manual-bank').selectOption('reba');
-  await expect(manualResult).toContainText('Reba');
-  await expect(manualResult).toContainText('1.650,00');
-
-  await page.locator('#fin-manual-capital').fill('2000000');
-  await expect(manualResult).toContainText('2.000.000,00');
-
-  await page.locator('#fin-manual-network').selectOption('POLYGON');
-  await expect(manualResult).toContainText('0,50 USDT');
-  await expect(manualResult).toContainText('870,00');
-
-  // Botón "Cargar mejor vuelta sugerida" sincroniza desde la mejor vuelta superior
-  await page.locator('#fin-manual-load-best').click();
-  await expect(page.locator('#fin-manual-bank')).toHaveValue('brubank');
-  await expect(manualResult).toContainText('Brubank');
+  // 2. Simulador manual eliminado del DOM de Mercado
+  await expect(page.locator('#fin-manual-simulator')).toHaveCount(0);
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
