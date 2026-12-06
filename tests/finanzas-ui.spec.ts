@@ -716,7 +716,11 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
   await expect.poll(() => lastRequestedCapital).toBe('2000000');
 
   // Filtrar plataformas del usuario: desmarcar todas -> estado vacío
-  await page.locator('.fin-platforms-details summary').click();
+  await page
+    .locator('.fin-platforms-details')
+    .first()
+    .locator('summary')
+    .click();
   await page.locator('#fin-platforms-none').click();
   await expect(bestCard).toContainText(
     'No se encontraron oportunidades disponibles',
@@ -1305,6 +1309,188 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
   await expect(bestCard).toContainText('0,50 USDT');
   await expect(bestCard).toContainText('870,00');
   await expect(bestCard).toContainText('0,09 %');
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `overflow en ${width}px`,
+    ).toBeLessThanOrEqual(width);
+  }
+});
+
+test('auditoría Dólar Oficial en UI: exclusión de Plan Ultra, mantenimiento Ualá y corrección verificada a $ 1.670', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const nowIso = '2026-12-06T15:00:00.000Z';
+  const snapshot: MarketSnapshot = {
+    fetchedAt: nowIso,
+    capitalArs: 1_000_000,
+    volumeUsdt: 600,
+    referenceUsdAsk: 1650,
+    cached: false,
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtUsd: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtArs: { ok: true, status: 'live', updatedAt: nowIso },
+      fees: { ok: true, status: 'live', updatedAt: nowIso },
+    },
+    officialUsd: [
+      {
+        slug: 'brubank-ultra',
+        name: 'Brubank (Plan Ultra)',
+        ask: 1645,
+        bid: 1605,
+        isBank: true,
+        is24x7: true,
+        hours: { open: '06:00', close: '23:59' },
+        hoursLabel: '06:00–00:00 ART',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.brubank.com/',
+        quoteTier: 'subscription',
+        requiredPlanId: 'brubank-ultra',
+        tierLabelEs: 'Plan Ultra',
+        tierLabelEn: 'Ultra Plan',
+        availabilityConfidence: 'confirmed',
+        verificationSource:
+          'Prueba real app Brubank (02:46 ART) + ComparaDólar',
+        verifiedAt: '2026-12-06',
+      },
+      {
+        slug: 'uala',
+        name: 'Ualá',
+        ask: 1645,
+        bid: 1621,
+        isBank: true,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7 (mant. 02:00–04:00 ART)',
+        marketStatus: 'maintenance',
+        statusReasonEs:
+          'Servicio no disponible por mantenimiento (02:00–04:00 ART)',
+        statusReasonEn:
+          'Unavailable during nightly maintenance (02:00–04:00 ART)',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.uala.com.ar/',
+        quoteTier: 'normal',
+        availabilityConfidence: 'confirmed',
+        verificationSource:
+          'Prueba real app Ualá (02:00–04:00 ART) · uala.com.ar',
+        verifiedAt: '2026-12-06',
+      },
+      {
+        slug: 'reba',
+        name: 'Reba',
+        ask: 1650,
+        bid: 1550,
+        isBank: false,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.reba.com.ar/',
+        quoteTier: 'normal',
+        availabilityConfidence: 'confirmed',
+        verificationSource: 'reba.com.ar (24/7 digital)',
+        verifiedAt: '2026-12-06',
+      },
+    ],
+    usdtUsd: [
+      {
+        slug: 'fiwind',
+        name: 'Fiwind',
+        ask: 1.045,
+        totalAsk: 1.045,
+        bid: 1.03,
+        totalBid: 1.03,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdtArs: [
+      {
+        slug: 'fiwind',
+        name: 'Fiwind',
+        ask: 1765,
+        totalAsk: 1765,
+        bid: 1755,
+        totalBid: 1755,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdtFees: {},
+    opportunities: [],
+  };
+
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(snapshot),
+    }),
+  );
+
+  await page.goto('/finanzas');
+
+  // Con Plan Ultra apagado y Ualá en mantenimiento, la única operable es Reba ($ 1.650)
+  const bestCard = page.locator('.fin-best-card');
+  await expect(bestCard).toContainText('Reba');
+  await expect(bestCard).not.toContainText('Brubank (Plan Ultra)');
+  await expect(bestCard).not.toContainText('Ualá');
+  await expect(bestCard).toContainText('Confirmada');
+  await expect(bestCard).toContainText('Verif. 2026-12-06');
+
+  // La tabla de Dólar Oficial muestra Plan Ultra (Requiere plan), Ualá (Mantenimiento) y fuentes de verificación
+  const tableOficial = page.locator('#fin-table-oficial');
+  await expect(tableOficial).toContainText('Plan Ultra');
+  await expect(tableOficial).toContainText('Requiere plan');
+  await expect(tableOficial).toContainText('Mantenimiento');
+  await expect(tableOficial).toContainText('02:00–04:00 ART');
+  await expect(tableOficial).toContainText('Prueba real app Brubank');
+
+  // Al habilitar "Plan Ultra" dentro de Mis plataformas, Brubank ($ 1.645) pasa a ser la Mejor oportunidad
+  await page
+    .locator('.fin-platforms-details')
+    .first()
+    .locator('summary')
+    .click();
+  await page.locator('[data-plan-id="brubank-ultra"]').check();
+  await expect(bestCard).toContainText('Brubank (Plan Ultra)');
+  await expect(bestCard).toContainText('1.645,00');
+
+  // Al aplicar una corrección verificada de $ 1.670 como cuenta normal, Reba ($ 1.650) vuelve a ganar y tabla muestra $ 1.670 Corregido
+  await page.locator('.fin-overrides-details summary').click();
+  await page.locator('#fin-override-entity').selectOption('brubank-ultra');
+  await page.locator('#fin-override-ask').fill('1670');
+  await page.locator('#fin-override-note').fill('Cotización normal en app');
+  await page.locator('#fin-override-apply').click();
+
+  await expect(tableOficial).toContainText('1.670,00');
+  await expect(tableOficial).toContainText('Corregido');
+  await expect(bestCard).toContainText('Reba');
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

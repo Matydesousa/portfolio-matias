@@ -17,6 +17,12 @@ import {
   parseKucoinUsdtChains,
 } from '../src/lib/finanzas/networks';
 import {
+  applyOfficialUsdUserOverrides,
+  classifyQuoteTier,
+  discoverSubscriptionPlans,
+  enrichOfficialUsdQuote,
+} from '../src/lib/finanzas/official-usd-rules';
+import {
   buildRegulatoryRules,
   filterEntities,
   mergeLiveEntityCatalog,
@@ -1341,4 +1347,239 @@ test('parsers oficiales de KuCoin y Bitget normalizan redes, estados y needTag',
   expect(bitget.ARBITRUM.withdraw).toBeCloseTo(0.15, 6);
   expect(bitget.ARBITRUM.minWithdrawUsdt).toBe(5);
   expect(bitget.ARBITRUM.source).toBe('official_api');
+});
+
+test('auditoría Dólar Oficial: Brubank Ultra/02:46 ART, Ualá mantenimiento 02:00–04:00, feriados, suscripciones y overrides', () => {
+  // 1. Brubank Ultra vs normal + franja cerrada a las 02:46 ART (pese a is24x7:true y stale:false en ComparaDólar)
+  const at0246ArtMs = Date.parse('2026-12-03T05:46:00.000Z'); // Jueves 02:46 ART
+  const brubank0246 = enrichOfficialUsdQuote({
+    slug: 'brubank-ultra',
+    rawName: 'Brubank',
+    ask: 1645,
+    bid: 1605,
+    isBank: true,
+    apiIs24x7: true,
+    apiHours: null,
+    conditions: 'Solo para clientes Ultra',
+    lastSeenAt: new Date(at0246ArtMs).toISOString(),
+    ageSeconds: 10,
+    isStale: false,
+    url: 'https://www.brubank.com/',
+    nowMs: at0246ArtMs,
+  });
+  expect(brubank0246.name).toBe('Brubank (Plan Ultra)');
+  expect(brubank0246.quoteTier).toBe('subscription');
+  expect(brubank0246.requiredPlanId).toBe('brubank-ultra');
+  expect(brubank0246.marketStatus).toBe('closed');
+  expect(brubank0246.availabilityConfidence).toBe('confirmed');
+  expect(brubank0246.statusReasonEs).toContain('02:46 ART');
+
+  // 2. Ualá a las 02:30 ART está en mantenimiento aunque la API informe 24/7 y dato fresco; a las 04:05 ART abre
+  const at0230ArtMs = Date.parse('2026-12-03T05:30:00.000Z'); // Jueves 02:30 ART
+  const uala0230 = enrichOfficialUsdQuote({
+    slug: 'uala',
+    rawName: 'Ualá',
+    ask: 1645,
+    bid: 1621,
+    isBank: true,
+    apiIs24x7: true,
+    apiHours: null,
+    conditions: null,
+    lastSeenAt: new Date(at0230ArtMs).toISOString(),
+    ageSeconds: 15,
+    isStale: false,
+    url: 'https://www.uala.com.ar/',
+    nowMs: at0230ArtMs,
+  });
+  expect(uala0230.marketStatus).toBe('maintenance');
+  expect(uala0230.availabilityConfidence).toBe('confirmed');
+  expect(uala0230.statusReasonEs).toContain('02:00–04:00 ART');
+
+  const at0405ArtMs = Date.parse('2026-12-03T07:05:00.000Z'); // Jueves 04:05 ART
+  const uala0405 = enrichOfficialUsdQuote({
+    slug: 'uala',
+    rawName: 'Ualá',
+    ask: 1645,
+    bid: 1621,
+    isBank: true,
+    apiIs24x7: true,
+    apiHours: null,
+    lastSeenAt: new Date(at0405ArtMs).toISOString(),
+    ageSeconds: 15,
+    isStale: false,
+    url: 'https://www.uala.com.ar/',
+    nowMs: at0405ArtMs,
+  });
+  expect(uala0405.marketStatus).toBe('open');
+  expect(uala0405.availabilityConfidence).toBe('confirmed');
+
+  // 3. Exclusión de plan Ultra salvo que el usuario lo active en Mis plataformas
+  const at1400ArtMs = Date.parse('2026-12-03T17:00:00.000Z'); // Jueves 14:00 ART
+  const brubank1400 = enrichOfficialUsdQuote({
+    slug: 'brubank-ultra',
+    rawName: 'Brubank',
+    ask: 1645,
+    bid: 1605,
+    isBank: true,
+    apiIs24x7: true,
+    apiHours: null,
+    conditions: 'Solo para clientes Ultra',
+    lastSeenAt: new Date(at1400ArtMs).toISOString(),
+    ageSeconds: 10,
+    isStale: false,
+    url: 'https://www.brubank.com/',
+    nowMs: at1400ArtMs,
+  });
+  expect(brubank1400.marketStatus).toBe('open');
+
+  const fiwindUsd = makeCrypto({
+    slug: 'fiwind',
+    name: 'Fiwind',
+    totalAsk: 1.05,
+  });
+  const fiwindArs = makeCrypto({
+    slug: 'fiwind',
+    name: 'Fiwind',
+    totalBid: 1750,
+  });
+
+  const withoutUltra = computeArbitrageOpportunities({
+    officialUsd: [brubank1400],
+    usdtUsd: [fiwindUsd],
+    usdtArs: [fiwindArs],
+    usdtFees: {},
+    options: { capitalArs: 1_000_000, enabledPlans: [], onlyOperableNow: true },
+  });
+  expect(withoutUltra).toHaveLength(0);
+
+  const withUltra = computeArbitrageOpportunities({
+    officialUsd: [brubank1400],
+    usdtUsd: [fiwindUsd],
+    usdtArs: [fiwindArs],
+    usdtFees: {},
+    options: {
+      capitalArs: 1_000_000,
+      enabledPlans: ['brubank-ultra'],
+      onlyOperableNow: true,
+    },
+  });
+  expect(withUltra).toHaveLength(1);
+  expect(withUltra[0].isOperable).toBe(true);
+  expect(withUltra[0].isUserPlanEligible).toBe(true);
+
+  // Al incluir no operables (onlyOperableNow: false, includeIncompatible: true), Ualá en mantenimiento queda marcada como no operable
+  const withMaint = computeArbitrageOpportunities({
+    officialUsd: [uala0230],
+    usdtUsd: [fiwindUsd],
+    usdtArs: [fiwindArs],
+    usdtFees: {},
+    options: {
+      capitalArs: 1_000_000,
+      onlyOperableNow: false,
+      includeIncompatible: true,
+    },
+  });
+  expect(withMaint).toHaveLength(1);
+  expect(withMaint[0].isOperable).toBe(false);
+  expect(withMaint[0].warnings.some((w) => w.includes('02:00–04:00'))).toBe(
+    true,
+  );
+
+  // 4. Feriados nacionales, horarios efectivos y confianza no verificada (Plus, BNA, Cocos Bank)
+  const holidayMs = Date.parse('2026-03-24T15:00:00.000Z'); // Martes feriado 12:00 ART
+  const bnaHoliday = enrichOfficialUsdQuote({
+    slug: 'banco-nacion',
+    rawName: 'Banco Nación',
+    ask: 1645,
+    bid: 1595,
+    isBank: true,
+    apiIs24x7: false,
+    apiHours: { open: '10:00', close: '17:00' },
+    lastSeenAt: new Date(holidayMs).toISOString(),
+    ageSeconds: 10,
+    isStale: false,
+    url: 'https://www.bna.com.ar/',
+    nowMs: holidayMs,
+  });
+  expect(bnaHoliday.marketStatus).toBe('holiday');
+  expect(bnaHoliday.availabilityConfidence).toBe('confirmed');
+
+  // BNA a las 15:30 ART ya cerró (opera 10:00–15:00 ART aunque ComparaDólar informe 17:00)
+  const at1530ArtMs = Date.parse('2026-12-03T18:30:00.000Z');
+  const bna1530 = enrichOfficialUsdQuote({
+    slug: 'banco-nacion',
+    rawName: 'Banco Nación',
+    ask: 1645,
+    bid: 1595,
+    isBank: true,
+    apiIs24x7: false,
+    apiHours: { open: '10:00', close: '17:00' },
+    lastSeenAt: new Date(at1530ArtMs).toISOString(),
+    ageSeconds: 10,
+    isStale: false,
+    url: 'https://www.bna.com.ar/',
+    nowMs: at1530ArtMs,
+  });
+  expect(bna1530.marketStatus).toBe('closed');
+  expect(bna1530.hoursLabel).toBe('10:00–15:00 ART');
+
+  // Plus Cambio el domingo cerrado pese a is24x7:true en API; Cocos Bank fin de semana queda no verificado
+  const sundayMs = Date.parse('2026-12-06T15:00:00.000Z');
+  const plusSunday = enrichOfficialUsdQuote({
+    slug: 'plus',
+    rawName: 'Plus',
+    ask: 1655,
+    bid: 1615,
+    isBank: false,
+    apiIs24x7: true,
+    apiHours: null,
+    lastSeenAt: new Date(sundayMs).toISOString(),
+    ageSeconds: 10,
+    isStale: false,
+    url: null,
+    nowMs: sundayMs,
+  });
+  expect(plusSunday.marketStatus).toBe('closed');
+  expect(plusSunday.is24x7).toBe(false);
+
+  const cocosSunday = enrichOfficialUsdQuote({
+    slug: 'cocos-bank',
+    rawName: 'Cocos Bank',
+    ask: 1645,
+    bid: 1620,
+    isBank: true,
+    apiIs24x7: true,
+    apiHours: null,
+    lastSeenAt: new Date(sundayMs).toISOString(),
+    ageSeconds: 10,
+    isStale: false,
+    url: null,
+    nowMs: sundayMs,
+  });
+  expect(cocosSunday.availabilityConfidence).toBe('unverified');
+
+  // Clasificación de tier promocional + corrección verificada de usuario ($ 1.670 normal en Brubank)
+  expect(
+    classifyQuoteTier({ slug: 'x', conditions: 'Precio promocional' })
+      .quoteTier,
+  ).toBe('promotional');
+  expect(discoverSubscriptionPlans([brubank1400]).map((p) => p.id)).toContain(
+    'brubank-ultra',
+  );
+
+  const overridden = applyOfficialUsdUserOverrides([brubank1400], {
+    'brubank-ultra': {
+      slug: 'brubank-ultra',
+      ask: 1670,
+      forcedStatus: 'auto',
+      treatAsNormal: true,
+      note: 'Precio normal en app sin Ultra',
+      updatedAt: '2026-12-06T12:00:00.000Z',
+    },
+  });
+  expect(overridden[0].ask).toBe(1670);
+  expect(overridden[0].apiRawAsk).toBe(1645);
+  expect(overridden[0].quoteTier).toBe('normal');
+  expect(overridden[0].hasVerifiedOverride).toBe(true);
+  expect(overridden[0].availabilityConfidence).toBe('confirmed');
 });

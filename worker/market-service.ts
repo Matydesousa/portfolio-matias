@@ -3,7 +3,6 @@ import {
   STALE_THRESHOLD_SECONDS,
   bucketVolumeUsdt,
   computeArbitrageOpportunities,
-  evaluateBuenosAiresMarketStatus,
 } from '../src/lib/finanzas/arbitrage';
 import {
   mergeUsdtFeesSources,
@@ -12,11 +11,18 @@ import {
   parseKucoinUsdtChains,
 } from '../src/lib/finanzas/networks';
 import {
+  FALLBACK_ARGENTINA_HOLIDAYS_2026,
+  enrichOfficialUsdQuote,
+  findHolidayForDate,
+  getBuenosAiresClockParts,
+} from '../src/lib/finanzas/official-usd-rules';
+import {
   getExchangeMeta,
   sanitizeExternalUrl,
 } from '../src/lib/finanzas/platforms';
 import type {
   CryptoQuote,
+  HolidayEntry,
   MarketHours,
   MarketSnapshot,
   OfficialUsdQuote,
@@ -32,6 +38,7 @@ const BITGET_USDT_CHAINS_URL =
 
 const QUOTE_TTL_MS = 45_000;
 const FEES_TTL_MS = 300_000; // 5 minutos
+const HOLIDAYS_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas
 const STALE_FALLBACK_MAX_MS = 900_000;
 const MANUAL_REFRESH_COOLDOWN_MS = 10_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
@@ -46,6 +53,7 @@ interface CacheEntry<T> {
 const comparadolarCache = new Map<string, CacheEntry<OfficialUsdQuote[]>>();
 const feesCache = new Map<string, CacheEntry<UsdtFeesMap>>();
 const tickerCache = new Map<string, CacheEntry<CryptoQuote[]>>();
+const holidaysCache = new Map<string, CacheEntry<HolidayEntry[]>>();
 
 interface RawComparaDolarItem {
   slug?: unknown;
@@ -56,6 +64,7 @@ interface RawComparaDolarItem {
   isBank?: unknown;
   is24x7?: unknown;
   hours?: unknown;
+  conditions?: unknown;
   lastSeenAt?: unknown;
   stale?: unknown;
   url?: unknown;
@@ -100,6 +109,7 @@ function parseHours(raw: unknown): MarketHours | null {
 function normalizeComparaDolar(
   raw: unknown,
   nowMs: number,
+  holidays: readonly HolidayEntry[] = FALLBACK_ARGENTINA_HOLIDAYS_2026,
 ): OfficialUsdQuote[] {
   if (!Array.isArray(raw)) {
     throw new Error('Formato inesperado de ComparaDólar');
@@ -116,7 +126,10 @@ function normalizeComparaDolar(
     const bid = Number.isFinite(rawBid) && rawBid > 0 ? rawBid : null;
     const is24x7 = Boolean(item.is24x7);
     const hours = parseHours(item.hours);
-    const market = evaluateBuenosAiresMarketStatus(is24x7, hours, nowMs);
+    const conditions =
+      typeof item.conditions === 'string' && item.conditions.trim()
+        ? item.conditions.trim()
+        : null;
 
     const lastSeenAt =
       typeof item.lastSeenAt === 'string' ? item.lastSeenAt : null;
@@ -132,30 +145,56 @@ function normalizeComparaDolar(
       Boolean(item.stale) ||
       (ageSeconds !== null && ageSeconds > STALE_THRESHOLD_SECONDS);
 
-    results.push({
-      slug,
-      name:
-        typeof item.prettyName === 'string' && item.prettyName.trim()
-          ? item.prettyName.trim()
-          : typeof item.name === 'string'
-            ? item.name
-            : slug,
-      ask,
-      bid,
-      isBank: Boolean(item.isBank),
-      is24x7,
-      hours,
-      hoursLabel: market.hoursLabel,
-      marketStatus: market.status,
-      lastSeenAt,
-      ageSeconds,
-      isStale,
-      url: sanitizeExternalUrl(typeof item.url === 'string' ? item.url : null),
-    });
+    const rawName =
+      typeof item.prettyName === 'string' && item.prettyName.trim()
+        ? item.prettyName.trim()
+        : typeof item.name === 'string'
+          ? item.name
+          : slug;
+
+    results.push(
+      enrichOfficialUsdQuote({
+        slug,
+        rawName,
+        ask,
+        bid,
+        isBank: Boolean(item.isBank),
+        apiIs24x7: is24x7,
+        apiHours: hours,
+        conditions,
+        lastSeenAt,
+        ageSeconds,
+        isStale,
+        url: sanitizeExternalUrl(
+          typeof item.url === 'string' ? item.url : null,
+        ),
+        nowMs,
+        holidays,
+      }),
+    );
   }
 
   results.sort((a, b) => a.ask - b.ask);
   return results;
+}
+
+function normalizeHolidays(raw: unknown): HolidayEntry[] {
+  if (!Array.isArray(raw)) {
+    throw new Error('Formato inesperado de feriados');
+  }
+  const items: HolidayEntry[] = [];
+  for (const row of raw) {
+    if (typeof row !== 'object' || row === null) continue;
+    const r = row as { fecha?: unknown; nombre?: unknown; tipo?: unknown };
+    if (typeof r.fecha === 'string' && typeof r.nombre === 'string') {
+      items.push({
+        date: r.fecha,
+        name: r.nombre,
+        type: typeof r.tipo === 'string' ? r.tipo : undefined,
+      });
+    }
+  }
+  return items;
 }
 
 function normalizeCriptoYaTicker(
@@ -374,10 +413,30 @@ export async function getMarketSnapshot(options: {
     ? Math.min(500_000_000, Math.max(1000, Math.round(options.capitalArs)))
     : 1_000_000;
 
+  const clockAr = getBuenosAiresClockParts(nowMs);
+  const yearAr = clockAr.dateAr.slice(0, 4);
+
+  const holidaysResult = await fetchWithCache({
+    cache: holidaysCache,
+    key: `feriados-${yearAr}`,
+    ttlMs: HOLIDAYS_TTL_MS,
+    forceRefresh: false,
+    nowMs,
+    fetcher: async () =>
+      normalizeHolidays(
+        await fetchJsonWithTimeout(
+          `https://api.argentinadatos.com/v1/feriados/${yearAr}`,
+          OPTIONAL_API_TIMEOUT_MS,
+        ),
+      ),
+  });
+  const holidays = holidaysResult.data ?? [...FALLBACK_ARGENTINA_HOLIDAYS_2026];
+  const todayHoliday = findHolidayForDate(clockAr.dateAr, holidays);
+
   const [comparaResult, feesResult] = await Promise.all([
     fetchWithCache({
       cache: comparadolarCache,
-      key: 'oficial',
+      key: 'oficial-v2',
       ttlMs: QUOTE_TTL_MS,
       forceRefresh,
       nowMs,
@@ -385,6 +444,7 @@ export async function getMarketSnapshot(options: {
         normalizeComparaDolar(
           await fetchJsonWithTimeout(COMPARADOLAR_URL),
           nowMs,
+          holidays,
         ),
     }),
     fetchWithCache({
@@ -463,6 +523,7 @@ export async function getMarketSnapshot(options: {
     volumeUsdt,
     referenceUsdAsk,
     cached: allCached,
+    todayHoliday,
     sources: {
       comparadolar: comparaResult.health,
       usdtUsd: usdtUsdResult.health,

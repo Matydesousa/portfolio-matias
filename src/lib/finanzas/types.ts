@@ -1,4 +1,32 @@
-export type MarketStatus = 'open' | 'closed';
+export type MarketStatus =
+  'open' | 'closed' | 'maintenance' | 'holiday' | 'temporary_closure';
+
+export type QuoteTier = 'normal' | 'promotional' | 'subscription';
+
+export type AvailabilityConfidence = 'confirmed' | 'estimated' | 'unverified';
+
+export interface MaintenanceWindow {
+  start: string; // HH:MM ART
+  end: string; // HH:MM ART
+  status?: 'maintenance' | 'closed' | 'temporary_closure';
+  reasonEs: string;
+  reasonEn: string;
+}
+
+export interface HolidayEntry {
+  date: string; // YYYY-MM-DD (ART)
+  name: string;
+  type?: string;
+}
+
+export interface OfficialUsdUserOverride {
+  slug: string;
+  ask?: number | null;
+  forcedStatus?: 'auto' | 'open' | 'closed' | 'temporary_closure';
+  treatAsNormal?: boolean;
+  note?: string;
+  updatedAt: string;
+}
 
 export type UsdTransferCompatibility = 'direct' | 'p2p' | 'incompatible';
 
@@ -28,6 +56,19 @@ export interface OfficialUsdQuote {
   ageSeconds: number | null;
   isStale: boolean;
   url: string | null;
+  quoteTier?: QuoteTier;
+  requiredPlanId?: string | null;
+  tierLabelEs?: string | null;
+  tierLabelEn?: string | null;
+  conditionsEs?: string | null;
+  statusReasonEs?: string | null;
+  statusReasonEn?: string | null;
+  availabilityConfidence?: AvailabilityConfidence;
+  verificationSource?: string | null;
+  verifiedAt?: string | null;
+  hasVerifiedOverride?: boolean;
+  maintenanceWindows?: MaintenanceWindow[];
+  apiRawAsk?: number;
 }
 
 export interface CryptoQuote {
@@ -131,6 +172,7 @@ export interface ArbitrageOpportunity {
   availableNetworks: NetworkTransferOption[];
   hasStaleData: boolean;
   hasClosedMarket: boolean;
+  isUserPlanEligible?: boolean;
   isP2pRoute: boolean;
   isOperable: boolean;
   warnings: string[];
@@ -140,6 +182,7 @@ export interface ArbitrageFilterOptions {
   capitalArs: number;
   selectedBanks?: string[];
   selectedExchanges?: string[];
+  enabledPlans?: string[];
   onlyOperableNow?: boolean;
   includeP2p?: boolean;
   includeIncompatible?: boolean;
@@ -152,6 +195,7 @@ export interface MarketSnapshot {
   volumeUsdt: number;
   referenceUsdAsk: number;
   cached: boolean;
+  todayHoliday?: HolidayEntry | null;
   sources: {
     comparadolar: SourceHealth;
     usdtUsd: SourceHealth;

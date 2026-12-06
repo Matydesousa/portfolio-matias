@@ -232,6 +232,69 @@ const t = getFinanzasCopy(locale);
                 <div id="fin-exchanges-list" class="fin-platform-grid"></div>
               </fieldset>
             </div>
+            <fieldset class="fin-fieldset fin-plans-fieldset">
+              <legend>{t.plansLegend}</legend>
+              <div id="fin-plans-list" class="fin-platform-grid"></div>
+            </fieldset>
+          </div>
+        </details>
+
+        <details class="fin-platforms-details fin-overrides-details">
+          <summary>
+            <span>{t.overridesSummaryTitle}</span>
+            <span id="fin-overrides-summary" class="fin-platforms-count">
+              {t.overridesSummaryCountNone}
+            </span>
+          </summary>
+          <div class="fin-platforms-body">
+            <div class="fin-override-form">
+              <div class="fin-filter-field">
+                <label for="fin-override-entity">{t.overrideEntityLabel}</label>
+                <select id="fin-override-entity"></select>
+              </div>
+              <div class="fin-filter-field">
+                <label for="fin-override-ask">{t.overrideAskLabel}</label>
+                <input
+                  id="fin-override-ask"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder={t.overrideAskPlaceholder}
+                />
+              </div>
+              <div class="fin-filter-field">
+                <label for="fin-override-status">{t.overrideStatusLabel}</label>
+                <select id="fin-override-status">
+                  <option value="auto">{t.overrideStatusAuto}</option>
+                  <option value="closed">{t.overrideStatusClosed}</option>
+                  <option value="temporary_closure">
+                    {t.overrideStatusTempClosed}
+                  </option>
+                  <option value="open">{t.overrideStatusOpen}</option>
+                </select>
+              </div>
+              <div class="fin-filter-field">
+                <label for="fin-override-note">{t.overrideNoteLabel}</label>
+                <input
+                  id="fin-override-note"
+                  type="text"
+                  placeholder={t.overrideNotePlaceholder}
+                />
+              </div>
+            </div>
+            <div class="fin-override-actions">
+              <label class="fin-checkbox-line">
+                <input id="fin-override-normal-tier" type="checkbox" checked />
+                <span>{t.overrideNormalTierLabel}</span>
+              </label>
+              <button
+                id="fin-override-apply"
+                type="button"
+                class="fin-btn fin-btn-sm fin-btn-primary"
+              >
+                {t.overrideApplyBtn}
+              </button>
+            </div>
+            <div id="fin-overrides-active" class="fin-overrides-list"></div>
           </div>
         </details>
       </section>

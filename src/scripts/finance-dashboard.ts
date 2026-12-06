@@ -7,6 +7,10 @@ import {
 } from '../lib/finanzas/arbitrage';
 import { getNetworkDisplayLabel } from '../lib/finanzas/networks';
 import {
+  applyOfficialUsdUserOverrides,
+  discoverSubscriptionPlans,
+} from '../lib/finanzas/official-usd-rules';
+import {
   formatArs,
   formatBuenosAiresDateTime,
   formatPct,
@@ -20,9 +24,12 @@ import { getFinanzasCopy } from '../lib/finanzas/i18n';
 import { sanitizeExternalUrl } from '../lib/finanzas/platforms';
 import type {
   ArbitrageOpportunity,
+  AvailabilityConfidence,
   CryptoQuote,
   MarketSnapshot,
+  MarketStatus,
   OfficialUsdQuote,
+  OfficialUsdUserOverride,
 } from '../lib/finanzas/types';
 import { createEntitiesController } from './finance-entities';
 import { createHistoryController } from './finance-history';
@@ -36,6 +43,8 @@ interface UserPreferences {
   capitalArs: number;
   selectedBanks: string[] | null;
   selectedExchanges: string[] | null;
+  enabledPlans: string[];
+  quoteOverrides: Record<string, OfficialUsdUserOverride>;
   onlyOperableNow: boolean;
   includeP2p: boolean;
   onlyProfitable: boolean;
@@ -47,6 +56,8 @@ function loadPreferences(): UserPreferences {
     capitalArs: 1_000_000,
     selectedBanks: null,
     selectedExchanges: null,
+    enabledPlans: [],
+    quoteOverrides: {},
     onlyOperableNow: true,
     includeP2p: true,
     onlyProfitable: false,
@@ -56,6 +67,18 @@ function loadPreferences(): UserPreferences {
     const raw = localStorage.getItem(PREFS_STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
+    const overrides: Record<string, OfficialUsdUserOverride> = {};
+    if (
+      parsed.quoteOverrides &&
+      typeof parsed.quoteOverrides === 'object' &&
+      !Array.isArray(parsed.quoteOverrides)
+    ) {
+      for (const [k, v] of Object.entries(parsed.quoteOverrides)) {
+        if (v && typeof v === 'object' && typeof v.slug === 'string') {
+          overrides[k] = v;
+        }
+      }
+    }
     return {
       capitalArs:
         typeof parsed.capitalArs === 'number' &&
@@ -71,6 +94,10 @@ function loadPreferences(): UserPreferences {
             (v): v is string => typeof v === 'string',
           )
         : null,
+      enabledPlans: Array.isArray(parsed.enabledPlans)
+        ? parsed.enabledPlans.filter((v): v is string => typeof v === 'string')
+        : defaults.enabledPlans,
+      quoteOverrides: overrides,
       onlyOperableNow:
         typeof parsed.onlyOperableNow === 'boolean'
           ? parsed.onlyOperableNow
@@ -226,7 +253,26 @@ export function initializeFinanceDashboard(): void {
 
   const banksListEl = document.getElementById('fin-banks-list');
   const exchangesListEl = document.getElementById('fin-exchanges-list');
+  const plansListEl = document.getElementById('fin-plans-list');
   const platformsSummaryEl = document.getElementById('fin-platforms-summary');
+  const overrideEntityEl = document.getElementById(
+    'fin-override-entity',
+  ) as HTMLSelectElement | null;
+  const overrideAskEl = document.getElementById(
+    'fin-override-ask',
+  ) as HTMLInputElement | null;
+  const overrideStatusEl = document.getElementById(
+    'fin-override-status',
+  ) as HTMLSelectElement | null;
+  const overrideNoteEl = document.getElementById(
+    'fin-override-note',
+  ) as HTMLInputElement | null;
+  const overrideNormalTierEl = document.getElementById(
+    'fin-override-normal-tier',
+  ) as HTMLInputElement | null;
+  const overrideApplyBtn = document.getElementById('fin-override-apply');
+  const overridesSummaryEl = document.getElementById('fin-overrides-summary');
+  const overridesActiveEl = document.getElementById('fin-overrides-active');
   const selectAllBtn = document.getElementById('fin-platforms-all');
   const selectArBtn = document.getElementById('fin-platforms-ar');
   const selectNoneBtn = document.getElementById('fin-platforms-none');
@@ -419,6 +465,48 @@ export function initializeFinanceDashboard(): void {
     switchSection('historico', false);
   }
 
+  function getStatusBadgeInfo(status: MarketStatus): {
+    label: string;
+    tone: 'positive' | 'warning' | 'negative' | 'accent';
+  } {
+    switch (status) {
+      case 'open':
+        return { label: copy.statusOpenLabel, tone: 'positive' };
+      case 'maintenance':
+        return { label: copy.statusMaintenanceLabel, tone: 'warning' };
+      case 'holiday':
+        return { label: copy.statusHolidayLabel, tone: 'warning' };
+      case 'temporary_closure':
+        return { label: copy.statusTempClosedLabel, tone: 'negative' };
+      default:
+        return { label: copy.statusClosedLabel, tone: 'warning' };
+    }
+  }
+
+  function getConfidenceBadgeInfo(
+    confidence: AvailabilityConfidence | undefined,
+  ): {
+    label: string;
+    tone: 'positive' | 'accent' | 'warning' | 'neutral';
+  } {
+    if (confidence === 'confirmed') {
+      return { label: copy.confidenceConfirmed, tone: 'positive' };
+    }
+    if (confidence === 'estimated') {
+      return { label: copy.confidenceEstimated, tone: 'accent' };
+    }
+    return { label: copy.confidenceUnverified, tone: 'warning' };
+  }
+
+  function getEffectiveOfficialUsd(
+    current: MarketSnapshot,
+  ): OfficialUsdQuote[] {
+    return applyOfficialUsdUserOverrides(
+      current.officialUsd,
+      prefs.quoteOverrides,
+    );
+  }
+
   function setStatus(
     state: 'live' | 'loading' | 'warning' | 'error',
     label: string,
@@ -474,23 +562,33 @@ export function initializeFinanceDashboard(): void {
       alertsEl!.appendChild(box);
     }
 
-    const closedBanks = current.officialUsd.filter(
-      (q) => q.marketStatus === 'closed',
+    const effectiveBanks = getEffectiveOfficialUsd(current);
+    const unavailableBanks = effectiveBanks.filter(
+      (q) => q.marketStatus !== 'open',
     ).length;
     const staleCount =
-      current.officialUsd.filter((q) => q.isStale).length +
+      effectiveBanks.filter((q) => q.isStale).length +
       current.usdtUsd.filter((q) => q.hasLiquidity && q.isStale).length +
       current.usdtArs.filter((q) => q.hasLiquidity && q.isStale).length;
 
-    if (closedBanks > 0 || staleCount > 0) {
+    if (current.todayHoliday) {
+      const holidayBox = el('div', 'fin-alert');
+      holidayBox.dataset.tone = 'info';
+      holidayBox.textContent = isEn
+        ? `Argentine national holiday today (${current.todayHoliday.name}): traditional banks closed.`
+        : `Feriado nacional hoy en Argentina (${current.todayHoliday.name}): bancos tradicionales sin operatoria oficial.`;
+      alertsEl!.appendChild(holidayBox);
+    }
+
+    if (unavailableBanks > 0 || staleCount > 0) {
       const box = el('div', 'fin-alert');
       box.dataset.tone = 'info';
       const parts: string[] = [];
-      if (closedBanks > 0) {
+      if (unavailableBanks > 0) {
         parts.push(
           isEn
-            ? `${closedBanks} banks outside operating hours (Buenos Aires time)`
-            : `${closedBanks} bancos fuera de horario operativo (hora Buenos Aires)`,
+            ? `${unavailableBanks} entities closed or in maintenance (Buenos Aires time)`
+            : `${unavailableBanks} entidades cerradas o en mantenimiento (hora Buenos Aires)`,
         );
       }
       if (staleCount > 0) {
@@ -562,6 +660,101 @@ export function initializeFinanceDashboard(): void {
       activeBanks.size,
       activeExchanges.size,
     );
+
+    if (plansListEl) {
+      plansListEl.replaceChildren();
+      const plans = discoverSubscriptionPlans(current.officialUsd);
+      for (const plan of plans) {
+        const label = el('label', 'fin-platform-item');
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.value = plan.id;
+        checkbox.checked = prefs.enabledPlans.includes(plan.id);
+        checkbox.dataset.planId = plan.id;
+        checkbox.addEventListener('change', () => {
+          const next = new Set(prefs.enabledPlans);
+          if (checkbox.checked) next.add(plan.id);
+          else next.delete(plan.id);
+          prefs.enabledPlans = Array.from(next);
+          savePreferences(prefs);
+          renderMarketTables();
+          recomputeAndRender();
+        });
+        label.append(
+          checkbox,
+          el('span', undefined, isEn ? plan.labelEn : plan.labelEs),
+        );
+        plansListEl.appendChild(label);
+      }
+    }
+
+    if (overrideEntityEl) {
+      const prevVal = overrideEntityEl.value;
+      overrideEntityEl.replaceChildren();
+      for (const bank of current.officialUsd) {
+        const opt = document.createElement('option');
+        opt.value = bank.slug;
+        opt.textContent = `${bank.name} (${formatArs(bank.ask)})`;
+        overrideEntityEl.appendChild(opt);
+      }
+      if (prevVal && existingBanks.has(prevVal)) {
+        overrideEntityEl.value = prevVal;
+      }
+    }
+
+    renderActiveOverrides(current);
+  }
+
+  function renderActiveOverrides(current: MarketSnapshot | null) {
+    const entries = Object.values(prefs.quoteOverrides);
+    if (overridesSummaryEl) {
+      overridesSummaryEl.textContent =
+        entries.length === 0
+          ? copy.overridesSummaryCountNone
+          : isEn
+            ? `${entries.length} active override(s)`
+            : `${entries.length} corrección(es) activa(s)`;
+    }
+    if (!overridesActiveEl) return;
+    overridesActiveEl.replaceChildren();
+    for (const ov of entries) {
+      const bankName =
+        current?.officialUsd.find((b) => b.slug === ov.slug)?.name ?? ov.slug;
+      const chip = el('div', 'fin-override-pill');
+      const parts: string[] = [bankName];
+      if (typeof ov.ask === 'number' && ov.ask > 0) {
+        parts.push(formatArs(ov.ask));
+      }
+      if (ov.forcedStatus && ov.forcedStatus !== 'auto') {
+        const statusInfo = getStatusBadgeInfo(
+          ov.forcedStatus === 'temporary_closure'
+            ? 'temporary_closure'
+            : ov.forcedStatus,
+        );
+        parts.push(statusInfo.label);
+      }
+      if (ov.note) parts.push(ov.note);
+      chip.appendChild(el('span', 'fin-num', parts.join(' · ')));
+
+      const removeBtn = el(
+        'button',
+        'fin-btn fin-btn-sm',
+        copy.overrideRemoveBtn,
+      );
+      removeBtn.type = 'button';
+      removeBtn.addEventListener('click', () => {
+        delete prefs.quoteOverrides[ov.slug];
+        savePreferences(prefs);
+        if (snapshot) {
+          renderAlerts(snapshot);
+          renderMarketTables();
+          recomputeAndRender();
+          renderActiveOverrides(snapshot);
+        }
+      });
+      chip.appendChild(removeBtn);
+      overridesActiveEl.appendChild(chip);
+    }
   }
 
   function updatePlatformsSummary(
@@ -766,16 +959,36 @@ export function initializeFinanceDashboard(): void {
 
     const step1 = el('article', 'fin-step');
     const step1Title = el('div', 'fin-step-title');
-    step1Title.append(
-      createPlatformLink(activeOpp.bank.name, activeOpp.bank.url),
+    const step1Badges = el('span', 'fin-step-badges');
+    const step1Status = getStatusBadgeInfo(activeOpp.bank.marketStatus);
+    step1Badges.appendChild(
       createBadge(
         activeOpp.bank.marketStatus === 'open'
           ? activeOpp.bank.hoursLabel
-          : isEn
-            ? 'Closed'
-            : 'Cerrado',
-        activeOpp.bank.marketStatus === 'open' ? 'positive' : 'warning',
+          : step1Status.label,
+        step1Status.tone,
       ),
+    );
+    if (activeOpp.bank.quoteTier === 'subscription') {
+      step1Badges.appendChild(
+        createBadge(
+          (isEn ? activeOpp.bank.tierLabelEn : activeOpp.bank.tierLabelEs) ??
+            copy.tierSubBadge,
+          'accent',
+        ),
+      );
+    } else if (activeOpp.bank.quoteTier === 'promotional') {
+      step1Badges.appendChild(createBadge(copy.tierPromoBadge, 'warning'));
+    }
+    if (activeOpp.bank.availabilityConfidence) {
+      const confInfo = getConfidenceBadgeInfo(
+        activeOpp.bank.availabilityConfidence,
+      );
+      step1Badges.appendChild(createBadge(confInfo.label, confInfo.tone));
+    }
+    step1Title.append(
+      createPlatformLink(activeOpp.bank.name, activeOpp.bank.url),
+      step1Badges,
     );
     step1.append(
       el(
@@ -789,6 +1002,17 @@ export function initializeFinanceDashboard(): void {
         'fin-step-detail',
         `${isEn ? 'Buy USD (ask)' : 'Compra USD (ask)'}: ${formatArs(activeOpp.bank.ask)}`,
       ),
+      ...(activeOpp.bank.verificationSource
+        ? [
+            el(
+              'span',
+              'fin-quote-meta-sub',
+              `${copy.verificationPrefix}${
+                activeOpp.bank.verifiedAt ? ` ${activeOpp.bank.verifiedAt}` : ''
+              } · ${activeOpp.bank.verificationSource}`,
+            ),
+          ]
+        : []),
       el('span', 'fin-step-output', formatUsd(activeOpp.usdAcquired, 2)),
     );
 
@@ -1227,12 +1451,41 @@ export function initializeFinanceDashboard(): void {
     thead.appendChild(headRow);
     table.appendChild(thead);
 
+    const enabledPlanSet = new Set(
+      prefs.enabledPlans.map((p) => p.toLowerCase()),
+    );
     const tbody = document.createElement('tbody');
     for (const q of quotes) {
       const tr = document.createElement('tr');
       const th = document.createElement('th');
       th.scope = 'row';
-      th.appendChild(createPlatformLink(q.name, q.url));
+      const nameWrap = el('div', 'fin-quote-entity-cell');
+      const nameLine = el('div', 'fin-quote-name-line');
+      nameLine.appendChild(createPlatformLink(q.name, q.url));
+
+      if (q.quoteTier === 'subscription') {
+        const b = createBadge(
+          (isEn ? q.tierLabelEn : q.tierLabelEs) ?? copy.tierSubBadge,
+          'accent',
+        );
+        nameLine.appendChild(b);
+      } else if (q.quoteTier === 'promotional') {
+        nameLine.appendChild(createBadge(copy.tierPromoBadge, 'warning'));
+      }
+      if (q.hasVerifiedOverride) {
+        nameLine.appendChild(
+          createBadge(copy.overrideAppliedBadge, 'positive'),
+        );
+      }
+      nameWrap.appendChild(nameLine);
+
+      if (q.verificationSource) {
+        const verifText = `${copy.verificationPrefix}${
+          q.verifiedAt ? ` ${q.verifiedAt}` : ''
+        } · ${q.verificationSource}`;
+        nameWrap.appendChild(el('div', 'fin-quote-meta-sub', verifText));
+      }
+      th.appendChild(nameWrap);
 
       const tdAsk = el('td', 'is-num', formatArs(q.ask));
       tdAsk.dataset.label = cols[1];
@@ -1245,23 +1498,35 @@ export function initializeFinanceDashboard(): void {
 
       const tdStatus = document.createElement('td');
       tdStatus.dataset.label = cols[4];
-      tdStatus.appendChild(
-        createBadge(
-          q.marketStatus === 'open'
-            ? isEn
-              ? 'Open'
-              : 'Abierto'
-            : isEn
-              ? 'Closed'
-              : 'Cerrado',
-          q.marketStatus === 'open' ? 'positive' : 'warning',
-        ),
-      );
+      const statusStack = el('div', 'fin-status-stack');
+      const statusInfo = getStatusBadgeInfo(q.marketStatus);
+      statusStack.appendChild(createBadge(statusInfo.label, statusInfo.tone));
+
+      if (q.availabilityConfidence) {
+        const confInfo = getConfidenceBadgeInfo(q.availabilityConfidence);
+        statusStack.appendChild(createBadge(confInfo.label, confInfo.tone));
+      }
+
+      const planMissing =
+        q.quoteTier === 'subscription' &&
+        Boolean(q.requiredPlanId) &&
+        !enabledPlanSet.has((q.requiredPlanId ?? '').toLowerCase());
+      if (planMissing) {
+        statusStack.appendChild(
+          createBadge(copy.tierPlanRequiredBadge, 'warning'),
+        );
+      }
+
       if (q.isStale) {
-        tdStatus.appendChild(document.createTextNode(' '));
-        tdStatus.appendChild(
+        statusStack.appendChild(
           createBadge(isEn ? 'Stale' : 'Desactualizado', 'warning'),
         );
+      }
+      tdStatus.appendChild(statusStack);
+
+      const reason = isEn ? q.statusReasonEn : q.statusReasonEs;
+      if (reason) {
+        tdStatus.appendChild(el('div', 'fin-quote-meta-sub', reason));
       }
 
       const tdAge = el('td', undefined, formatRelativeAge(q.ageSeconds));
@@ -1435,8 +1700,13 @@ export function initializeFinanceDashboard(): void {
 
   function renderMarketTables() {
     if (!snapshot) return;
+    const effectiveBanks = getEffectiveOfficialUsd(snapshot);
     renderOfficialUsdTable(
-      sortOfficialUsdQuotes(snapshot.officialUsd, sortMarketsByBestPrice),
+      sortOfficialUsdQuotes(
+        effectiveBanks,
+        sortMarketsByBestPrice,
+        prefs.enabledPlans,
+      ),
     );
     renderCryptoTable(
       tableUsdtUsdEl!,
@@ -1457,8 +1727,9 @@ export function initializeFinanceDashboard(): void {
       return;
     }
 
+    const effectiveBanks = getEffectiveOfficialUsd(snapshot);
     const computed = computeArbitrageOpportunities({
-      officialUsd: snapshot.officialUsd,
+      officialUsd: effectiveBanks,
       usdtUsd: snapshot.usdtUsd,
       usdtArs: snapshot.usdtArs,
       usdtFees: snapshot.usdtFees,
@@ -1470,6 +1741,7 @@ export function initializeFinanceDashboard(): void {
           prefs.selectedExchanges === null
             ? undefined
             : prefs.selectedExchanges,
+        enabledPlans: prefs.enabledPlans,
         onlyOperableNow: prefs.onlyOperableNow,
         includeP2p: prefs.includeP2p,
         includeIncompatible: prefs.includeIncompatible,
@@ -1703,6 +1975,35 @@ export function initializeFinanceDashboard(): void {
       sortMarketsByBestPrice ? 'true' : 'false',
     );
     renderMarketTables();
+  });
+
+  overrideApplyBtn?.addEventListener('click', () => {
+    const slug = overrideEntityEl?.value;
+    if (!slug) return;
+    const rawAsk = overrideAskEl?.value?.trim() ?? '';
+    const parsedAsk = rawAsk ? parseArgentineNumber(rawAsk) : null;
+    const forcedStatus = (overrideStatusEl?.value ??
+      'auto') as OfficialUsdUserOverride['forcedStatus'];
+    const note = overrideNoteEl?.value?.trim() || undefined;
+    const treatAsNormal = Boolean(overrideNormalTierEl?.checked);
+
+    prefs.quoteOverrides[slug] = {
+      slug,
+      ask: parsedAsk,
+      forcedStatus,
+      treatAsNormal,
+      note,
+      updatedAt: new Date().toISOString(),
+    };
+    savePreferences(prefs);
+    if (overrideAskEl) overrideAskEl.value = '';
+    if (overrideNoteEl) overrideNoteEl.value = '';
+    if (snapshot) {
+      renderAlerts(snapshot);
+      renderActiveOverrides(snapshot);
+      renderMarketTables();
+      recomputeAndRender();
+    }
   });
 
   for (const tab of marketTabs) {

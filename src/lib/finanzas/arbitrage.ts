@@ -392,6 +392,7 @@ function buildRouteWarnings(params: {
   isTransferVerified: boolean;
   transferRequiresMemo: boolean;
   transferMeetsMinimums: boolean;
+  isUserPlanEligible: boolean;
   usdtAcquiredGross: number;
   usdtNet: number;
 }): string[] {
@@ -408,8 +409,29 @@ function buildRouteWarnings(params: {
   } = params;
 
   const warnings: string[] = [];
-  if (bank.marketStatus === 'closed') {
-    warnings.push(`Mercado bancario cerrado (${bank.hoursLabel})`);
+  if (bank.marketStatus === 'maintenance') {
+    warnings.push(bank.statusReasonEs ?? 'Servicio en mantenimiento');
+  } else if (bank.marketStatus === 'holiday') {
+    warnings.push(
+      bank.statusReasonEs ?? 'Mercado cerrado por feriado nacional',
+    );
+  } else if (bank.marketStatus === 'temporary_closure') {
+    warnings.push(bank.statusReasonEs ?? 'Cierre temporal verificado');
+  } else if (bank.marketStatus === 'closed') {
+    warnings.push(
+      bank.statusReasonEs ?? `Mercado bancario cerrado (${bank.hoursLabel})`,
+    );
+  }
+  if (
+    params.isUserPlanEligible === false &&
+    bank.quoteTier === 'subscription'
+  ) {
+    warnings.push(
+      `Requiere suscripción (${bank.tierLabelEs ?? bank.requiredPlanId ?? 'Plan'}) — activalo en Mis plataformas si lo tenés`,
+    );
+  }
+  if (bank.availabilityConfidence === 'unverified') {
+    warnings.push('Disponibilidad operativa no verificada fuera de horario');
   }
   if (bank.isStale || params.buy.isStale || sell.isStale) {
     warnings.push('Cotización desactualizada (> 15 min)');
@@ -484,9 +506,11 @@ export function applyNetworkOverrideToOpportunity(
   const netProfitArs = finalArs - opp.capitalArs;
   const profitPct = (netProfitArs / opp.capitalArs) * 100;
 
+  const isUserPlanEligible = opp.isUserPlanEligible ?? true;
   const isOperable =
     !opp.hasStaleData &&
     !opp.hasClosedMarket &&
+    isUserPlanEligible &&
     opp.usdTransferCompatibility !== 'incompatible' &&
     opp.sellUsdt.arsWithdrawMethod !== 'international' &&
     selected.meetsMinimums;
@@ -500,6 +524,7 @@ export function applyNetworkOverrideToOpportunity(
     isTransferVerified: selected.verified,
     transferRequiresMemo: selected.requiresMemo,
     transferMeetsMinimums: selected.meetsMinimums,
+    isUserPlanEligible,
     usdtAcquiredGross: opp.usdtAcquiredGross,
     usdtNet,
   });
@@ -549,6 +574,9 @@ export function computeArbitrageOpportunities(params: {
     options.selectedExchanges !== undefined
       ? new Set(options.selectedExchanges)
       : null;
+  const enabledPlansSet = new Set(
+    (options.enabledPlans ?? []).map((p) => p.toLowerCase()),
+  );
   const onlyOperableNow = options.onlyOperableNow ?? true;
   const includeP2p = options.includeP2p ?? true;
   const includeIncompatible = options.includeIncompatible ?? false;
@@ -618,11 +646,21 @@ export function computeArbitrageOpportunities(params: {
         const transferMeetsMinimums =
           transfer.type !== 'onchain' || (selectedOpt?.meetsMinimums ?? true);
 
+        const isUserPlanEligible =
+          bank.quoteTier !== 'subscription' ||
+          !bank.requiredPlanId ||
+          enabledPlansSet.has(bank.requiredPlanId.toLowerCase());
+
+        if ((onlyOperableNow || !includeIncompatible) && !isUserPlanEligible) {
+          continue;
+        }
+
         const hasStaleData = bank.isStale || buy.isStale || sell.isStale;
-        const hasClosedMarket = bank.marketStatus === 'closed';
+        const hasClosedMarket = bank.marketStatus !== 'open';
         const isOperable =
           !hasStaleData &&
           !hasClosedMarket &&
+          isUserPlanEligible &&
           usdCompat !== 'incompatible' &&
           sell.arsWithdrawMethod !== 'international' &&
           transfer.compatible &&
@@ -667,6 +705,7 @@ export function computeArbitrageOpportunities(params: {
           isTransferVerified,
           transferRequiresMemo,
           transferMeetsMinimums,
+          isUserPlanEligible,
           usdtAcquiredGross,
           usdtNet,
         });
@@ -704,6 +743,7 @@ export function computeArbitrageOpportunities(params: {
           availableNetworks: transfer.availableNetworks,
           hasStaleData,
           hasClosedMarket,
+          isUserPlanEligible,
           isP2pRoute,
           isOperable,
           warnings,
@@ -728,11 +768,19 @@ export function computeArbitrageOpportunities(params: {
 export function sortOfficialUsdQuotes(
   quotes: OfficialUsdQuote[],
   byBestPriceOnly = false,
+  enabledPlans: string[] = [],
 ): OfficialUsdQuote[] {
+  const planSet = new Set(enabledPlans.map((p) => p.toLowerCase()));
+  const isEligible = (q: OfficialUsdQuote) =>
+    q.quoteTier !== 'subscription' ||
+    !q.requiredPlanId ||
+    planSet.has(q.requiredPlanId.toLowerCase());
+
   const rank = (q: OfficialUsdQuote): number => {
-    if (!q.isStale && q.marketStatus === 'open') return 0;
-    if (!q.isStale && q.marketStatus !== 'open') return 1;
-    if (q.isStale && q.marketStatus === 'open') return 2;
+    const eligible = isEligible(q);
+    if (!q.isStale && q.marketStatus === 'open' && eligible) return 0;
+    if (!q.isStale) return 1;
+    if (q.isStale && q.marketStatus === 'open' && eligible) return 2;
     return 3;
   };
 
