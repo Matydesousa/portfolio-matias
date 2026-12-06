@@ -13,8 +13,8 @@ import {
   formatPct,
   formatRelativeAge,
   formatSignedArs,
+  formatStablecoin,
   formatUsd,
-  formatUsdt,
   parseArgentineNumber,
 } from '../lib/finanzas/format';
 import { getFinanzasCopy } from '../lib/finanzas/i18n';
@@ -26,6 +26,7 @@ import type {
   MarketSnapshot,
   MarketStatus,
   OfficialUsdQuote,
+  StablecoinSymbol,
 } from '../lib/finanzas/types';
 import { createEntitiesController } from './finance-entities';
 import { createHistoryController } from './finance-history';
@@ -155,16 +156,18 @@ function describeCryptoTransfer(
         ? 'Internal transfer · $0 fee'
         : 'Transferencia interna · $0 retiro';
     case 'onchain': {
+      const coin = opp.stablecoin ?? 'USDT';
       const label = opp.transferNetwork
         ? getNetworkDisplayLabel(opp.transferNetwork)
         : 'On-chain';
+      const feeText = formatStablecoin(opp.totalTransferFeeUsdt, coin, 2);
       const base = opp.isTransferBonified
         ? isEn
           ? `${label} · Fee-free ($0)`
           : `Red ${label} · Bonificada ($ 0)`
         : isEn
-          ? `${label} · -${formatUsdt(opp.totalTransferFeeUsdt, 2)}`
-          : `Red ${label} · -${formatUsdt(opp.totalTransferFeeUsdt, 2)}`;
+          ? `${label} · -${feeText}`
+          : `Red ${label} · -${feeText}`;
       return opp.isTransferVerified
         ? base
         : `${base} · ${isEn ? 'Unverified' : 'No verificada'}`;
@@ -251,6 +254,8 @@ export function initializeFinanceDashboard(): void {
   const tableOficialEl = document.getElementById('fin-table-oficial');
   const tableUsdtUsdEl = document.getElementById('fin-table-usdt-usd');
   const tableUsdtArsEl = document.getElementById('fin-table-usdt-ars');
+  const tableUsdcUsdEl = document.getElementById('fin-table-usdc-usd');
+  const tableUsdcArsEl = document.getElementById('fin-table-usdc-ars');
 
   const marketTabs = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-market-tab]'),
@@ -488,11 +493,14 @@ export function initializeFinanceDashboard(): void {
       ['comparadolar', 'ComparaDólar (/usd)'],
       ['usdtUsd', 'CriptoYa (USDT/USD)'],
       ['usdtArs', 'CriptoYa (USDT/ARS)'],
+      ['usdcUsd', 'CriptoYa (USDC/USD)'],
+      ['usdcArs', 'CriptoYa (USDC/ARS)'],
       ['fees', 'CriptoYa (/api/fees)'],
     ];
 
     for (const [key, label] of labels) {
       const health = current.sources[key];
+      if (!health) continue;
       if (!health.ok) failedSources.push(label);
       else if (health.status === 'stale-fallback') fallbackSources.push(label);
     }
@@ -531,7 +539,12 @@ export function initializeFinanceDashboard(): void {
 
     const existingBanks = new Set(current.officialUsd.map((b) => b.slug));
     const exchangeMap = new Map<string, string>();
-    for (const q of [...current.usdtUsd, ...current.usdtArs]) {
+    for (const q of [
+      ...current.usdtUsd,
+      ...current.usdtArs,
+      ...(current.usdcUsd ?? []),
+      ...(current.usdcArs ?? []),
+    ]) {
       if (q.hasLiquidity && !exchangeMap.has(q.slug)) {
         exchangeMap.set(q.slug, q.name);
       }
@@ -702,10 +715,11 @@ export function initializeFinanceDashboard(): void {
       ),
     );
 
+    const coin: StablecoinSymbol = opp.stablecoin ?? 'USDT';
     const kpiVolume = el('div', 'fin-kpi');
     kpiVolume.append(
-      el('span', 'fin-kpi-label', isEn ? 'Net USDT' : 'USDT netos'),
-      el('strong', 'fin-kpi-value', formatUsdt(opp.usdtNet, 2)),
+      el('span', 'fin-kpi-label', isEn ? `Net ${coin}` : `${coin} netos`),
+      el('strong', 'fin-kpi-value', formatStablecoin(opp.usdtNet, coin, 2)),
       el('span', 'fin-kpi-sub', `USD: ${formatUsd(opp.usdAcquired, 2)}`),
     );
 
@@ -717,7 +731,7 @@ export function initializeFinanceDashboard(): void {
         'span',
         'fin-kpi-sub',
         opp.cryptoTransferType === 'onchain'
-          ? `${formatUsdt(opp.totalTransferFeeUsdt, 2)} · ${formatPct(opp.transferFeePctOfCapital, false)} · ${getNetworkDisplayLabel(opp.transferNetwork ?? '')}${
+          ? `${formatStablecoin(opp.totalTransferFeeUsdt, coin, 2)} · ${formatPct(opp.transferFeePctOfCapital, false)} · ${getNetworkDisplayLabel(opp.transferNetwork ?? '')}${
               opp.isTransferBonified
                 ? ` (${copy.networksBonifiedBadge})`
                 : !opp.isTransferVerified
@@ -806,14 +820,18 @@ export function initializeFinanceDashboard(): void {
       );
     }
     step2.append(
-      el('span', 'fin-step-eyebrow', '2 · USD → USDT'),
+      el('span', 'fin-step-eyebrow', `2 · USD → ${coin}`),
       step2Title,
       el(
         'span',
         'fin-step-detail',
-        `US$ ${opp.buyUsdt.totalAsk.toFixed(4)} / USDT`,
+        `US$ ${opp.buyUsdt.totalAsk.toFixed(4)} / ${coin}`,
       ),
-      el('span', 'fin-step-output', formatUsdt(opp.usdtAcquiredGross, 2)),
+      el(
+        'span',
+        'fin-step-output',
+        formatStablecoin(opp.usdtAcquiredGross, coin, 2),
+      ),
     );
 
     const conn2 = el('div', 'fin-connector');
@@ -829,12 +847,12 @@ export function initializeFinanceDashboard(): void {
       step3Title.appendChild(createBadge('P2P', 'warning'));
     }
     step3.append(
-      el('span', 'fin-step-eyebrow', '3 · USDT → ARS'),
+      el('span', 'fin-step-eyebrow', `3 · ${coin} → ARS`),
       step3Title,
       el(
         'span',
         'fin-step-detail',
-        `${formatArs(opp.sellUsdt.totalBid)} / USDT`,
+        `${formatArs(opp.sellUsdt.totalBid)} / ${coin}`,
       ),
       el('span', 'fin-step-output', formatArs(opp.finalArs)),
     );
@@ -846,13 +864,12 @@ export function initializeFinanceDashboard(): void {
       opp.cryptoTransferType === 'onchain' &&
       opp.availableNetworks.length > 0
     ) {
+      const panelTitle = `${copy.networksPanelTitlePrefix} ${coin}`;
       const panel = el('section', 'fin-networks-panel');
-      panel.setAttribute('aria-label', copy.networksPanelTitle);
+      panel.setAttribute('aria-label', panelTitle);
 
       const panelHead = el('div', 'fin-networks-head');
-      panelHead.appendChild(
-        el('h3', 'fin-networks-title', copy.networksPanelTitle),
-      );
+      panelHead.appendChild(el('h3', 'fin-networks-title', panelTitle));
 
       const feesTs =
         opp.transferFeeUpdatedAt ?? snapshot?.sources.fees.updatedAt ?? null;
@@ -908,7 +925,7 @@ export function initializeFinanceDashboard(): void {
         const costText =
           netOpt.withdrawFeeUsdt === null
             ? copy.networksUnverifiedBadge
-            : `${formatUsdt(netOpt.totalFeeUsdt, 2)} · ${formatArs(netOpt.feeArs)} · ${formatPct(netOpt.feeCapitalPct, false)}`;
+            : `${formatStablecoin(netOpt.totalFeeUsdt, coin, 2)} · ${formatArs(netOpt.feeArs)} · ${formatPct(netOpt.feeCapitalPct, false)}`;
         const costRow = el('div', 'fin-network-option-cost fin-num', costText);
 
         btn.append(topRow, costRow);
@@ -916,17 +933,17 @@ export function initializeFinanceDashboard(): void {
         const subParts: string[] = [];
         if (netOpt.depositFeeUsdt > 0 && netOpt.withdrawFeeUsdt !== null) {
           subParts.push(
-            `${copy.networksWithdrawLabel} ${formatUsdt(netOpt.withdrawFeeUsdt, 2)} + ${copy.networksDepositLabel} ${formatUsdt(netOpt.depositFeeUsdt, 2)}`,
+            `${copy.networksWithdrawLabel} ${formatStablecoin(netOpt.withdrawFeeUsdt, coin, 2)} + ${copy.networksDepositLabel} ${formatStablecoin(netOpt.depositFeeUsdt, coin, 2)}`,
           );
         }
         if (netOpt.minWithdrawUsdt !== null || netOpt.minDepositUsdt !== null) {
           const wMin =
             netOpt.minWithdrawUsdt !== null
-              ? formatUsdt(netOpt.minWithdrawUsdt, 2)
+              ? formatStablecoin(netOpt.minWithdrawUsdt, coin, 2)
               : '—';
           const dMin =
             netOpt.minDepositUsdt !== null
-              ? formatUsdt(netOpt.minDepositUsdt, 2)
+              ? formatStablecoin(netOpt.minDepositUsdt, coin, 2)
               : '—';
           subParts.push(`${copy.networksMinLabel} ${wMin} / ${dMin}`);
         }
@@ -1110,7 +1127,7 @@ export function initializeFinanceDashboard(): void {
     const headRow = document.createElement('tr');
     const headers = isEn
       ? [
-          'Loop (ARS → USD → USDT → ARS)',
+          'Loop (ARS → USD → Coin → ARS)',
           'Final ARS',
           'Network fee',
           'Profit',
@@ -1119,7 +1136,7 @@ export function initializeFinanceDashboard(): void {
           'Action',
         ]
       : [
-          'Vuelta (ARS → USD → USDT → ARS)',
+          'Vuelta (ARS → USD → Moneda → ARS)',
           'Final ARS',
           'Costo red',
           'Ganancia',
@@ -1144,11 +1161,15 @@ export function initializeFinanceDashboard(): void {
         tr.dataset.selected = 'true';
       }
 
+      const coin: StablecoinSymbol = opp.stablecoin ?? 'USDT';
       const th = document.createElement('th');
       th.scope = 'row';
       const cell = el('div', 'fin-circuit-cell');
       const main = el('div', 'fin-circuit-main');
+      const coinTag = el('span', 'fin-coin-badge', coin);
+      coinTag.dataset.coin = coin;
       main.append(
+        coinTag,
         createPlatformLink(opp.bank.name, opp.bank.url),
         document.createTextNode(' → '),
         createPlatformLink(opp.buyUsdt.name, opp.buyUsdt.url),
@@ -1177,7 +1198,7 @@ export function initializeFinanceDashboard(): void {
           el(
             'div',
             'fin-table-cost-sub',
-            `${formatUsdt(opp.totalTransferFeeUsdt, 2)} · ${formatPct(opp.transferFeePctOfCapital, false)}`,
+            `${formatStablecoin(opp.totalTransferFeeUsdt, coin, 2)} · ${formatPct(opp.transferFeePctOfCapital, false)}`,
           ),
         );
       }
@@ -1374,9 +1395,10 @@ export function initializeFinanceDashboard(): void {
     container: HTMLElement,
     quotes: CryptoQuote[],
     market: 'usd' | 'ars',
+    coin: StablecoinSymbol = 'USDT',
   ) {
     container.replaceChildren();
-    const label = market === 'usd' ? 'USDT / USD' : 'USDT / ARS';
+    const label = market === 'usd' ? `${coin} / USD` : `${coin} / ARS`;
     if (quotes.length === 0) {
       const empty = el('div', 'fin-empty');
       empty.textContent = isEn
@@ -1528,12 +1550,30 @@ export function initializeFinanceDashboard(): void {
       tableUsdtUsdEl!,
       sortCryptoQuotes(snapshot.usdtUsd, 'usd', false),
       'usd',
+      'USDT',
     );
     renderCryptoTable(
       tableUsdtArsEl!,
       sortCryptoQuotes(snapshot.usdtArs, 'ars', false),
       'ars',
+      'USDT',
     );
+    if (tableUsdcUsdEl) {
+      renderCryptoTable(
+        tableUsdcUsdEl,
+        sortCryptoQuotes(snapshot.usdcUsd ?? [], 'usd', false),
+        'usd',
+        'USDC',
+      );
+    }
+    if (tableUsdcArsEl) {
+      renderCryptoTable(
+        tableUsdcArsEl,
+        sortCryptoQuotes(snapshot.usdcArs ?? [], 'ars', false),
+        'ars',
+        'USDC',
+      );
+    }
   }
 
   function recomputeAndRender() {
@@ -1549,6 +1589,9 @@ export function initializeFinanceDashboard(): void {
       usdtUsd: snapshot.usdtUsd,
       usdtArs: snapshot.usdtArs,
       usdtFees: snapshot.usdtFees,
+      usdcUsd: snapshot.usdcUsd,
+      usdcArs: snapshot.usdcArs,
+      usdcFees: snapshot.usdcFees,
       options: {
         capitalArs: prefs.capitalArs,
         selectedBanks:
@@ -1561,7 +1604,7 @@ export function initializeFinanceDashboard(): void {
         onlyOperableNow: prefs.onlyOperableNow,
         includeP2p: prefs.includeP2p,
         includeIncompatible: prefs.includeIncompatible,
-        maxResults: 60,
+        maxResults: 80,
       },
     }).map((opp) => {
       const manualNet = selectedNetworkByOppId.get(opp.id);
@@ -1764,7 +1807,12 @@ export function initializeFinanceDashboard(): void {
     prefs.selectedBanks = null;
     const localExchanges = Array.from(
       new Set(
-        [...snapshot.usdtUsd, ...snapshot.usdtArs]
+        [
+          ...snapshot.usdtUsd,
+          ...snapshot.usdtArs,
+          ...(snapshot.usdcUsd ?? []),
+          ...(snapshot.usdcArs ?? []),
+        ]
           .filter(
             (q) =>
               q.usdDepositMethod === 'cbu_ar' ||

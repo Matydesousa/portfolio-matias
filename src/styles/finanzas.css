@@ -965,8 +965,38 @@
 }
 
 .fin-circuit-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   font-weight: 600;
   color: var(--text);
+}
+
+.fin-coin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  margin-inline-end: 3px;
+  border-radius: 5px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1px solid #8ab7f040;
+  background: #8ab7f01a;
+  color: #cfe4ff;
+}
+
+.fin-coin-badge[data-coin='USDT'] {
+  border-color: var(--fin-positive-border);
+  background: var(--fin-positive-bg);
+  color: var(--fin-positive);
+}
+
+.fin-coin-badge[data-coin='USDC'] {
+  border-color: #60a5fa66;
+  background: #2563eb29;
+  color: #93c5fd;
 }
 
 .fin-circuit-sub {

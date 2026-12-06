@@ -222,14 +222,23 @@ export function computeHotEntitiesRanking(params: {
   for (const quote of snapshot.usdtArs) {
     registerCryptoQuote(quote, 'usdt_sell');
   }
+  for (const quote of snapshot.usdcUsd ?? []) {
+    registerCryptoQuote(quote, 'usdt_buy');
+  }
+  for (const quote of snapshot.usdcArs ?? []) {
+    registerCryptoQuote(quote, 'usdt_sell');
+  }
 
-  // Evaluar todas las rutas del mercado (sin filtrar por plataformas del usuario)
+  // Evaluar todas las vueltas del mercado (USDT + USDC, sin filtrar por plataformas del usuario)
   let usedOffHoursFallback = false;
   let routes = computeArbitrageOpportunities({
     officialUsd: snapshot.officialUsd,
     usdtUsd: snapshot.usdtUsd,
     usdtArs: snapshot.usdtArs,
     usdtFees: snapshot.usdtFees,
+    usdcUsd: snapshot.usdcUsd,
+    usdcArs: snapshot.usdcArs,
+    usdcFees: snapshot.usdcFees,
     options: {
       capitalArs,
       onlyOperableNow: true,
@@ -245,6 +254,9 @@ export function computeHotEntitiesRanking(params: {
       usdtUsd: snapshot.usdtUsd,
       usdtArs: snapshot.usdtArs,
       usdtFees: snapshot.usdtFees,
+      usdcUsd: snapshot.usdcUsd,
+      usdcArs: snapshot.usdcArs,
+      usdcFees: snapshot.usdcFees,
       options: {
         capitalArs,
         onlyOperableNow: false,

@@ -3,6 +3,7 @@ import type {
   EntitiesCatalogSnapshot,
   HistoricalSnapshot,
   MarketSnapshot,
+  MarketStatisticsSnapshot,
 } from '../src/lib/finanzas/types';
 
 function createMockEntities(): EntitiesCatalogSnapshot {
@@ -1866,4 +1867,298 @@ test('cambiar de red nunca salta de entidades y el título distingue Mejor vuelt
   await expect(bestCard).toContainText('TON Network');
   await expect(bestTitle).toHaveText('Mejor vuelta sugerida');
   await expect(backToBestBtn).toBeHidden();
+});
+
+test('USDC a la par de USDT en Mercado (vueltas separadas, redes propias, pestañas) y selector USDT/USDC en Estadísticas', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const nowIso = '2026-12-06T15:00:00.000Z';
+  const snapshot: MarketSnapshot = {
+    fetchedAt: nowIso,
+    capitalArs: 1_000_000,
+    volumeUsdt: 600,
+    referenceUsdAsk: 1620,
+    cached: false,
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtUsd: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtArs: { ok: true, status: 'live', updatedAt: nowIso },
+      usdcUsd: { ok: true, status: 'live', updatedAt: nowIso },
+      usdcArs: { ok: true, status: 'live', updatedAt: nowIso },
+      fees: { ok: true, status: 'live', updatedAt: nowIso },
+    },
+    officialUsd: [
+      {
+        slug: 'brubank',
+        name: 'Brubank',
+        ask: 1620,
+        bid: 1600,
+        isBank: true,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.brubank.com/',
+        quoteTier: 'normal',
+        availabilityConfidence: 'confirmed',
+      },
+    ],
+    usdtUsd: [
+      {
+        slug: 'fiwind',
+        name: 'Fiwind',
+        ask: 1.045,
+        totalAsk: 1.045,
+        bid: 1.03,
+        totalBid: 1.03,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdtArs: [
+      {
+        slug: 'satoshitango',
+        name: 'SatoshiTango',
+        ask: 1750,
+        totalAsk: 1750,
+        bid: 1730,
+        totalBid: 1730,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.satoshitango.com/',
+      },
+    ],
+    usdcUsd: [
+      {
+        slug: 'fiwind',
+        name: 'Fiwind',
+        ask: 1.015,
+        totalAsk: 1.015,
+        bid: 1.005,
+        totalBid: 1.005,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdcArs: [
+      {
+        slug: 'satoshitango',
+        name: 'SatoshiTango',
+        ask: 1765,
+        totalAsk: 1765,
+        bid: 1742,
+        totalBid: 1742,
+        time: 1796569200,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.satoshitango.com/',
+      },
+    ],
+    usdtFees: {
+      fiwind: {
+        TON: {
+          withdraw: 0,
+          time: 1796569200,
+          verified: true,
+          requiresMemo: true,
+        },
+        POLYGON: { withdraw: 0.5, time: 1796569200, verified: true },
+      },
+      satoshitango: {
+        TON: {
+          withdraw: 0.1,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+          requiresMemo: true,
+        },
+        POLYGON: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+      },
+    },
+    usdcFees: {
+      fiwind: {
+        POLYGON: { withdraw: 0.5, time: 1796569200, verified: true },
+        SOLANA: { withdraw: 0.5, time: 1796569200, verified: true },
+      },
+      satoshitango: {
+        POLYGON: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+        SOLANA: {
+          withdraw: 0,
+          time: 1796569200,
+          depositEnabled: true,
+          verified: true,
+        },
+      },
+    },
+    opportunities: [],
+  };
+
+  const baseHistory = createMockHistory();
+  const historyWithUsdc: MarketStatisticsSnapshot = {
+    ...baseHistory,
+    usdcReturns: {
+      noP2p: {
+        ...baseHistory.returns.noP2p,
+        hourly24h: baseHistory.returns.noP2p.hourly24h.map((pt, i) => ({
+          ...pt,
+          min: Number((3.1 + i * 0.1).toFixed(2)),
+          avg: Number((3.5 + i * 0.1).toFixed(2)),
+          max: Number((3.9 + i * 0.1).toFixed(2)),
+        })),
+      },
+      withP2p: baseHistory.returns.withP2p,
+    },
+    prices: {
+      ...baseHistory.prices,
+      usdcUsd: {
+        noP2p: {
+          hourly24h: baseHistory.prices.usdtUsd.noP2p.hourly24h.map((pt) => ({
+            ...pt,
+            min: 1.015,
+            avg: 1.018,
+            max: 1.022,
+          })),
+          daily30d: baseHistory.prices.usdtUsd.noP2p.daily30d,
+        },
+        withP2p: baseHistory.prices.usdtUsd.withP2p,
+      },
+      usdcArs: {
+        noP2p: {
+          hourly24h: baseHistory.prices.usdtArs.noP2p.hourly24h.map((pt) => ({
+            ...pt,
+            min: 1742,
+            avg: 1748,
+            max: 1755,
+          })),
+          daily30d: baseHistory.prices.usdtArs.noP2p.daily30d,
+        },
+        withP2p: baseHistory.prices.usdtArs.withP2p,
+      },
+    },
+  };
+
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(snapshot),
+    }),
+  );
+  await page.route('**/api/finanzas/entities*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockEntities()),
+    }),
+  );
+  await page.route('**/api/finanzas/history*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(historyWithUsdc),
+    }),
+  );
+
+  await page.goto('/finanzas');
+
+  // 1. Mismas entidades generan 2 vueltas separadas (USDC #1 y USDT #2)
+  const bestCard = page.locator('.fin-best-card');
+  const rows = page.locator('#fin-opps-container tbody tr');
+  await expect(page.locator('#fin-opps-count')).toContainText('2 vueltas');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0).locator('.fin-coin-badge')).toHaveText('USDC');
+  await expect(rows.nth(1).locator('.fin-coin-badge')).toHaveText('USDT');
+
+  // Tarjeta superior refleja USDC + sus redes (Polygon / Solana), sin TON de USDT
+  await expect(bestCard).toContainText('USDC netos');
+  await expect(bestCard).toContainText('Red de transferencia USDC');
+  await expect(bestCard.locator('[data-network-id="TON"]')).toHaveCount(0);
+  await expect(bestCard.locator('[data-network-id="SOLANA"]')).toBeVisible();
+
+  // Seleccionar la vuelta USDT (#2) muestra redes USDT (TON) y mantiene separada la vuelta
+  await rows.nth(1).locator('.fin-inspect-btn').click();
+  await expect(page.locator('#fin-best-title')).toHaveText(
+    'Vuelta seleccionada',
+  );
+  await expect(bestCard).toContainText('USDT netos');
+  await expect(bestCard).toContainText('Red de transferencia USDT');
+  await expect(bestCard.locator('[data-network-id="TON"]')).toBeVisible();
+
+  // Cambiar de red dentro de USDT NO cambia la vuelta hacia USDC ni otras entidades
+  await bestCard.locator('[data-network-id="POLYGON"]').click();
+  await expect(bestCard).toContainText('USDT netos');
+  await expect(bestCard).toContainText('Polygon (POL)');
+
+  // 2. Pestañas USDC / USD y USDC / ARS en Cotizaciones de mercado
+  await page.getByRole('tab', { name: 'USDC / USD' }).click();
+  await expect(page.locator('#fin-table-usdc-usd')).toBeVisible();
+  await expect(page.locator('#fin-table-usdc-usd')).toContainText('1.0150');
+  await page.getByRole('tab', { name: 'USDC / ARS' }).click();
+  await expect(page.locator('#fin-table-usdc-ars')).toBeVisible();
+  await expect(page.locator('#fin-table-usdc-ars')).toContainText('1.742,00');
+
+  // 3. Selector USDT / USDC en Estadísticas cambia los gráficos de rendimiento y precios
+  await page.locator('.site-header [data-fin-section="historico"]').click();
+  await expect(page.locator('#section-historico')).toBeVisible();
+  await expect(page.locator('#fin-meta-ret-24h')).toContainText('+0,25 %');
+  await expect(page.locator('#fin-price-usdtusd-title')).toContainText(
+    'USDT / USD',
+  );
+
+  await page.locator('[data-stats-coin="USDC"]').click();
+  await expect(page.locator('[data-stats-coin="USDC"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('#fin-meta-ret-24h')).toContainText('+3,10 %');
+  await expect(page.locator('#fin-price-usdtusd-title')).toContainText(
+    'USDC / USD',
+  );
+  await expect(page.locator('#fin-meta-price-usdtars')).toContainText(
+    '1.742,00',
+  );
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `overflow en ${width}px`,
+    ).toBeLessThanOrEqual(width);
+  }
 });

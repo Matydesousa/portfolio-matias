@@ -296,6 +296,24 @@ const t = getFinanzasCopy(locale);
               class="fin-tab"
               role="tab"
               aria-selected="false"
+              data-market-tab="usdc-usd"
+            >
+              {t.tabUsdcUsd}
+            </button>
+            <button
+              type="button"
+              class="fin-tab"
+              role="tab"
+              aria-selected="false"
+              data-market-tab="usdc-ars"
+            >
+              {t.tabUsdcArs}
+            </button>
+            <button
+              type="button"
+              class="fin-tab"
+              role="tab"
+              aria-selected="false"
               data-market-tab="all"
             >
               {t.tabAll}
@@ -329,6 +347,24 @@ const t = getFinanzasCopy(locale);
             hidden
           >
             <div id="fin-table-usdt-ars"></div>
+          </div>
+          <div
+            id="panel-usdc-usd"
+            class="fin-market-panel"
+            role="tabpanel"
+            data-market-panel="usdc-usd"
+            hidden
+          >
+            <div id="fin-table-usdc-usd"></div>
+          </div>
+          <div
+            id="panel-usdc-ars"
+            class="fin-market-panel"
+            role="tabpanel"
+            data-market-panel="usdc-ars"
+            hidden
+          >
+            <div id="fin-table-usdc-ars"></div>
           </div>
         </div>
       </section>
@@ -605,6 +641,24 @@ const t = getFinanzasCopy(locale);
             ></p>
           </div>
           <div class="fin-stats-toolbar">
+            <div class="fin-presets" role="group" aria-label={t.statsCoinLabel}>
+              <button
+                type="button"
+                class="fin-chip"
+                data-stats-coin="USDT"
+                aria-pressed="true"
+              >
+                USDT
+              </button>
+              <button
+                type="button"
+                class="fin-chip"
+                data-stats-coin="USDC"
+                aria-pressed="false"
+              >
+                USDC
+              </button>
+            </div>
             <div class="fin-presets" role="group" aria-label={t.statsP2pLabel}>
               <button
                 type="button"

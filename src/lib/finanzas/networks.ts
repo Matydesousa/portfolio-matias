@@ -1,4 +1,4 @@
-import type { UsdtFeesMap, UsdtNetworkFee } from './types';
+import type { StablecoinSymbol, UsdtFeesMap, UsdtNetworkFee } from './types';
 
 interface NetworkDefinition {
   id: string;
@@ -139,6 +139,36 @@ export const NETWORK_DEFINITIONS: readonly NetworkDefinition[] = [
     label: 'Celo',
     priority: 16,
     aliases: ['CELO'],
+  },
+  {
+    id: 'STELLAR',
+    label: 'Stellar (XLM)',
+    priority: 17,
+    aliases: ['XLM', 'STELLAR', 'STELLARLUMENS'],
+  },
+  {
+    id: 'ZKSYNC',
+    label: 'zkSync Era',
+    priority: 18,
+    aliases: ['ZKSYNC', 'ZKSYNCERA', 'ZKSYNC2'],
+  },
+  {
+    id: 'SUI',
+    label: 'Sui',
+    priority: 19,
+    aliases: ['SUI'],
+  },
+  {
+    id: 'NOBLE',
+    label: 'Noble',
+    priority: 20,
+    aliases: ['NOBLE'],
+  },
+  {
+    id: 'HEDERA',
+    label: 'Hedera (HBAR)',
+    priority: 21,
+    aliases: ['HBAR', 'HEDERA'],
   },
 ];
 
@@ -386,9 +416,13 @@ function choosePreferredFeeEntry(
 }
 
 /**
- * Parses `https://criptoya.com/api/fees` USDT records without coercing missing fees to 0.
+ * Parses `https://criptoya.com/api/fees` records for a given stablecoin (`USDT` or `USDC`)
+ * without coercing missing fees to 0.
  */
-export function parseCriptoYaUsdtFees(raw: unknown): UsdtFeesMap {
+export function parseCriptoYaCoinFees(
+  raw: unknown,
+  coin: StablecoinSymbol = 'USDT',
+): UsdtFeesMap {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     throw new Error('Formato inesperado de comisiones de CriptoYa');
   }
@@ -398,12 +432,12 @@ export function parseCriptoYaUsdtFees(raw: unknown): UsdtFeesMap {
     raw as Record<string, unknown>,
   )) {
     if (typeof coins !== 'object' || coins === null) continue;
-    const usdt = (coins as Record<string, unknown>).USDT;
-    if (typeof usdt !== 'object' || usdt === null) continue;
+    const coinMap = (coins as Record<string, unknown>)[coin];
+    if (typeof coinMap !== 'object' || coinMap === null) continue;
 
     const networkFees: Record<string, UsdtNetworkFee> = {};
     for (const [rawNetwork, data] of Object.entries(
-      usdt as Record<string, unknown>,
+      coinMap as Record<string, unknown>,
     )) {
       if (typeof data !== 'object' || data === null) continue;
       const item = data as { withdraw?: unknown; time?: unknown };
@@ -437,6 +471,14 @@ export function parseCriptoYaUsdtFees(raw: unknown): UsdtFeesMap {
     }
   }
   return fees;
+}
+
+export function parseCriptoYaUsdtFees(raw: unknown): UsdtFeesMap {
+  return parseCriptoYaCoinFees(raw, 'USDT');
+}
+
+export function parseCriptoYaUsdcFees(raw: unknown): UsdtFeesMap {
+  return parseCriptoYaCoinFees(raw, 'USDC');
 }
 
 interface KucoinChainRaw {
@@ -602,23 +644,28 @@ export function mergeUsdtFeesSources(params: {
   criptoya: UsdtFeesMap;
   officialApis?: Partial<UsdtFeesMap>;
   includeVerifiedDocs?: boolean;
+  coin?: StablecoinSymbol;
 }): UsdtFeesMap {
-  const { criptoya, officialApis = {}, includeVerifiedDocs = true } = params;
+  const {
+    criptoya,
+    officialApis = {},
+    includeVerifiedDocs = true,
+    coin = 'USDT',
+  } = params;
+  const applyUsdtDocs = includeVerifiedDocs && coin === 'USDT';
   const merged: UsdtFeesMap = {};
 
   const slugs = new Set<string>([
     ...Object.keys(criptoya),
     ...Object.keys(officialApis),
-    ...(includeVerifiedDocs
-      ? Object.keys(VERIFIED_PLATFORM_USDT_NETWORKS)
-      : []),
+    ...(applyUsdtDocs ? Object.keys(VERIFIED_PLATFORM_USDT_NETWORKS) : []),
   ]);
 
   for (const rawSlug of slugs) {
     const slug = rawSlug.toLowerCase();
     const cyMap = criptoya[slug] ?? {};
     const apiMap = officialApis[slug] ?? {};
-    const docMap = includeVerifiedDocs
+    const docMap = applyUsdtDocs
       ? (VERIFIED_PLATFORM_USDT_NETWORKS[slug] ?? {})
       : {};
 

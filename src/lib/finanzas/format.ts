@@ -1,3 +1,5 @@
+import type { StablecoinSymbol } from './types';
+
 const ARS_FORMATTER = new Intl.NumberFormat('es-AR', {
   style: 'currency',
   currency: 'ARS',
@@ -48,13 +50,21 @@ export function formatUsd(value: number, decimals = 2): string {
   return `US$ ${formatted}`;
 }
 
-export function formatUsdt(value: number, decimals = 2): string {
+export function formatStablecoin(
+  value: number,
+  coin: StablecoinSymbol = 'USDT',
+  decimals = 2,
+): string {
   if (!Number.isFinite(value)) return '—';
   const formatted =
     decimals === 4
       ? NUMBER_FORMATTER_4.format(value)
       : NUMBER_FORMATTER_2.format(value);
-  return `${formatted} USDT`;
+  return `${formatted} ${coin}`;
+}
+
+export function formatUsdt(value: number, decimals = 2): string {
+  return formatStablecoin(value, 'USDT', decimals);
 }
 
 export function formatPct(value: number, signed = true): string {

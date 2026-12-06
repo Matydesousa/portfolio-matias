@@ -1,3 +1,5 @@
+export type StablecoinSymbol = 'USDT' | 'USDC';
+
 export type MarketStatus =
   'open' | 'closed' | 'maintenance' | 'holiday' | 'temporary_closure';
 
@@ -141,6 +143,7 @@ export interface SourceHealth {
 
 export interface ArbitrageOpportunity {
   id: string;
+  stablecoin?: StablecoinSymbol;
   bank: OfficialUsdQuote;
   buyUsdt: CryptoQuote;
   sellUsdt: CryptoQuote;
@@ -183,6 +186,7 @@ export interface ArbitrageFilterOptions {
   selectedBanks?: string[];
   selectedExchanges?: string[];
   enabledPlans?: string[];
+  stablecoins?: StablecoinSymbol[];
   onlyOperableNow?: boolean;
   includeP2p?: boolean;
   includeIncompatible?: boolean;
@@ -200,12 +204,17 @@ export interface MarketSnapshot {
     comparadolar: SourceHealth;
     usdtUsd: SourceHealth;
     usdtArs: SourceHealth;
+    usdcUsd?: SourceHealth;
+    usdcArs?: SourceHealth;
     fees: SourceHealth;
   };
   officialUsd: OfficialUsdQuote[];
   usdtUsd: CryptoQuote[];
   usdtArs: CryptoQuote[];
+  usdcUsd?: CryptoQuote[];
+  usdcArs?: CryptoQuote[];
   usdtFees: UsdtFeesMap;
+  usdcFees?: UsdtFeesMap;
   opportunities: ArbitrageOpportunity[];
 }
 
@@ -333,11 +342,17 @@ export interface RecordedStatsSample {
   hourAr: number;
   returnNoP2pPct: number | null;
   returnWithP2pPct: number | null;
+  usdcReturnNoP2pPct?: number | null;
+  usdcReturnWithP2pPct?: number | null;
   usdOficialAsk: StatsMinAvgMax | null;
   usdtUsdAskNoP2p: StatsMinAvgMax | null;
   usdtUsdAskWithP2p: StatsMinAvgMax | null;
   usdtArsBidNoP2p: StatsMinAvgMax | null;
   usdtArsBidWithP2p: StatsMinAvgMax | null;
+  usdcUsdAskNoP2p?: StatsMinAvgMax | null;
+  usdcUsdAskWithP2p?: StatsMinAvgMax | null;
+  usdcArsBidNoP2p?: StatsMinAvgMax | null;
+  usdcArsBidWithP2p?: StatsMinAvgMax | null;
 }
 
 export interface RecordedDailyStats {
@@ -347,11 +362,17 @@ export interface RecordedDailyStats {
   isPartialDay?: boolean;
   returnNoP2p: StatsMinAvgMax | null;
   returnWithP2p: StatsMinAvgMax | null;
+  usdcReturnNoP2p?: StatsMinAvgMax | null;
+  usdcReturnWithP2p?: StatsMinAvgMax | null;
   usdOficialAsk: StatsMinAvgMax | null;
   usdtUsdAskNoP2p: StatsMinAvgMax | null;
   usdtUsdAskWithP2p: StatsMinAvgMax | null;
   usdtArsBidNoP2p: StatsMinAvgMax | null;
   usdtArsBidWithP2p: StatsMinAvgMax | null;
+  usdcUsdAskNoP2p?: StatsMinAvgMax | null;
+  usdcUsdAskWithP2p?: StatsMinAvgMax | null;
+  usdcArsBidNoP2p?: StatsMinAvgMax | null;
+  usdcArsBidWithP2p?: StatsMinAvgMax | null;
 }
 
 export interface StatsBucketPoint {
@@ -406,6 +427,18 @@ export interface MarketStatisticsSnapshot {
       forecast24h: ReturnForecast24h;
     };
   };
+  usdcReturns?: {
+    noP2p: {
+      hourly24h: StatsBucketPoint[];
+      daily30d: StatsBucketPoint[];
+      forecast24h: ReturnForecast24h;
+    };
+    withP2p: {
+      hourly24h: StatsBucketPoint[];
+      daily30d: StatsBucketPoint[];
+      forecast24h: ReturnForecast24h;
+    };
+  };
   prices: {
     usdOficial: StatsRangeSeries;
     usdtUsd: {
@@ -413,6 +446,14 @@ export interface MarketStatisticsSnapshot {
       withP2p: StatsRangeSeries;
     };
     usdtArs: {
+      noP2p: StatsRangeSeries;
+      withP2p: StatsRangeSeries;
+    };
+    usdcUsd?: {
+      noP2p: StatsRangeSeries;
+      withP2p: StatsRangeSeries;
+    };
+    usdcArs?: {
       noP2p: StatsRangeSeries;
       withP2p: StatsRangeSeries;
     };

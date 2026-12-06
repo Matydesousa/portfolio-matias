@@ -14,6 +14,7 @@ import type {
   MarketStatus,
   NetworkTransferOption,
   OfficialUsdQuote,
+  StablecoinSymbol,
   UsdTransferCompatibility,
   UsdtFeesMap,
   UsdtNetworkFee,
@@ -283,7 +284,10 @@ export function resolveCryptoTransfer(
     }
 
     const requiresMemo = Boolean(
-      toData.requiresMemo || fromData.requiresMemo || networkId === 'TON',
+      toData.requiresMemo ||
+      fromData.requiresMemo ||
+      networkId === 'TON' ||
+      networkId === 'STELLAR',
     );
     const memoNoteEs = toData.memoNoteEs ?? fromData.memoNoteEs;
     const memoNoteEn = toData.memoNoteEn ?? fromData.memoNoteEn;
@@ -384,6 +388,7 @@ export function resolveCryptoTransfer(
 }
 
 function buildRouteWarnings(params: {
+  stablecoin?: StablecoinSymbol;
   bank: OfficialUsdQuote;
   buy: CryptoQuote;
   sell: CryptoQuote;
@@ -397,6 +402,7 @@ function buildRouteWarnings(params: {
   usdtNet: number;
 }): string[] {
   const {
+    stablecoin = 'USDT',
     bank,
     sell,
     usdCompat,
@@ -447,7 +453,7 @@ function buildRouteWarnings(params: {
     warnings.push('Sin retiro directo a CBU/CVU en ARS');
   }
   if (!transferCompatible) {
-    warnings.push('Sin red USDT común verificada entre exchanges');
+    warnings.push(`Sin red ${stablecoin} común verificada entre exchanges`);
   } else {
     if (!isTransferVerified) {
       warnings.push('Comisión o compatibilidad de red no verificada');
@@ -464,7 +470,7 @@ function buildRouteWarnings(params: {
     }
   }
   if (usdtNet === 0 && usdtAcquiredGross > 0) {
-    warnings.push('El costo de retiro supera los USDT adquiridos');
+    warnings.push(`El costo de retiro supera los ${stablecoin} adquiridos`);
   }
   return warnings;
 }
@@ -516,6 +522,7 @@ export function applyNetworkOverrideToOpportunity(
     selected.meetsMinimums;
 
   const warnings = buildRouteWarnings({
+    stablecoin: opp.stablecoin ?? 'USDT',
     bank: opp.bank,
     buy: opp.buyUsdt,
     sell: opp.sellUsdt,
@@ -557,6 +564,7 @@ export function applyNetworkOverrideToOpportunity(
 }
 
 export function evaluateSingleArbitrageRoute(params: {
+  stablecoin?: StablecoinSymbol;
   bank: OfficialUsdQuote;
   buyUsdt: CryptoQuote;
   sellUsdt: CryptoQuote;
@@ -566,6 +574,7 @@ export function evaluateSingleArbitrageRoute(params: {
   preferredNetwork?: string;
 }): ArbitrageOpportunity {
   const {
+    stablecoin = 'USDT',
     bank,
     buyUsdt: buy,
     sellUsdt: sell,
@@ -649,6 +658,7 @@ export function evaluateSingleArbitrageRoute(params: {
   const profitPct = (netProfitArs / capitalArs) * 100;
 
   const warnings = buildRouteWarnings({
+    stablecoin,
     bank,
     buy,
     sell,
@@ -662,8 +672,11 @@ export function evaluateSingleArbitrageRoute(params: {
     usdtNet,
   });
 
+  const baseId = `${bank.slug}__${buy.slug}__${sell.slug}`;
+
   return {
-    id: `${bank.slug}__${buy.slug}__${sell.slug}`,
+    id: stablecoin === 'USDT' ? baseId : `${baseId}__${stablecoin}`,
+    stablecoin,
     bank,
     buyUsdt: buy,
     sellUsdt: sell,
@@ -707,9 +720,21 @@ export function computeArbitrageOpportunities(params: {
   usdtUsd: CryptoQuote[];
   usdtArs: CryptoQuote[];
   usdtFees: UsdtFeesMap;
+  usdcUsd?: CryptoQuote[];
+  usdcArs?: CryptoQuote[];
+  usdcFees?: UsdtFeesMap;
   options: ArbitrageFilterOptions;
 }): ArbitrageOpportunity[] {
-  const { officialUsd, usdtUsd, usdtArs, usdtFees, options } = params;
+  const {
+    officialUsd,
+    usdtUsd,
+    usdtArs,
+    usdtFees,
+    usdcUsd = [],
+    usdcArs = [],
+    usdcFees = {},
+    options,
+  } = params;
   const capitalArs = Number.isFinite(options.capitalArs)
     ? Math.max(1000, options.capitalArs)
     : 1_000_000;
@@ -720,10 +745,15 @@ export function computeArbitrageOpportunities(params: {
     options.selectedExchanges !== undefined
       ? new Set(options.selectedExchanges)
       : null;
+  const enabledCoins = new Set<StablecoinSymbol>(
+    options.stablecoins && options.stablecoins.length > 0
+      ? options.stablecoins
+      : ['USDT', 'USDC'],
+  );
   const onlyOperableNow = options.onlyOperableNow ?? true;
   const includeP2p = options.includeP2p ?? true;
   const includeIncompatible = options.includeIncompatible ?? false;
-  const maxResults = options.maxResults ?? 60;
+  const maxResults = options.maxResults ?? 80;
 
   const banks = officialUsd.filter(
     (b) =>
@@ -731,80 +761,99 @@ export function computeArbitrageOpportunities(params: {
       Number.isFinite(b.ask) &&
       (!bankFilter || bankFilter.has(b.slug)),
   );
-  const buyers = usdtUsd.filter(
-    (q) =>
-      q.hasLiquidity &&
-      q.totalAsk > 0 &&
-      Number.isFinite(q.totalAsk) &&
-      (!exchangeFilter || exchangeFilter.has(q.slug)),
-  );
-  const sellers = usdtArs.filter(
-    (q) =>
-      q.hasLiquidity &&
-      q.totalBid > 0 &&
-      Number.isFinite(q.totalBid) &&
-      (!exchangeFilter || exchangeFilter.has(q.slug)),
-  );
 
-  // Garantiza estrictamente 1 ruta única por tríada (banco, compra, venta):
-  // cambiar de red no crea otra ruta sino que elige otra alternativa en `availableNetworks`.
+  // Garantiza 1 vuelta única por (banco, compra, venta, moneda):
+  // cambiar de moneda sí genera una vuelta aparte; cambiar de red usa `availableNetworks`.
   const uniqueRoutes = new Map<string, ArbitrageOpportunity>();
 
-  for (const bank of banks) {
-    for (const buy of buyers) {
-      const usdCompat = resolveUsdTransferCompatibility(buy);
-      if (!includeIncompatible && usdCompat === 'incompatible') continue;
+  const collectForCoin = (
+    coin: StablecoinSymbol,
+    rawBuyers: CryptoQuote[],
+    rawSellers: CryptoQuote[],
+    feesMap: UsdtFeesMap,
+  ) => {
+    const buyers = rawBuyers.filter(
+      (q) =>
+        q.hasLiquidity &&
+        q.totalAsk > 0 &&
+        Number.isFinite(q.totalAsk) &&
+        (!exchangeFilter || exchangeFilter.has(q.slug)),
+    );
+    const sellers = rawSellers.filter(
+      (q) =>
+        q.hasLiquidity &&
+        q.totalBid > 0 &&
+        Number.isFinite(q.totalBid) &&
+        (!exchangeFilter || exchangeFilter.has(q.slug)),
+    );
 
-      const isBuyP2p = buy.usdDepositMethod === 'p2p';
+    for (const bank of banks) {
+      for (const buy of buyers) {
+        const usdCompat = resolveUsdTransferCompatibility(buy);
+        if (!includeIncompatible && usdCompat === 'incompatible') continue;
 
-      for (const sell of sellers) {
-        const isSellP2p = sell.arsWithdrawMethod === 'p2p';
-        const isP2pRoute = isBuyP2p || isSellP2p;
-        if (!includeP2p && isP2pRoute) continue;
+        const isBuyP2p = buy.usdDepositMethod === 'p2p';
 
-        if (
-          !includeIncompatible &&
-          sell.arsWithdrawMethod === 'international'
-        ) {
-          continue;
-        }
+        for (const sell of sellers) {
+          const isSellP2p = sell.arsWithdrawMethod === 'p2p';
+          const isP2pRoute = isBuyP2p || isSellP2p;
+          if (!includeP2p && isP2pRoute) continue;
 
-        const route = evaluateSingleArbitrageRoute({
-          bank,
-          buyUsdt: buy,
-          sellUsdt: sell,
-          usdtFees,
-          capitalArs,
-          enabledPlans: options.enabledPlans,
-        });
+          if (
+            !includeIncompatible &&
+            sell.arsWithdrawMethod === 'international'
+          ) {
+            continue;
+          }
 
-        if (
-          !includeIncompatible &&
-          route.cryptoTransferType === 'incompatible'
-        ) {
-          continue;
-        }
-        if (
-          (onlyOperableNow || !includeIncompatible) &&
-          route.isUserPlanEligible === false
-        ) {
-          continue;
-        }
-        if (onlyOperableNow && (route.hasStaleData || route.hasClosedMarket)) {
-          continue;
-        }
+          const route = evaluateSingleArbitrageRoute({
+            stablecoin: coin,
+            bank,
+            buyUsdt: buy,
+            sellUsdt: sell,
+            usdtFees: feesMap,
+            capitalArs,
+            enabledPlans: options.enabledPlans,
+          });
 
-        const routeKey = `${bank.slug.toLowerCase()}__${buy.slug.toLowerCase()}__${sell.slug.toLowerCase()}`;
-        const existing = uniqueRoutes.get(routeKey);
-        if (
-          !existing ||
-          (route.isOperable && !existing.isOperable) ||
-          route.profitPct > existing.profitPct
-        ) {
-          uniqueRoutes.set(routeKey, route);
+          if (
+            !includeIncompatible &&
+            route.cryptoTransferType === 'incompatible'
+          ) {
+            continue;
+          }
+          if (
+            (onlyOperableNow || !includeIncompatible) &&
+            route.isUserPlanEligible === false
+          ) {
+            continue;
+          }
+          if (
+            onlyOperableNow &&
+            (route.hasStaleData || route.hasClosedMarket)
+          ) {
+            continue;
+          }
+
+          const routeKey = `${bank.slug.toLowerCase()}__${buy.slug.toLowerCase()}__${sell.slug.toLowerCase()}__${coin}`;
+          const existing = uniqueRoutes.get(routeKey);
+          if (
+            !existing ||
+            (route.isOperable && !existing.isOperable) ||
+            route.profitPct > existing.profitPct
+          ) {
+            uniqueRoutes.set(routeKey, route);
+          }
         }
       }
     }
+  };
+
+  if (enabledCoins.has('USDT')) {
+    collectForCoin('USDT', usdtUsd, usdtArs, usdtFees);
+  }
+  if (enabledCoins.has('USDC') && usdcUsd.length > 0 && usdcArs.length > 0) {
+    collectForCoin('USDC', usdcUsd, usdcArs, usdcFees);
   }
 
   const results = Array.from(uniqueRoutes.values());

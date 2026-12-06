@@ -13,6 +13,7 @@ import {
   mergeUsdtFeesSources,
   normalizeNetworkId,
   parseBitgetUsdtChains,
+  parseCriptoYaUsdcFees,
   parseCriptoYaUsdtFees,
   parseFeeNumber,
   parseKucoinUsdtChains,
@@ -1678,4 +1679,171 @@ test('vueltas y simulador manual: 1 ruta única por combinación de entidades y 
   expect(
     incompatibleManual.warnings.some((w) => w.includes('Sin red USDT común')),
   ).toBe(true);
+});
+
+test('soporte completo USDC a la par de USDT: comisiones propias, vueltas separadas por moneda y métricas históricas', () => {
+  const rawFees = {
+    fiwind: {
+      USDT: {
+        TON: { withdraw: 0, time: 1796550945 },
+        POL: { withdraw: 0.5, time: 1796550945 },
+      },
+      USDC: {
+        POL: { withdraw: 0.5, time: 1796550946 },
+        SOL: { withdraw: 0.5, time: 1796550946 },
+      },
+    },
+    satoshitango: {
+      USDT: {
+        TON: { withdraw: 0.1, time: 1796550945 },
+        POL: { withdraw: 0, time: 1796550945 },
+      },
+      USDC: {
+        POL: { withdraw: 0, time: 1796550945 },
+        STELLAR: { withdraw: 0, time: 1796550945 },
+      },
+    },
+    lemoncash: {
+      USDC: { XLM: { withdraw: 0, time: 1796550946 } },
+    },
+  };
+
+  const usdcParsed = parseCriptoYaUsdcFees(rawFees);
+  expect(usdcParsed.fiwind.TON).toBeUndefined();
+  expect(usdcParsed.fiwind.POLYGON.withdraw).toBe(0.5);
+  expect(usdcParsed.fiwind.SOLANA.withdraw).toBe(0.5);
+  expect(usdcParsed.lemoncash.STELLAR.withdraw).toBe(0);
+
+  // mergeUsdtFeesSources con coin = 'USDC' NO mezcla redes exclusivas de USDT (como TON bonificada de Fiwind)
+  const usdcMerged = mergeUsdtFeesSources({
+    criptoya: usdcParsed,
+    includeVerifiedDocs: true,
+    coin: 'USDC',
+  });
+  expect(usdcMerged.fiwind.TON).toBeUndefined();
+
+  const bank = makeBank({ slug: 'brubank', name: 'Brubank', ask: 1620 });
+  const fiwindUsdtUsd = makeCrypto({
+    slug: 'fiwind',
+    name: 'Fiwind',
+    totalAsk: 1.04,
+  });
+  const satoshiUsdtArs = makeCrypto({
+    slug: 'satoshitango',
+    name: 'SatoshiTango',
+    totalBid: 1730,
+  });
+  const fiwindUsdcUsd = makeCrypto({
+    slug: 'fiwind',
+    name: 'Fiwind',
+    totalAsk: 1.02,
+  });
+  const satoshiUsdcArs = makeCrypto({
+    slug: 'satoshitango',
+    name: 'SatoshiTango',
+    totalBid: 1735,
+  });
+
+  // Con mismas entidades (Brubank -> Fiwind -> SatoshiTango), debe generar 2 vueltas distintas (1 USDC y 1 USDT) ordenadas por mejor ganancia
+  const combined = computeArbitrageOpportunities({
+    officialUsd: [bank],
+    usdtUsd: [fiwindUsdtUsd],
+    usdtArs: [satoshiUsdtArs],
+    usdtFees: mergeUsdtFeesSources({
+      criptoya: parseCriptoYaUsdtFees(rawFees),
+      coin: 'USDT',
+    }),
+    usdcUsd: [fiwindUsdcUsd],
+    usdcArs: [satoshiUsdcArs],
+    usdcFees: usdcMerged,
+    options: { capitalArs: 1_000_000, onlyOperableNow: true },
+  });
+
+  expect(combined).toHaveLength(2);
+  expect(combined[0].stablecoin).toBe('USDC');
+  expect(combined[0].transferNetwork).toBe('POLYGON');
+  expect(combined[0].id).toBe('brubank__fiwind__satoshitango__USDC');
+  expect(combined[1].stablecoin).toBe('USDT');
+  expect(combined[1].transferNetwork).toBe('TON');
+  expect(combined[1].id).toBe('brubank__fiwind__satoshitango');
+  expect(combined[0].profitPct).toBeGreaterThan(combined[1].profitPct);
+
+  // Histórico registra muestras y consolida estadísticas separadas para USDT y USDC
+  const snapshot: MarketSnapshot = {
+    fetchedAt: '2026-12-06T15:00:00.000Z',
+    capitalArs: 1_000_000,
+    volumeUsdt: 600,
+    referenceUsdAsk: 1620,
+    cached: false,
+    sources: {
+      comparadolar: {
+        ok: true,
+        status: 'live',
+        updatedAt: '2026-12-06T15:00:00.000Z',
+      },
+      usdtUsd: {
+        ok: true,
+        status: 'live',
+        updatedAt: '2026-12-06T15:00:00.000Z',
+      },
+      usdtArs: {
+        ok: true,
+        status: 'live',
+        updatedAt: '2026-12-06T15:00:00.000Z',
+      },
+      usdcUsd: {
+        ok: true,
+        status: 'live',
+        updatedAt: '2026-12-06T15:00:00.000Z',
+      },
+      usdcArs: {
+        ok: true,
+        status: 'live',
+        updatedAt: '2026-12-06T15:00:00.000Z',
+      },
+      fees: { ok: true, status: 'live', updatedAt: '2026-12-06T15:00:00.000Z' },
+    },
+    officialUsd: [bank],
+    usdtUsd: [fiwindUsdtUsd],
+    usdtArs: [satoshiUsdtArs],
+    usdcUsd: [fiwindUsdcUsd],
+    usdcArs: [satoshiUsdcArs],
+    usdtFees: mergeUsdtFeesSources({
+      criptoya: parseCriptoYaUsdtFees(rawFees),
+      coin: 'USDT',
+    }),
+    usdcFees: usdcMerged,
+    opportunities: combined,
+  };
+
+  const sample = buildStatsSampleFromMarket(
+    snapshot,
+    Date.parse('2026-12-06T15:00:00.000Z'),
+  );
+  expect(sample.returnNoP2pPct).not.toBeNull();
+  expect(sample.usdcReturnNoP2pPct).not.toBeNull();
+  expect(sample.usdcReturnNoP2pPct!).toBeGreaterThan(sample.returnNoP2pPct!);
+  expect(sample.usdcUsdAskNoP2p?.avg).toBeCloseTo(1.02, 4);
+  expect(sample.usdtUsdAskNoP2p?.avg).toBeCloseTo(1.04, 4);
+
+  const rolled = appendStatsSampleAndRollup({
+    live: {
+      intraday: [],
+      dayBufferDateAr: null,
+      dayBuffer: [],
+      updatedAtMs: 0,
+    },
+    daily: [],
+    sample,
+  });
+  const stats = buildMarketStatisticsSnapshot({
+    live: rolled.live,
+    daily: rolled.daily,
+    nowMs: Date.parse('2026-12-06T15:05:00.000Z'),
+    storageMode: 'kv',
+  });
+  expect(stats.returns.noP2p.hourly24h).toHaveLength(1);
+  expect(stats.usdcReturns?.noP2p.hourly24h).toHaveLength(1);
+  expect(stats.prices.usdcUsd?.noP2p.hourly24h[0].avg).toBeCloseTo(1.02, 4);
+  expect(stats.prices.usdcArs?.noP2p.hourly24h[0].avg).toBeCloseTo(1735, 2);
 });

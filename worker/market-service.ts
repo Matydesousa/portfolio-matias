@@ -7,6 +7,7 @@ import {
 import {
   mergeUsdtFeesSources,
   parseBitgetUsdtChains,
+  parseCriptoYaUsdcFees,
   parseCriptoYaUsdtFees,
   parseKucoinUsdtChains,
 } from '../src/lib/finanzas/networks';
@@ -35,6 +36,9 @@ const CRIPTOYA_FEES_URL = 'https://criptoya.com/api/fees';
 const KUCOIN_USDT_CHAINS_URL = 'https://api.kucoin.com/api/v3/currencies/USDT';
 const BITGET_USDT_CHAINS_URL =
   'https://api.bitget.com/api/v2/spot/public/coins?coin=USDT';
+const KUCOIN_USDC_CHAINS_URL = 'https://api.kucoin.com/api/v3/currencies/USDC';
+const BITGET_USDC_CHAINS_URL =
+  'https://api.bitget.com/api/v2/spot/public/coins?coin=USDC';
 
 const QUOTE_TTL_MS = 45_000;
 const FEES_TTL_MS = 300_000; // 5 minutos
@@ -50,8 +54,13 @@ interface CacheEntry<T> {
   expiresAtMs: number;
 }
 
+interface StablecoinFeesPair {
+  usdtFees: UsdtFeesMap;
+  usdcFees: UsdtFeesMap;
+}
+
 const comparadolarCache = new Map<string, CacheEntry<OfficialUsdQuote[]>>();
-const feesCache = new Map<string, CacheEntry<UsdtFeesMap>>();
+const feesCache = new Map<string, CacheEntry<StablecoinFeesPair>>();
 const tickerCache = new Map<string, CacheEntry<CryptoQuote[]>>();
 const holidaysCache = new Map<string, CacheEntry<HolidayEntry[]>>();
 
@@ -277,13 +286,18 @@ function normalizeCriptoYaTicker(
   return quotes;
 }
 
-async function fetchMergedUsdtFees(nowMs: number): Promise<UsdtFeesMap> {
+async function fetchMergedStablecoinFees(
+  nowMs: number,
+): Promise<StablecoinFeesPair> {
   const nowIso = new Date(nowMs).toISOString();
-  const [cyRes, kucoinRes, bitgetRes] = await Promise.allSettled([
-    fetchJsonWithTimeout(CRIPTOYA_FEES_URL, UPSTREAM_TIMEOUT_MS),
-    fetchJsonWithTimeout(KUCOIN_USDT_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
-    fetchJsonWithTimeout(BITGET_USDT_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
-  ]);
+  const [cyRes, kuUsdtRes, bgUsdtRes, kuUsdcRes, bgUsdcRes] =
+    await Promise.allSettled([
+      fetchJsonWithTimeout(CRIPTOYA_FEES_URL, UPSTREAM_TIMEOUT_MS),
+      fetchJsonWithTimeout(KUCOIN_USDT_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
+      fetchJsonWithTimeout(BITGET_USDT_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
+      fetchJsonWithTimeout(KUCOIN_USDC_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
+      fetchJsonWithTimeout(BITGET_USDC_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
+    ]);
 
   if (cyRes.status !== 'fulfilled') {
     throw cyRes.reason instanceof Error
@@ -291,30 +305,57 @@ async function fetchMergedUsdtFees(nowMs: number): Promise<UsdtFeesMap> {
       : new Error('No se pudieron consultar las comisiones de CriptoYa');
   }
 
-  const criptoya = parseCriptoYaUsdtFees(cyRes.value);
-  const officialApis: Partial<UsdtFeesMap> = {};
+  const criptoyaUsdt = parseCriptoYaUsdtFees(cyRes.value);
+  const criptoyaUsdc = parseCriptoYaUsdcFees(cyRes.value);
+  const usdtApis: Partial<UsdtFeesMap> = {};
+  const usdcApis: Partial<UsdtFeesMap> = {};
 
-  if (kucoinRes.status === 'fulfilled') {
-    const kucoinChains = parseKucoinUsdtChains(kucoinRes.value, nowIso);
+  if (kuUsdtRes.status === 'fulfilled') {
+    const kucoinChains = parseKucoinUsdtChains(kuUsdtRes.value, nowIso);
     if (Object.keys(kucoinChains).length > 0) {
-      officialApis.kucoin = kucoinChains;
-      officialApis.kucoinp2p = kucoinChains;
+      usdtApis.kucoin = kucoinChains;
+      usdtApis.kucoinp2p = kucoinChains;
     }
   }
 
-  if (bitgetRes.status === 'fulfilled') {
-    const bitgetChains = parseBitgetUsdtChains(bitgetRes.value, nowIso);
+  if (bgUsdtRes.status === 'fulfilled') {
+    const bitgetChains = parseBitgetUsdtChains(bgUsdtRes.value, nowIso);
     if (Object.keys(bitgetChains).length > 0) {
-      officialApis.bitget = bitgetChains;
-      officialApis.bitgetp2p = bitgetChains;
+      usdtApis.bitget = bitgetChains;
+      usdtApis.bitgetp2p = bitgetChains;
     }
   }
 
-  return mergeUsdtFeesSources({
-    criptoya,
-    officialApis,
-    includeVerifiedDocs: true,
-  });
+  if (kuUsdcRes.status === 'fulfilled') {
+    const kucoinChains = parseKucoinUsdtChains(kuUsdcRes.value, nowIso);
+    if (Object.keys(kucoinChains).length > 0) {
+      usdcApis.kucoin = kucoinChains;
+      usdcApis.kucoinp2p = kucoinChains;
+    }
+  }
+
+  if (bgUsdcRes.status === 'fulfilled') {
+    const bitgetChains = parseBitgetUsdtChains(bgUsdcRes.value, nowIso);
+    if (Object.keys(bitgetChains).length > 0) {
+      usdcApis.bitget = bitgetChains;
+      usdcApis.bitgetp2p = bitgetChains;
+    }
+  }
+
+  return {
+    usdtFees: mergeUsdtFeesSources({
+      criptoya: criptoyaUsdt,
+      officialApis: usdtApis,
+      includeVerifiedDocs: true,
+      coin: 'USDT',
+    }),
+    usdcFees: mergeUsdtFeesSources({
+      criptoya: criptoyaUsdc,
+      officialApis: usdcApis,
+      includeVerifiedDocs: false,
+      coin: 'USDC',
+    }),
+  };
 }
 
 async function fetchWithCache<T>(params: {
@@ -449,73 +490,112 @@ export async function getMarketSnapshot(options: {
     }),
     fetchWithCache({
       cache: feesCache,
-      key: 'usdt-fees-v2',
+      key: 'stablecoin-fees-v3',
       ttlMs: FEES_TTL_MS,
       forceRefresh,
       nowMs,
-      fetcher: async () => fetchMergedUsdtFees(nowMs),
+      fetcher: async () => fetchMergedStablecoinFees(nowMs),
     }),
   ]);
 
   const officialUsd = comparaResult.data ?? [];
-  const usdtFees = feesResult.data ?? {};
+  const usdtFees = feesResult.data?.usdtFees ?? {};
+  const usdcFees = feesResult.data?.usdcFees ?? {};
   const referenceUsdAsk = computeReferenceUsdAsk(officialUsd);
   const volumeUsdt = bucketVolumeUsdt(capitalArs / referenceUsdAsk);
 
-  const [usdtUsdResult, usdtArsResult] = await Promise.all([
-    fetchWithCache({
-      cache: tickerCache,
-      key: `USDT/USD/${volumeUsdt}`,
-      ttlMs: QUOTE_TTL_MS,
-      forceRefresh,
-      nowMs,
-      fetcher: async () =>
-        normalizeCriptoYaTicker(
-          await fetchJsonWithTimeout(
-            `https://criptoya.com/api/USDT/USD/${volumeUsdt}`,
+  const [usdtUsdResult, usdtArsResult, usdcUsdResult, usdcArsResult] =
+    await Promise.all([
+      fetchWithCache({
+        cache: tickerCache,
+        key: `USDT/USD/${volumeUsdt}`,
+        ttlMs: QUOTE_TTL_MS,
+        forceRefresh,
+        nowMs,
+        fetcher: async () =>
+          normalizeCriptoYaTicker(
+            await fetchJsonWithTimeout(
+              `https://criptoya.com/api/USDT/USD/${volumeUsdt}`,
+            ),
+            'usd',
+            nowMs,
           ),
-          'usd',
-          nowMs,
-        ),
-    }),
-    fetchWithCache({
-      cache: tickerCache,
-      key: `USDT/ARS/${volumeUsdt}`,
-      ttlMs: QUOTE_TTL_MS,
-      forceRefresh,
-      nowMs,
-      fetcher: async () =>
-        normalizeCriptoYaTicker(
-          await fetchJsonWithTimeout(
-            `https://criptoya.com/api/USDT/ARS/${volumeUsdt}`,
+      }),
+      fetchWithCache({
+        cache: tickerCache,
+        key: `USDT/ARS/${volumeUsdt}`,
+        ttlMs: QUOTE_TTL_MS,
+        forceRefresh,
+        nowMs,
+        fetcher: async () =>
+          normalizeCriptoYaTicker(
+            await fetchJsonWithTimeout(
+              `https://criptoya.com/api/USDT/ARS/${volumeUsdt}`,
+            ),
+            'ars',
+            nowMs,
           ),
-          'ars',
-          nowMs,
-        ),
-    }),
-  ]);
+      }),
+      fetchWithCache({
+        cache: tickerCache,
+        key: `USDC/USD/${volumeUsdt}`,
+        ttlMs: QUOTE_TTL_MS,
+        forceRefresh,
+        nowMs,
+        fetcher: async () =>
+          normalizeCriptoYaTicker(
+            await fetchJsonWithTimeout(
+              `https://criptoya.com/api/USDC/USD/${volumeUsdt}`,
+            ),
+            'usd',
+            nowMs,
+          ),
+      }),
+      fetchWithCache({
+        cache: tickerCache,
+        key: `USDC/ARS/${volumeUsdt}`,
+        ttlMs: QUOTE_TTL_MS,
+        forceRefresh,
+        nowMs,
+        fetcher: async () =>
+          normalizeCriptoYaTicker(
+            await fetchJsonWithTimeout(
+              `https://criptoya.com/api/USDC/ARS/${volumeUsdt}`,
+            ),
+            'ars',
+            nowMs,
+          ),
+      }),
+    ]);
 
   const usdtUsd = usdtUsdResult.data ?? [];
   const usdtArs = usdtArsResult.data ?? [];
+  const usdcUsd = usdcUsdResult.data ?? [];
+  const usdcArs = usdcArsResult.data ?? [];
 
   const opportunities = computeArbitrageOpportunities({
     officialUsd,
     usdtUsd,
     usdtArs,
     usdtFees,
+    usdcUsd,
+    usdcArs,
+    usdcFees,
     options: {
       capitalArs,
       onlyOperableNow: true,
       includeP2p: true,
       includeIncompatible: false,
-      maxResults: 60,
+      maxResults: 80,
     },
   });
 
   const allCached =
     comparaResult.health.status === 'cached' &&
     usdtUsdResult.health.status === 'cached' &&
-    usdtArsResult.health.status === 'cached';
+    usdtArsResult.health.status === 'cached' &&
+    usdcUsdResult.health.status === 'cached' &&
+    usdcArsResult.health.status === 'cached';
 
   return {
     fetchedAt: new Date(nowMs).toISOString(),
@@ -528,12 +608,17 @@ export async function getMarketSnapshot(options: {
       comparadolar: comparaResult.health,
       usdtUsd: usdtUsdResult.health,
       usdtArs: usdtArsResult.health,
+      usdcUsd: usdcUsdResult.health,
+      usdcArs: usdcArsResult.health,
       fees: feesResult.health,
     },
     officialUsd,
     usdtUsd,
     usdtArs,
+    usdcUsd,
+    usdcArs,
     usdtFees,
+    usdcFees,
     opportunities,
   };
 }

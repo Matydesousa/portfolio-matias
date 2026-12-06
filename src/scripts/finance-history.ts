@@ -7,6 +7,7 @@ import {
 import { getFinanzasCopy } from '../lib/finanzas/i18n';
 import type {
   MarketStatisticsSnapshot,
+  StablecoinSymbol,
   StatsBucketPoint,
 } from '../lib/finanzas/types';
 import { renderMultiLineChart } from './finance-charts';
@@ -34,6 +35,9 @@ export function createHistoryController(options: {
   const { locale } = options;
   const t = getFinanzasCopy(locale);
 
+  const coinBtns = Array.from(
+    document.querySelectorAll<HTMLButtonElement>('[data-stats-coin]'),
+  );
   const p2pBtns = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-stats-p2p]'),
   );
@@ -46,18 +50,27 @@ export function createHistoryController(options: {
   const metaEl = document.getElementById('fin-history-meta');
   const alertsEl = document.getElementById('fin-history-alerts');
 
+  const ret24hTitleEl = document.getElementById('fin-ret-24h-title');
   const chartRet24h = document.getElementById('fin-chart-ret-24h');
   const metaRet24h = document.getElementById('fin-meta-ret-24h');
+  const ret30dTitleEl = document.getElementById('fin-ret-30d-title');
   const chartRet30d = document.getElementById('fin-chart-ret-30d');
   const metaRet30d = document.getElementById('fin-meta-ret-30d');
 
   const chartPriceUsd = document.getElementById('fin-chart-price-usd');
   const metaPriceUsd = document.getElementById('fin-meta-price-usd');
+  const priceUsdtUsdTitleEl = document.getElementById(
+    'fin-price-usdtusd-title',
+  );
   const chartPriceUsdtUsd = document.getElementById('fin-chart-price-usdtusd');
   const metaPriceUsdtUsd = document.getElementById('fin-meta-price-usdtusd');
+  const priceUsdtArsTitleEl = document.getElementById(
+    'fin-price-usdtars-title',
+  );
   const chartPriceUsdtArs = document.getElementById('fin-chart-price-usdtars');
   const metaPriceUsdtArs = document.getElementById('fin-meta-price-usdtars');
 
+  let activeCoin: StablecoinSymbol = 'USDT';
   let includeP2p = false;
   const priceRanges: Record<'usd' | 'usdtusd' | 'usdtars', '24h' | '30d'> = {
     usd: '24h',
@@ -67,7 +80,25 @@ export function createHistoryController(options: {
   let data: MarketStatisticsSnapshot | null = null;
   let isLoading = false;
 
+  const syncCoinButtons = () => {
+    for (const btn of coinBtns) {
+      const val = btn.dataset.statsCoin;
+      btn.setAttribute('aria-pressed', val === activeCoin ? 'true' : 'false');
+    }
+  };
+
   const syncP2pButtons = () => {
+    for (const btn of coinBtns) {
+      btn.addEventListener('click', () => {
+        const next = btn.dataset.statsCoin;
+        if (next !== 'USDT' && next !== 'USDC') return;
+        if (next === activeCoin) return;
+        activeCoin = next;
+        syncCoinButtons();
+        renderStats();
+      });
+    }
+
     for (const btn of p2pBtns) {
       const val = btn.dataset.statsP2p === 'true';
       btn.setAttribute('aria-pressed', val === includeP2p ? 'true' : 'false');
@@ -181,7 +212,18 @@ export function createHistoryController(options: {
           : `${status.samples24hCount} muestras (24 h) · ${status.totalDaysCount}/${status.targetDays} días · Act. ${lastStr}`;
     }
 
-    const retGroup = includeP2p ? data.returns.withP2p : data.returns.noP2p;
+    const returnsBranch =
+      activeCoin === 'USDC' ? data.usdcReturns : data.returns;
+    const retGroup = returnsBranch
+      ? includeP2p
+        ? returnsBranch.withP2p
+        : returnsBranch.noP2p
+      : { hourly24h: [], daily30d: [] };
+
+    const ret24Title = `${t.statsChart1Title} (${activeCoin})`;
+    const ret30Title = `${t.statsChart2Title} (${activeCoin})`;
+    if (ret24hTitleEl) ret24hTitleEl.textContent = ret24Title;
+    if (ret30dTitleEl) ret30dTitleEl.textContent = ret30Title;
 
     // 1. Rendimiento últimas 24 h (por hora)
     renderBandChart({
@@ -189,7 +231,7 @@ export function createHistoryController(options: {
       metaHost: metaRet24h,
       points: retGroup.hourly24h,
       formatVal: (v) => formatPct(v),
-      ariaLabel: t.statsChart1Title,
+      ariaLabel: ret24Title,
     });
 
     // 2. Rendimiento últimos 30 días (por día)
@@ -198,7 +240,7 @@ export function createHistoryController(options: {
       metaHost: metaRet30d,
       points: retGroup.daily30d,
       formatVal: (v) => formatPct(v),
-      ariaLabel: t.statsChart2Title,
+      ariaLabel: ret30Title,
     });
 
     // 3. Dólar Oficial (compra USD)
@@ -215,10 +257,17 @@ export function createHistoryController(options: {
       lowerIsBetter: true,
     });
 
-    // 5. Compra USDT por USD
-    const usdtUsdBranch = includeP2p
-      ? data.prices.usdtUsd.withP2p
-      : data.prices.usdtUsd.noP2p;
+    // 4. Compra stablecoin por USD
+    const coinUsdTitle =
+      activeCoin === 'USDC' ? t.statsChart5UsdcTitle : t.statsChart5Title;
+    if (priceUsdtUsdTitleEl) priceUsdtUsdTitleEl.textContent = coinUsdTitle;
+    const coinUsdMap =
+      activeCoin === 'USDC' ? data.prices.usdcUsd : data.prices.usdtUsd;
+    const usdtUsdBranch = coinUsdMap
+      ? includeP2p
+        ? coinUsdMap.withP2p
+        : coinUsdMap.noP2p
+      : { hourly24h: [], daily30d: [] };
     const usdtUsdPoints =
       priceRanges.usdtusd === '30d'
         ? usdtUsdBranch.daily30d
@@ -228,14 +277,21 @@ export function createHistoryController(options: {
       metaHost: metaPriceUsdtUsd,
       points: usdtUsdPoints,
       formatVal: (v) => `US$ ${v.toFixed(4)}`,
-      ariaLabel: t.statsChart5Title,
+      ariaLabel: coinUsdTitle,
       lowerIsBetter: true,
     });
 
-    // 6. Venta USDT a ARS
-    const usdtArsBranch = includeP2p
-      ? data.prices.usdtArs.withP2p
-      : data.prices.usdtArs.noP2p;
+    // 5. Venta stablecoin a ARS
+    const coinArsTitle =
+      activeCoin === 'USDC' ? t.statsChart6UsdcTitle : t.statsChart6Title;
+    if (priceUsdtArsTitleEl) priceUsdtArsTitleEl.textContent = coinArsTitle;
+    const coinArsMap =
+      activeCoin === 'USDC' ? data.prices.usdcArs : data.prices.usdtArs;
+    const usdtArsBranch = coinArsMap
+      ? includeP2p
+        ? coinArsMap.withP2p
+        : coinArsMap.noP2p
+      : { hourly24h: [], daily30d: [] };
     const usdtArsPoints =
       priceRanges.usdtars === '30d'
         ? usdtArsBranch.daily30d
@@ -245,7 +301,7 @@ export function createHistoryController(options: {
       metaHost: metaPriceUsdtArs,
       points: usdtArsPoints,
       formatVal: (v) => formatArs(v),
-      ariaLabel: t.statsChart6Title,
+      ariaLabel: coinArsTitle,
     });
   };
 
@@ -290,11 +346,23 @@ export function createHistoryController(options: {
     }
   };
 
+  for (const btn of coinBtns) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.statsCoin;
+      if (next !== 'USDT' && next !== 'USDC') return;
+      if (next === activeCoin) return;
+      activeCoin = next;
+      syncCoinButtons();
+      renderStats();
+    });
+  }
+
   for (const btn of p2pBtns) {
     btn.addEventListener('click', () => {
       const next = btn.dataset.statsP2p === 'true';
       if (next === includeP2p) return;
       includeP2p = next;
+      syncCoinButtons();
       syncP2pButtons();
       renderStats();
     });
@@ -319,6 +387,7 @@ export function createHistoryController(options: {
     void fetchStats(true);
   });
 
+  syncCoinButtons();
   syncP2pButtons();
   syncPriceRangeButtons();
 

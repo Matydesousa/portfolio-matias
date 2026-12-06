@@ -109,6 +109,7 @@ export function buildStatsSampleFromMarket(
     usdtFees: snapshot.usdtFees,
     options: {
       capitalArs: 1_000_000,
+      stablecoins: ['USDT'],
       onlyOperableNow: true,
       includeP2p: false,
       includeIncompatible: false,
@@ -122,6 +123,7 @@ export function buildStatsSampleFromMarket(
     usdtFees: snapshot.usdtFees,
     options: {
       capitalArs: 1_000_000,
+      stablecoins: ['USDT'],
       onlyOperableNow: true,
       includeP2p: true,
       includeIncompatible: false,
@@ -136,6 +138,56 @@ export function buildStatsSampleFromMarket(
   const returnWithP2pPct =
     oppsWithP2p[0] && Number.isFinite(oppsWithP2p[0].profitPct)
       ? Number(oppsWithP2p[0].profitPct.toFixed(4))
+      : null;
+
+  const hasUsdcMarket =
+    (snapshot.usdcUsd?.length ?? 0) > 0 && (snapshot.usdcArs?.length ?? 0) > 0;
+  const usdcOppsNoP2p = hasUsdcMarket
+    ? computeArbitrageOpportunities({
+        officialUsd: snapshot.officialUsd,
+        usdtUsd: snapshot.usdtUsd,
+        usdtArs: snapshot.usdtArs,
+        usdtFees: snapshot.usdtFees,
+        usdcUsd: snapshot.usdcUsd,
+        usdcArs: snapshot.usdcArs,
+        usdcFees: snapshot.usdcFees,
+        options: {
+          capitalArs: 1_000_000,
+          stablecoins: ['USDC'],
+          onlyOperableNow: true,
+          includeP2p: false,
+          includeIncompatible: false,
+          maxResults: 1,
+        },
+      })
+    : [];
+  const usdcOppsWithP2p = hasUsdcMarket
+    ? computeArbitrageOpportunities({
+        officialUsd: snapshot.officialUsd,
+        usdtUsd: snapshot.usdtUsd,
+        usdtArs: snapshot.usdtArs,
+        usdtFees: snapshot.usdtFees,
+        usdcUsd: snapshot.usdcUsd,
+        usdcArs: snapshot.usdcArs,
+        usdcFees: snapshot.usdcFees,
+        options: {
+          capitalArs: 1_000_000,
+          stablecoins: ['USDC'],
+          onlyOperableNow: true,
+          includeP2p: true,
+          includeIncompatible: false,
+          maxResults: 1,
+        },
+      })
+    : [];
+
+  const usdcReturnNoP2pPct =
+    usdcOppsNoP2p[0] && Number.isFinite(usdcOppsNoP2p[0].profitPct)
+      ? Number(usdcOppsNoP2p[0].profitPct.toFixed(4))
+      : null;
+  const usdcReturnWithP2pPct =
+    usdcOppsWithP2p[0] && Number.isFinite(usdcOppsWithP2p[0].profitPct)
+      ? Number(usdcOppsWithP2p[0].profitPct.toFixed(4))
       : null;
 
   // Dólar Oficial: bancos/billeteras vigentes (abiertos si hay alguno abierto; sino todos los vigentes)
@@ -197,17 +249,70 @@ export function buildStatsSampleFromMarket(
     2,
   );
 
+  // Compra USDC por USD y venta USDC a ARS
+  const validUsdcUsd = (snapshot.usdcUsd ?? []).filter(
+    (q) =>
+      !q.isStale &&
+      q.hasLiquidity &&
+      Number.isFinite(q.totalAsk) &&
+      q.totalAsk > 0.5 &&
+      q.totalAsk < 2.0,
+  );
+  const usdcUsdAskNoP2p = computeMinAvgMax(
+    validUsdcUsd
+      .filter((q) => q.usdDepositMethod === 'cbu_ar')
+      .map((q) => q.totalAsk),
+    4,
+  );
+  const usdcUsdAskWithP2p = computeMinAvgMax(
+    validUsdcUsd
+      .filter(
+        (q) => q.usdDepositMethod === 'cbu_ar' || q.usdDepositMethod === 'p2p',
+      )
+      .map((q) => q.totalAsk),
+    4,
+  );
+
+  const validUsdcArs = (snapshot.usdcArs ?? []).filter(
+    (q) =>
+      !q.isStale &&
+      q.hasLiquidity &&
+      Number.isFinite(q.totalBid) &&
+      q.totalBid > 0,
+  );
+  const usdcArsBidNoP2p = computeMinAvgMax(
+    validUsdcArs
+      .filter((q) => q.arsWithdrawMethod === 'cvu_cbu')
+      .map((q) => q.totalBid),
+    2,
+  );
+  const usdcArsBidWithP2p = computeMinAvgMax(
+    validUsdcArs
+      .filter(
+        (q) =>
+          q.arsWithdrawMethod === 'cvu_cbu' || q.arsWithdrawMethod === 'p2p',
+      )
+      .map((q) => q.totalBid),
+    2,
+  );
+
   return {
     epochMs: nowMs,
     dateAr: toBuenosAiresDateKey(nowMs),
     hourAr: getBuenosAiresHour(nowMs),
     returnNoP2pPct,
     returnWithP2pPct,
+    usdcReturnNoP2pPct,
+    usdcReturnWithP2pPct,
     usdOficialAsk,
     usdtUsdAskNoP2p,
     usdtUsdAskWithP2p,
     usdtArsBidNoP2p,
     usdtArsBidWithP2p,
+    usdcUsdAskNoP2p,
+    usdcUsdAskWithP2p,
+    usdcArsBidNoP2p,
+    usdcArsBidWithP2p,
   };
 }
 
@@ -230,6 +335,18 @@ export function consolidateDailyStats(
       .filter((v): v is number => v !== null && Number.isFinite(v)),
     3,
   );
+  const usdcReturnNoP2p = computeMinAvgMax(
+    samples
+      .map((s) => s.usdcReturnNoP2pPct)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v)),
+    3,
+  );
+  const usdcReturnWithP2p = computeMinAvgMax(
+    samples
+      .map((s) => s.usdcReturnWithP2pPct)
+      .filter((v): v is number => typeof v === 'number' && Number.isFinite(v)),
+    3,
+  );
 
   const parsedNoon = Date.parse(`${dateAr}T15:00:00.000Z`);
   const fallbackMs =
@@ -242,6 +359,8 @@ export function consolidateDailyStats(
     isPartialDay,
     returnNoP2p,
     returnWithP2p,
+    usdcReturnNoP2p,
+    usdcReturnWithP2p,
     usdOficialAsk: mergeMinAvgMax(
       samples.map((s) => s.usdOficialAsk),
       2,
@@ -260,6 +379,22 @@ export function consolidateDailyStats(
     ),
     usdtArsBidWithP2p: mergeMinAvgMax(
       samples.map((s) => s.usdtArsBidWithP2p),
+      2,
+    ),
+    usdcUsdAskNoP2p: mergeMinAvgMax(
+      samples.map((s) => s.usdcUsdAskNoP2p),
+      4,
+    ),
+    usdcUsdAskWithP2p: mergeMinAvgMax(
+      samples.map((s) => s.usdcUsdAskWithP2p),
+      4,
+    ),
+    usdcArsBidNoP2p: mergeMinAvgMax(
+      samples.map((s) => s.usdcArsBidNoP2p),
+      2,
+    ),
+    usdcArsBidWithP2p: mergeMinAvgMax(
+      samples.map((s) => s.usdcArsBidWithP2p),
       2,
     ),
   };
@@ -682,6 +817,85 @@ export function buildMarketStatisticsSnapshot(params: {
     (d) => d.usdtArsBidWithP2p,
   );
 
+  // Series USDC
+  const usdcRetHourlyNoP2p = aggregateHourlyBuckets(
+    intradaySorted,
+    'scalar',
+    (s) => s.usdcReturnNoP2pPct ?? null,
+    undefined,
+    3,
+  );
+  const usdcRetHourlyWithP2p = aggregateHourlyBuckets(
+    intradaySorted,
+    'scalar',
+    (s) => s.usdcReturnWithP2pPct ?? null,
+    undefined,
+    3,
+  );
+  const usdcRetDailyNoP2p = dailyBuckets(
+    effectiveDaily,
+    (d) => d.usdcReturnNoP2p ?? null,
+  );
+  const usdcRetDailyWithP2p = dailyBuckets(
+    effectiveDaily,
+    (d) => d.usdcReturnWithP2p ?? null,
+  );
+  const usdcForecastNoP2p = buildReturnForecast24h({
+    hourly24h: usdcRetHourlyNoP2p,
+    daily30d: usdcRetDailyNoP2p,
+    nowMs,
+  });
+  const usdcForecastWithP2p = buildReturnForecast24h({
+    hourly24h: usdcRetHourlyWithP2p,
+    daily30d: usdcRetDailyWithP2p,
+    nowMs,
+  });
+
+  const usdcUsdHourlyNoP2p = aggregateHourlyBuckets(
+    intradaySorted,
+    'range',
+    undefined,
+    (s) => s.usdcUsdAskNoP2p ?? null,
+    4,
+  );
+  const usdcUsdDailyNoP2p = dailyBuckets(
+    effectiveDaily,
+    (d) => d.usdcUsdAskNoP2p ?? null,
+  );
+  const usdcUsdHourlyWithP2p = aggregateHourlyBuckets(
+    intradaySorted,
+    'range',
+    undefined,
+    (s) => s.usdcUsdAskWithP2p ?? null,
+    4,
+  );
+  const usdcUsdDailyWithP2p = dailyBuckets(
+    effectiveDaily,
+    (d) => d.usdcUsdAskWithP2p ?? null,
+  );
+  const usdcArsHourlyNoP2p = aggregateHourlyBuckets(
+    intradaySorted,
+    'range',
+    undefined,
+    (s) => s.usdcArsBidNoP2p ?? null,
+    2,
+  );
+  const usdcArsDailyNoP2p = dailyBuckets(
+    effectiveDaily,
+    (d) => d.usdcArsBidNoP2p ?? null,
+  );
+  const usdcArsHourlyWithP2p = aggregateHourlyBuckets(
+    intradaySorted,
+    'range',
+    undefined,
+    (s) => s.usdcArsBidWithP2p ?? null,
+    2,
+  );
+  const usdcArsDailyWithP2p = dailyBuckets(
+    effectiveDaily,
+    (d) => d.usdcArsBidWithP2p ?? null,
+  );
+
   const lastSampleMs =
     intradaySorted.length > 0
       ? intradaySorted[intradaySorted.length - 1].epochMs
@@ -715,6 +929,18 @@ export function buildMarketStatisticsSnapshot(params: {
         forecast24h: forecastWithP2p,
       },
     },
+    usdcReturns: {
+      noP2p: {
+        hourly24h: usdcRetHourlyNoP2p,
+        daily30d: usdcRetDailyNoP2p,
+        forecast24h: usdcForecastNoP2p,
+      },
+      withP2p: {
+        hourly24h: usdcRetHourlyWithP2p,
+        daily30d: usdcRetDailyWithP2p,
+        forecast24h: usdcForecastWithP2p,
+      },
+    },
     prices: {
       usdOficial: {
         hourly24h: usdHourly,
@@ -738,6 +964,26 @@ export function buildMarketStatisticsSnapshot(params: {
         withP2p: {
           hourly24h: usdtArsHourlyWithP2p,
           daily30d: usdtArsDailyWithP2p,
+        },
+      },
+      usdcUsd: {
+        noP2p: {
+          hourly24h: usdcUsdHourlyNoP2p,
+          daily30d: usdcUsdDailyNoP2p,
+        },
+        withP2p: {
+          hourly24h: usdcUsdHourlyWithP2p,
+          daily30d: usdcUsdDailyWithP2p,
+        },
+      },
+      usdcArs: {
+        noP2p: {
+          hourly24h: usdcArsHourlyNoP2p,
+          daily30d: usdcArsDailyNoP2p,
+        },
+        withP2p: {
+          hourly24h: usdcArsHourlyWithP2p,
+          daily30d: usdcArsDailyWithP2p,
         },
       },
     },
