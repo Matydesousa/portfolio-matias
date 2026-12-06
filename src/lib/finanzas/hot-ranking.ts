@@ -1,4 +1,5 @@
 import { computeArbitrageOpportunities } from './arbitrage';
+import { resolveEntityLogoUrl } from './entity-logos';
 import { getExchangeMeta, sanitizeExternalUrl } from './platforms';
 import type {
   CryptoQuote,
@@ -156,14 +157,20 @@ export function computeHotEntitiesRanking(params: {
     }
 
     const catalog = fallback.catalog;
+    const resolvedOfficialUrl =
+      sanitizeExternalUrl(catalog?.officialUrl) ??
+      sanitizeExternalUrl(fallback.url);
     const created: CandidateAccumulator = {
       entityId,
       name: catalog?.name ?? fallback.name,
       kind: catalog?.kind ?? fallback.kind,
-      logoUrl: catalog?.logoUrl ?? null,
-      officialUrl:
-        sanitizeExternalUrl(catalog?.officialUrl) ??
-        sanitizeExternalUrl(fallback.url),
+      logoUrl: resolveEntityLogoUrl({
+        upstreamLogoUrl: catalog?.logoUrl,
+        id: entityId,
+        slugs: [entityId],
+        officialUrl: resolvedOfficialUrl,
+      }),
+      officialUrl: resolvedOfficialUrl,
       catalogEntityId: catalog?.id ?? null,
       roles: new Set<HotEntityRole>(),
       bankSlugs: new Set<string>(),
@@ -193,6 +200,13 @@ export function computeHotEntitiesRanking(params: {
     acc.roles.add('usd_buy');
     acc.bankSlugs.add(quote.slug);
     acc.usdQuotes.push(quote);
+    if (!acc.logoUrl) {
+      acc.logoUrl = resolveEntityLogoUrl({
+        id: entityId,
+        slugs: [slugLower],
+        officialUrl: acc.officialUrl,
+      });
+    }
     bankSlugToEntityId.set(slugLower, entityId);
   }
 
@@ -222,6 +236,13 @@ export function computeHotEntitiesRanking(params: {
     });
     acc.roles.add(role);
     acc.exchangeSlugs.add(quote.slug);
+    if (!acc.logoUrl) {
+      acc.logoUrl = resolveEntityLogoUrl({
+        id: entityId,
+        slugs: [slugLower],
+        officialUrl: acc.officialUrl,
+      });
+    }
     if (role === 'usdt_buy') {
       acc.usdtUsdQuotes.push(quote);
     } else {

@@ -49,6 +49,38 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+function createEntityMonogramEl(name: string): HTMLElement {
+  const mono = el(
+    'span',
+    'fin-entity-monogram fin-entity-monogram--sm',
+    name.slice(0, 2).toUpperCase(),
+  );
+  mono.setAttribute('aria-hidden', 'true');
+  return mono;
+}
+
+function createEntityLogoEl(name: string, logoUrl: string | null): HTMLElement {
+  if (!logoUrl) {
+    return createEntityMonogramEl(name);
+  }
+  const img = document.createElement('img');
+  img.className = 'fin-entity-logo fin-entity-logo--sm';
+  img.src = logoUrl;
+  img.alt = '';
+  img.width = 28;
+  img.height = 28;
+  img.loading = 'lazy';
+  img.referrerPolicy = 'no-referrer';
+  img.addEventListener(
+    'error',
+    () => {
+      img.replaceWith(createEntityMonogramEl(name));
+    },
+    { once: true },
+  );
+  return img;
+}
+
 function kindLabel(kind: EntityKind, locale: Locale): string {
   const copy = getFinanzasCopy(locale);
   switch (kind) {
@@ -161,25 +193,7 @@ export function createEntitiesController(options: {
     const rankBadge = el('span', 'fin-hot-rank fin-num', `#${item.rank}`);
 
     const main = el('span', 'fin-entity-row-main');
-    if (item.logoUrl) {
-      const img = document.createElement('img');
-      img.className = 'fin-entity-logo fin-entity-logo--sm';
-      img.src = item.logoUrl;
-      img.alt = '';
-      img.width = 28;
-      img.height = 28;
-      img.loading = 'lazy';
-      img.referrerPolicy = 'no-referrer';
-      main.appendChild(img);
-    } else {
-      const mono = el(
-        'span',
-        'fin-entity-monogram fin-entity-monogram--sm',
-        item.name.slice(0, 2).toUpperCase(),
-      );
-      mono.setAttribute('aria-hidden', 'true');
-      main.appendChild(mono);
-    }
+    main.appendChild(createEntityLogoEl(item.name, item.logoUrl));
 
     const nameSpan = el('span', 'fin-entity-row-name', item.name);
     const kindBadge = el('span', 'fin-badge', kindLabel(item.kind, locale));
@@ -561,25 +575,7 @@ export function createEntitiesController(options: {
     const summary = el('summary', 'fin-entity-row-summary');
 
     const mainCol = el('span', 'fin-entity-row-main');
-    if (entity.logoUrl) {
-      const img = document.createElement('img');
-      img.className = 'fin-entity-logo fin-entity-logo--sm';
-      img.src = entity.logoUrl;
-      img.alt = '';
-      img.width = 28;
-      img.height = 28;
-      img.loading = 'lazy';
-      img.referrerPolicy = 'no-referrer';
-      mainCol.appendChild(img);
-    } else {
-      const mono = el(
-        'span',
-        'fin-entity-monogram fin-entity-monogram--sm',
-        entity.name.slice(0, 2).toUpperCase(),
-      );
-      mono.setAttribute('aria-hidden', 'true');
-      mainCol.appendChild(mono);
-    }
+    mainCol.appendChild(createEntityLogoEl(entity.name, entity.logoUrl));
 
     const nameSpan = el('span', 'fin-entity-row-name', entity.name);
     const kindBadge = el('span', 'fin-badge', kindLabel(entity.kind, locale));

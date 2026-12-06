@@ -1,5 +1,10 @@
+import { resolveEntityLogoUrl } from './entity-logos';
 import { formatArs } from './format';
-import { formatFallbackExchangeName, sanitizeExternalUrl } from './platforms';
+import {
+  formatFallbackExchangeName,
+  getExchangeMeta,
+  sanitizeExternalUrl,
+} from './platforms';
 import type {
   ArcaReportingInfo,
   EntityKind,
@@ -3078,11 +3083,18 @@ export function mergeLiveEntityCatalog(params: {
       ? `${seed.conditionsEs} (${extraCondition})`
       : seed.conditionsEs;
 
+    const resolvedLogoUrl = resolveEntityLogoUrl({
+      upstreamLogoUrl: logoUrl,
+      id: seed.id,
+      slugs: [...(seed.comparadolarSlugs ?? []), ...(seed.criptoyaSlugs ?? [])],
+      officialUrl: seed.officialUrl,
+    });
+
     records.push({
       id: seed.id,
       slug: seed.id,
       name: seed.name,
-      logoUrl,
+      logoUrl: resolvedLogoUrl,
       kind: seed.kind,
       officialUrl: sanitizeExternalUrl(seed.officialUrl),
       supportedCurrencies: Array.from(currencies),
@@ -3144,7 +3156,12 @@ export function mergeLiveEntityCatalog(params: {
       id: `cd-${key}`,
       slug: key,
       name: p.prettyName || formatFallbackExchangeName(key),
-      logoUrl: sanitizeExternalUrl(p.logoUrl ?? p.logo),
+      logoUrl: resolveEntityLogoUrl({
+        upstreamLogoUrl: p.logoUrl ?? p.logo,
+        id: key,
+        slugs: [key],
+        officialUrl: p.url,
+      }),
       kind,
       officialUrl: sanitizeExternalUrl(p.url),
       supportedCurrencies: currencies,
@@ -3205,13 +3222,20 @@ export function mergeLiveEntityCatalog(params: {
       }
     }
 
+    const meta = getExchangeMeta(key);
+    const officialUrl = sanitizeExternalUrl(meta.url);
+
     records.push({
       id: `cy-${key}`,
       slug: key,
-      name: formatFallbackExchangeName(key),
-      logoUrl: null,
+      name: meta.name,
+      logoUrl: resolveEntityLogoUrl({
+        id: meta.internalGroup ?? key,
+        slugs: [key],
+        officialUrl,
+      }),
       kind: 'exchange',
-      officialUrl: null,
+      officialUrl,
       supportedCurrencies: [
         ...(cyArsSet.has(key) ? ['ARS'] : []),
         ...(cyUsdSet.has(key) ? ['USD'] : []),

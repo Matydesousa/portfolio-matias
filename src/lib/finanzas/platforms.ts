@@ -281,6 +281,12 @@ const EXCHANGE_CATALOG: Record<string, Omit<ExchangeMeta, 'slug'>> = {
     usdDepositMethod: 'international',
     arsWithdrawMethod: 'international',
   },
+  dolarapp: {
+    name: 'DolarApp',
+    url: 'https://www.dolarapp.com/',
+    usdDepositMethod: 'international',
+    arsWithdrawMethod: 'cvu_cbu',
+  },
 };
 
 export function sanitizeExternalUrl(

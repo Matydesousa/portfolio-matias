@@ -690,6 +690,122 @@ test('catálogo de entidades: fusiona fuentes reales, preserva límites personal
   expect(searchOffshore.some((e) => e.id === 'kraken')).toBe(true);
 });
 
+test('logos de entidades: ninguna entidad curada queda sin logo HTTPS, incluye dolarapp y fallback por dominio', () => {
+  const catalogWithoutUpstream = mergeLiveEntityCatalog({
+    usdProviders: [],
+    usdtProviders: [],
+    usdcSlugs: [],
+    btcSlugs: [],
+    ethSlugs: [],
+    criptoyaUsdSlugs: ['dolarapp', 'fiwind', 'okexp2p'],
+    criptoyaArsSlugs: ['dolarapp', 'binance'],
+    usdtFees: {},
+    uvaValue: 1300,
+    enrichment: {
+      binanceUsdtArs: null,
+      bitsoUsdtArs: null,
+      ripioUsdtArs: null,
+      okxUsdtUsd: null,
+    },
+    updatedAt: '2026-12-06T10:00:00.000Z',
+  });
+
+  // Todas las entidades curadas tienen un logoUrl HTTPS resuelto (sin monogramas por defecto)
+  const missingLogos = catalogWithoutUpstream.filter(
+    (e) => !e.logoUrl || !e.logoUrl.startsWith('https://'),
+  );
+  expect(missingLogos).toEqual([]);
+
+  // Entidad descubierta de CriptoYa (dolarapp) toma metadatos y logo oficial
+  const dolarApp = catalogWithoutUpstream.find((e) => e.slug === 'dolarapp');
+  expect(dolarApp).toBeDefined();
+  expect(dolarApp?.name).toBe('DolarApp');
+  expect(dolarApp?.officialUrl).toBe('https://www.dolarapp.com/');
+  expect(dolarApp?.logoUrl).toBe(
+    'https://api.argentinadatos.com/static/logos/dolarapp.png',
+  );
+
+  // Entidad descubierta dinámicamente sin logo upstream usa favicon del sitio oficial
+  const dynamicCatalog = mergeLiveEntityCatalog({
+    usdProviders: [
+      {
+        slug: 'banco-ejemplo-dinamico',
+        prettyName: 'Banco Ejemplo',
+        url: 'https://www.example-bank.com.ar/',
+        isBank: true,
+        usdType: 'Oficial',
+      },
+    ],
+    usdtProviders: [],
+    usdcSlugs: [],
+    btcSlugs: [],
+    ethSlugs: [],
+    criptoyaUsdSlugs: [],
+    criptoyaArsSlugs: [],
+    usdtFees: {},
+    uvaValue: 1300,
+    enrichment: {
+      binanceUsdtArs: null,
+      bitsoUsdtArs: null,
+      ripioUsdtArs: null,
+      okxUsdtUsd: null,
+    },
+    updatedAt: '2026-12-06T10:00:00.000Z',
+  });
+  const dynamicEntity = dynamicCatalog.find(
+    (e) => e.slug === 'banco-ejemplo-dinamico',
+  );
+  expect(dynamicEntity?.logoUrl).toBe(
+    'https://www.google.com/s2/favicons?domain=example-bank.com.ar&sz=128',
+  );
+
+  // Top entidades también resuelve logos aun sin catálogo precargado
+  const rankingWithoutCatalog = computeHotEntitiesRanking({
+    snapshot: {
+      fetchedAt: '2026-12-06T10:00:00.000Z',
+      capitalArs: 1_000_000,
+      volumeUsdt: 600,
+      referenceUsdAsk: 1600,
+      cached: false,
+      sources: {
+        comparadolar: { ok: true, status: 'live', updatedAt: null },
+        usdtUsd: { ok: true, status: 'live', updatedAt: null },
+        usdtArs: { ok: true, status: 'live', updatedAt: null },
+        fees: { ok: true, status: 'live', updatedAt: null },
+      },
+      officialUsd: [
+        makeBank({
+          slug: 'brubank',
+          name: 'Brubank',
+          ask: 1620,
+          is24x7: true,
+          marketStatus: 'open',
+        }),
+      ],
+      usdtUsd: [
+        makeCrypto({ slug: 'fiwind', name: 'Fiwind', totalAsk: 1.04 }),
+        makeCrypto({
+          slug: 'okexp2p',
+          name: 'OKX P2P',
+          usdDepositMethod: 'p2p',
+        }),
+      ],
+      usdtArs: [
+        makeCrypto({ slug: 'binance', name: 'Binance', totalBid: 1750 }),
+      ],
+      usdtFees: {},
+      opportunities: [],
+    },
+    includeP2p: true,
+    limit: 10,
+  });
+
+  for (const id of ['brubank', 'fiwind', 'binance', 'okx']) {
+    const item = rankingWithoutCatalog.items.find((i) => i.entityId === id);
+    expect(item?.logoUrl).toMatch(/^https:\/\//);
+  }
+});
+
 test('normativa ARCA y BCRA: diferencia límites operativos de umbrales informativos', () => {
   const rules = buildRegulatoryRules(
     2229.3,
