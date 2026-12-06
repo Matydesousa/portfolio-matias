@@ -1,9 +1,11 @@
 import { documentLocale } from '../i18n/ui';
 import {
+  applyNetworkOverrideToOpportunity,
   computeArbitrageOpportunities,
   sortCryptoQuotes,
   sortOfficialUsdQuotes,
 } from '../lib/finanzas/arbitrage';
+import { getNetworkDisplayLabel } from '../lib/finanzas/networks';
 import {
   formatArs,
   formatBuenosAiresDateTime,
@@ -144,10 +146,21 @@ function describeCryptoTransfer(
       return isEn
         ? 'Internal transfer · $0 fee'
         : 'Transferencia interna · $0 retiro';
-    case 'onchain':
-      return isEn
-        ? `${opp.transferNetwork} network · -${formatUsdt(opp.withdrawFeeUsdt, 2)}`
-        : `Red ${opp.transferNetwork} · -${formatUsdt(opp.withdrawFeeUsdt, 2)}`;
+    case 'onchain': {
+      const label = opp.transferNetwork
+        ? getNetworkDisplayLabel(opp.transferNetwork)
+        : 'On-chain';
+      const base = opp.isTransferBonified
+        ? isEn
+          ? `${label} · Fee-free ($0)`
+          : `Red ${label} · Bonificada ($ 0)`
+        : isEn
+          ? `${label} · -${formatUsdt(opp.totalTransferFeeUsdt, 2)}`
+          : `Red ${label} · -${formatUsdt(opp.totalTransferFeeUsdt, 2)}`;
+      return opp.isTransferVerified
+        ? base
+        : `${base} · ${isEn ? 'Unverified' : 'No verificada'}`;
+    }
     default:
       return isEn ? 'No common verified network' : 'Sin red común verificada';
   }
@@ -263,6 +276,7 @@ export function initializeFinanceDashboard(): void {
   let snapshot: MarketSnapshot | null = null;
   let opportunities: ArbitrageOpportunity[] = [];
   let selectedOpportunityId: string | null = null;
+  const selectedNetworkByOppId = new Map<string, string>();
   let activeSection: FinanzasSection = 'mercado';
   let sortMarketsByBestPrice = false;
   let isLoading = false;
@@ -724,14 +738,22 @@ export function initializeFinanceDashboard(): void {
       el(
         'span',
         'fin-kpi-label',
-        isEn ? 'Additional costs (withdrawal)' : 'Costos adicionales (retiro)',
+        isEn
+          ? 'Additional costs (transfer)'
+          : 'Costos adicionales (transferencia)',
       ),
       el('strong', 'fin-kpi-value', formatArs(activeOpp.additionalCostsArs)),
       el(
         'span',
         'fin-kpi-sub',
-        activeOpp.withdrawFeeUsdt > 0
-          ? `${formatUsdt(activeOpp.withdrawFeeUsdt, 2)} (${activeOpp.transferNetwork})`
+        activeOpp.cryptoTransferType === 'onchain'
+          ? `${formatUsdt(activeOpp.totalTransferFeeUsdt, 2)} · ${formatPct(activeOpp.transferFeePctOfCapital, false)} ${copy.networksCapitalPctLabel} · ${getNetworkDisplayLabel(activeOpp.transferNetwork ?? '')}${
+              activeOpp.isTransferBonified
+                ? ` (${copy.networksBonifiedBadge})`
+                : !activeOpp.isTransferVerified
+                  ? ` (${copy.networksUnverifiedBadge})`
+                  : ''
+            }`
           : isEn
             ? `Trading included in totalAsk/totalBid (~${formatArs(activeOpp.includedTradingFeesEstArs)})`
             : `Trading ya incluido en totalAsk/totalBid (~${formatArs(activeOpp.includedTradingFeesEstArs)})`,
@@ -830,6 +852,124 @@ export function initializeFinanceDashboard(): void {
 
     route.append(step1, conn1, step2, conn2, step3);
     bestContainer!.append(kpis, route);
+
+    if (
+      activeOpp.cryptoTransferType === 'onchain' &&
+      activeOpp.availableNetworks.length > 0
+    ) {
+      const panel = el('section', 'fin-networks-panel');
+      panel.setAttribute('aria-label', copy.networksPanelTitle);
+
+      const panelHead = el('div', 'fin-networks-head');
+      panelHead.appendChild(
+        el('h3', 'fin-networks-title', copy.networksPanelTitle),
+      );
+
+      const feesTs =
+        activeOpp.transferFeeUpdatedAt ?? snapshot.sources.fees.updatedAt;
+      if (feesTs) {
+        panelHead.appendChild(
+          el(
+            'span',
+            'fin-networks-updated fin-num',
+            `${copy.networksFeesUpdatedPrefix} ${formatBuenosAiresDateTime(feesTs)}`,
+          ),
+        );
+      }
+
+      const grid = el('div', 'fin-networks-grid');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', copy.networksPanelTitle);
+
+      activeOpp.availableNetworks.forEach((netOpt, index) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fin-network-option';
+        btn.dataset.networkId = netOpt.network;
+        const isSelected = activeOpp.transferNetwork === netOpt.network;
+        btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+
+        const topRow = el('div', 'fin-network-option-top');
+        topRow.appendChild(el('span', 'fin-network-name', netOpt.label));
+
+        const badges = el('span', 'fin-network-badges');
+        if (netOpt.isBonified) {
+          badges.appendChild(
+            createBadge(copy.networksBonifiedBadge, 'positive'),
+          );
+        }
+        if (index === 0 && netOpt.verified && netOpt.meetsMinimums) {
+          badges.appendChild(createBadge(copy.networksCheapestBadge, 'accent'));
+        }
+        if (netOpt.requiresMemo) {
+          badges.appendChild(createBadge(copy.networksMemoBadge, 'warning'));
+        }
+        if (!netOpt.verified) {
+          badges.appendChild(
+            createBadge(copy.networksUnverifiedBadge, 'warning'),
+          );
+        }
+        if (!netOpt.meetsMinimums) {
+          badges.appendChild(
+            createBadge(copy.networksBelowMinBadge, 'negative'),
+          );
+        }
+        topRow.appendChild(badges);
+
+        const costText =
+          netOpt.withdrawFeeUsdt === null
+            ? copy.networksUnverifiedBadge
+            : `${formatUsdt(netOpt.totalFeeUsdt, 2)} · ${formatArs(netOpt.feeArs)} · ${formatPct(netOpt.feeCapitalPct, false)} ${copy.networksCapitalPctLabel}`;
+        const costRow = el('div', 'fin-network-option-cost fin-num', costText);
+
+        btn.append(topRow, costRow);
+
+        const subParts: string[] = [];
+        if (netOpt.depositFeeUsdt > 0 && netOpt.withdrawFeeUsdt !== null) {
+          subParts.push(
+            `${copy.networksWithdrawLabel} ${formatUsdt(netOpt.withdrawFeeUsdt, 2)} + ${copy.networksDepositLabel} ${formatUsdt(netOpt.depositFeeUsdt, 2)}`,
+          );
+        }
+        if (netOpt.minWithdrawUsdt !== null || netOpt.minDepositUsdt !== null) {
+          const wMin =
+            netOpt.minWithdrawUsdt !== null
+              ? formatUsdt(netOpt.minWithdrawUsdt, 2)
+              : '—';
+          const dMin =
+            netOpt.minDepositUsdt !== null
+              ? formatUsdt(netOpt.minDepositUsdt, 2)
+              : '—';
+          subParts.push(`${copy.networksMinLabel} ${wMin} / ${dMin}`);
+        }
+        if (subParts.length > 0) {
+          btn.appendChild(
+            el('div', 'fin-network-option-sub fin-num', subParts.join(' · ')),
+          );
+        }
+
+        btn.addEventListener('click', () => {
+          selectedNetworkByOppId.set(activeOpp.id, netOpt.network);
+          recomputeAndRender();
+        });
+
+        grid.appendChild(btn);
+      });
+
+      panel.append(panelHead, grid);
+
+      if (activeOpp.transferRequiresMemo) {
+        const memoText = isEn
+          ? (activeOpp.transferMemoNoteEn ??
+            `${getNetworkDisplayLabel(activeOpp.transferNetwork ?? '')} requires a MEMO/tag on custodial transfers.`)
+          : (activeOpp.transferMemoNoteEs ??
+            `La red ${getNetworkDisplayLabel(activeOpp.transferNetwork ?? '')} requiere MEMO/comentario obligatorio en plataformas custodiales.`);
+        const memoBox = el('div', 'fin-memo-notice', memoText);
+        memoBox.setAttribute('role', 'note');
+        panel.appendChild(memoBox);
+      }
+
+      bestContainer!.appendChild(panel);
+    }
 
     if (activeOpp.warnings.length > 0) {
       const warningsRow = el('div', 'fin-warnings-row');
@@ -952,8 +1092,21 @@ export function initializeFinanceDashboard(): void {
       const tdFinal = el('td', 'is-num', formatArs(opp.finalArs));
       tdFinal.dataset.label = headers[3];
 
-      const tdCosts = el('td', 'is-num', formatArs(opp.additionalCostsArs));
+      const tdCosts = document.createElement('td');
+      tdCosts.className = 'is-num';
       tdCosts.dataset.label = headers[4];
+      tdCosts.appendChild(
+        document.createTextNode(formatArs(opp.additionalCostsArs)),
+      );
+      if (opp.cryptoTransferType === 'onchain') {
+        tdCosts.appendChild(
+          el(
+            'div',
+            'fin-table-cost-sub',
+            `${formatUsdt(opp.totalTransferFeeUsdt, 2)} · ${formatPct(opp.transferFeePctOfCapital, false)}`,
+          ),
+        );
+      }
 
       const tdProfit = el(
         'td',
@@ -1322,6 +1475,19 @@ export function initializeFinanceDashboard(): void {
         includeIncompatible: prefs.includeIncompatible,
         maxResults: 60,
       },
+    }).map((opp) => {
+      const manualNet = selectedNetworkByOppId.get(opp.id);
+      return manualNet
+        ? applyNetworkOverrideToOpportunity(opp, manualNet)
+        : opp;
+    });
+
+    computed.sort((a, b) => {
+      if (a.isOperable !== b.isOperable) return a.isOperable ? -1 : 1;
+      if (Math.abs(b.profitPct - a.profitPct) > 1e-9) {
+        return b.profitPct - a.profitPct;
+      }
+      return a.additionalCostsArs - b.additionalCostsArs;
     });
 
     opportunities = prefs.onlyProfitable

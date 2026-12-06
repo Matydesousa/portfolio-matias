@@ -364,6 +364,7 @@ export function computeHotEntitiesRanking(params: {
       const fees = snapshot.usdtFees[slug.toLowerCase()];
       if (!fees) continue;
       for (const data of Object.values(fees)) {
+        if (data?.withdrawEnabled === false) continue;
         if (
           typeof data?.withdraw === 'number' &&
           Number.isFinite(data.withdraw) &&

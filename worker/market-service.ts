@@ -6,6 +6,12 @@ import {
   evaluateBuenosAiresMarketStatus,
 } from '../src/lib/finanzas/arbitrage';
 import {
+  mergeUsdtFeesSources,
+  parseBitgetUsdtChains,
+  parseCriptoYaUsdtFees,
+  parseKucoinUsdtChains,
+} from '../src/lib/finanzas/networks';
+import {
   getExchangeMeta,
   sanitizeExternalUrl,
 } from '../src/lib/finanzas/platforms';
@@ -20,12 +26,16 @@ import type {
 
 const COMPARADOLAR_URL = 'https://api.comparadolar.ar/usd';
 const CRIPTOYA_FEES_URL = 'https://criptoya.com/api/fees';
+const KUCOIN_USDT_CHAINS_URL = 'https://api.kucoin.com/api/v3/currencies/USDT';
+const BITGET_USDT_CHAINS_URL =
+  'https://api.bitget.com/api/v2/spot/public/coins?coin=USDT';
 
 const QUOTE_TTL_MS = 45_000;
-const FEES_TTL_MS = 900_000;
+const FEES_TTL_MS = 300_000; // 5 minutos
 const STALE_FALLBACK_MAX_MS = 900_000;
 const MANUAL_REFRESH_COOLDOWN_MS = 10_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
+const OPTIONAL_API_TIMEOUT_MS = 5_000;
 
 interface CacheEntry<T> {
   data: T;
@@ -60,14 +70,17 @@ interface RawCriptoYaQuote {
   time?: unknown;
 }
 
-async function fetchJsonWithTimeout(url: string): Promise<unknown> {
+async function fetchJsonWithTimeout(
+  url: string,
+  timeoutMs = UPSTREAM_TIMEOUT_MS,
+): Promise<unknown> {
   const response = await fetch(url, {
     method: 'GET',
     headers: {
       Accept: 'application/json',
       'User-Agent': 'portfolio-finanzas-worker/1.0',
     },
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} al consultar ${url}`);
@@ -225,43 +238,44 @@ function normalizeCriptoYaTicker(
   return quotes;
 }
 
-function normalizeUsdtFees(raw: unknown): UsdtFeesMap {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-    throw new Error('Formato inesperado de comisiones de CriptoYa');
+async function fetchMergedUsdtFees(nowMs: number): Promise<UsdtFeesMap> {
+  const nowIso = new Date(nowMs).toISOString();
+  const [cyRes, kucoinRes, bitgetRes] = await Promise.allSettled([
+    fetchJsonWithTimeout(CRIPTOYA_FEES_URL, UPSTREAM_TIMEOUT_MS),
+    fetchJsonWithTimeout(KUCOIN_USDT_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
+    fetchJsonWithTimeout(BITGET_USDT_CHAINS_URL, OPTIONAL_API_TIMEOUT_MS),
+  ]);
+
+  if (cyRes.status !== 'fulfilled') {
+    throw cyRes.reason instanceof Error
+      ? cyRes.reason
+      : new Error('No se pudieron consultar las comisiones de CriptoYa');
   }
 
-  const fees: UsdtFeesMap = {};
-  for (const [exchangeSlug, coins] of Object.entries(
-    raw as Record<string, unknown>,
-  )) {
-    if (typeof coins !== 'object' || coins === null) continue;
-    const usdt = (coins as Record<string, unknown>).USDT;
-    if (typeof usdt !== 'object' || usdt === null) continue;
+  const criptoya = parseCriptoYaUsdtFees(cyRes.value);
+  const officialApis: Partial<UsdtFeesMap> = {};
 
-    const networkFees: Record<string, { withdraw: number; time: number }> = {};
-    for (const [network, data] of Object.entries(
-      usdt as Record<string, unknown>,
-    )) {
-      if (typeof data !== 'object' || data === null) continue;
-      const item = data as { withdraw?: unknown; time?: unknown };
-      const withdraw =
-        typeof item.withdraw === 'number'
-          ? item.withdraw
-          : Number(item.withdraw);
-      const time =
-        typeof item.time === 'number' ? item.time : Number(item.time);
-      if (Number.isFinite(withdraw) && withdraw >= 0) {
-        networkFees[network.toUpperCase()] = {
-          withdraw,
-          time: Number.isFinite(time) ? time : 0,
-        };
-      }
-    }
-    if (Object.keys(networkFees).length > 0) {
-      fees[exchangeSlug.toLowerCase()] = networkFees;
+  if (kucoinRes.status === 'fulfilled') {
+    const kucoinChains = parseKucoinUsdtChains(kucoinRes.value, nowIso);
+    if (Object.keys(kucoinChains).length > 0) {
+      officialApis.kucoin = kucoinChains;
+      officialApis.kucoinp2p = kucoinChains;
     }
   }
-  return fees;
+
+  if (bitgetRes.status === 'fulfilled') {
+    const bitgetChains = parseBitgetUsdtChains(bitgetRes.value, nowIso);
+    if (Object.keys(bitgetChains).length > 0) {
+      officialApis.bitget = bitgetChains;
+      officialApis.bitgetp2p = bitgetChains;
+    }
+  }
+
+  return mergeUsdtFeesSources({
+    criptoya,
+    officialApis,
+    includeVerifiedDocs: true,
+  });
 }
 
 async function fetchWithCache<T>(params: {
@@ -375,12 +389,11 @@ export async function getMarketSnapshot(options: {
     }),
     fetchWithCache({
       cache: feesCache,
-      key: 'usdt-fees',
+      key: 'usdt-fees-v2',
       ttlMs: FEES_TTL_MS,
       forceRefresh,
       nowMs,
-      fetcher: async () =>
-        normalizeUsdtFees(await fetchJsonWithTimeout(CRIPTOYA_FEES_URL)),
+      fetcher: async () => fetchMergedUsdtFees(nowMs),
     }),
   ]);
 

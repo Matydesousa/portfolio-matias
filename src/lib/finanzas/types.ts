@@ -47,12 +47,49 @@ export interface CryptoQuote {
   url: string | null;
 }
 
+export type FeeDataSource =
+  'official_api' | 'criptoya' | 'official_docs' | 'unverified';
+
 export interface UsdtNetworkFee {
-  withdraw: number;
+  withdraw: number | null;
   time: number;
+  depositFee?: number | null;
+  withdrawEnabled?: boolean;
+  depositEnabled?: boolean;
+  minWithdrawUsdt?: number | null;
+  minDepositUsdt?: number | null;
+  requiresMemo?: boolean;
+  memoNoteEs?: string;
+  memoNoteEn?: string;
+  verified?: boolean;
+  source?: FeeDataSource;
+  updatedAt?: string | null;
 }
 
 export type UsdtFeesMap = Record<string, Record<string, UsdtNetworkFee>>;
+
+export interface NetworkTransferOption {
+  network: string;
+  label: string;
+  withdrawFeeUsdt: number | null;
+  depositFeeUsdt: number;
+  totalFeeUsdt: number;
+  feeArs: number;
+  feeCapitalPct: number;
+  isBonified: boolean;
+  verified: boolean;
+  verificationStatus: 'verified_api' | 'verified_docs' | 'unverified';
+  requiresMemo: boolean;
+  memoNoteEs?: string;
+  memoNoteEn?: string;
+  minWithdrawUsdt: number | null;
+  minDepositUsdt: number | null;
+  meetsMinimums: boolean;
+  withdrawEnabled: boolean;
+  depositEnabled: boolean;
+  source: FeeDataSource;
+  updatedAt: string | null;
+}
 
 export interface SourceHealth {
   ok: boolean;
@@ -70,6 +107,9 @@ export interface ArbitrageOpportunity {
   usdAcquired: number;
   usdtAcquiredGross: number;
   withdrawFeeUsdt: number;
+  depositFeeUsdt: number;
+  totalTransferFeeUsdt: number;
+  transferFeePctOfCapital: number;
   usdtNet: number;
   finalArs: number;
   additionalCostsArs: number;
@@ -79,6 +119,16 @@ export interface ArbitrageOpportunity {
   usdTransferCompatibility: UsdTransferCompatibility;
   cryptoTransferType: CryptoTransferType;
   transferNetwork: string | null;
+  isTransferBonified: boolean;
+  isTransferVerified: boolean;
+  transferRequiresMemo: boolean;
+  transferMemoNoteEs?: string;
+  transferMemoNoteEn?: string;
+  transferMinWithdrawUsdt: number | null;
+  transferMinDepositUsdt: number | null;
+  transferMeetsMinimums: boolean;
+  transferFeeUpdatedAt: string | null;
+  availableNetworks: NetworkTransferOption[];
   hasStaleData: boolean;
   hasClosedMarket: boolean;
   isP2pRoute: boolean;

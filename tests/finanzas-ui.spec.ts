@@ -681,7 +681,7 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
   await expect(bestCard).toContainText('Brubank');
   await expect(bestCard).toContainText('Fiwind');
   await expect(bestCard).toContainText("Let'sBit");
-  await expect(bestCard).toContainText('POLYGON');
+  await expect(bestCard).toContainText('Polygon (POL)');
   await expect(page.locator('#fin-opps-count')).toContainText('4 rutas');
 
   // Tabs y orden de cotizaciones: por defecto Abierto vigente -> Cerrado -> Desactualizado al final
@@ -1082,4 +1082,235 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(page.locator('#fin-ret-forecast-title')).toContainText(
     'Next 24h forecast (guide)',
   );
+});
+
+test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio de red en vivo y badge no verificada', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  const nowIso = '2026-12-06T11:30:00.000Z';
+  const snapshot: MarketSnapshot = {
+    fetchedAt: nowIso,
+    capitalArs: 1_000_000,
+    volumeUsdt: 600,
+    referenceUsdAsk: 1620,
+    cached: false,
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtUsd: { ok: true, status: 'live', updatedAt: nowIso },
+      usdtArs: { ok: true, status: 'live', updatedAt: nowIso },
+      fees: { ok: true, status: 'live', updatedAt: nowIso },
+    },
+    officialUsd: [
+      {
+        slug: 'brubank',
+        name: 'Brubank',
+        ask: 1620,
+        bid: 1595,
+        isBank: true,
+        is24x7: true,
+        hours: null,
+        hoursLabel: '24/7',
+        marketStatus: 'open',
+        lastSeenAt: nowIso,
+        ageSeconds: 10,
+        isStale: false,
+        url: 'https://www.brubank.com/',
+      },
+    ],
+    usdtUsd: [
+      {
+        slug: 'fiwind',
+        name: 'Fiwind',
+        ask: 1.045,
+        totalAsk: 1.045,
+        bid: 1.03,
+        totalBid: 1.03,
+        time: 1796556600,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.fiwind.io/',
+      },
+    ],
+    usdtArs: [
+      {
+        slug: 'satoshitango',
+        name: 'SatoshiTango',
+        ask: 1760,
+        totalAsk: 1760,
+        bid: 1740,
+        totalBid: 1740,
+        time: 1796556600,
+        ageSeconds: 15,
+        isStale: false,
+        isAging: false,
+        hasLiquidity: true,
+        usdDepositMethod: 'cbu_ar',
+        arsWithdrawMethod: 'cvu_cbu',
+        url: 'https://www.satoshitango.com/',
+      },
+    ],
+    usdtFees: {
+      fiwind: {
+        TON: {
+          withdraw: 0,
+          time: 1796556600,
+          depositFee: 0,
+          requiresMemo: true,
+          memoNoteEs:
+            'La red TON requiere MEMO/comentario obligatorio; verificalo antes de enviar.',
+          verified: true,
+          source: 'official_docs',
+          updatedAt: nowIso,
+        },
+        POLYGON: {
+          withdraw: 0.5,
+          time: 1796556600,
+          depositFee: 0,
+          verified: true,
+          source: 'criptoya',
+          updatedAt: nowIso,
+        },
+        BSC: {
+          withdraw: 0.5,
+          time: 1796556600,
+          depositFee: 0,
+          verified: true,
+          source: 'criptoya',
+          updatedAt: nowIso,
+        },
+        SOLANA: {
+          withdraw: 1,
+          time: 1796556600,
+          depositFee: 0,
+          verified: true,
+          source: 'official_docs',
+          updatedAt: nowIso,
+        },
+        TRON: {
+          withdraw: 3,
+          time: 1796556600,
+          depositFee: 0,
+          verified: true,
+          source: 'criptoya',
+          updatedAt: nowIso,
+        },
+        BASE: {
+          withdraw: 0,
+          time: 0,
+          verified: false,
+          source: 'unverified',
+          updatedAt: null,
+        },
+      },
+      satoshitango: {
+        TON: {
+          withdraw: 0.1,
+          time: 1796556600,
+          depositFee: 0,
+          depositEnabled: true,
+          requiresMemo: true,
+          verified: true,
+          source: 'official_docs',
+          updatedAt: nowIso,
+        },
+        POLYGON: {
+          withdraw: 0,
+          time: 1796556600,
+          depositEnabled: true,
+          verified: true,
+          source: 'criptoya',
+          updatedAt: nowIso,
+        },
+        BSC: {
+          withdraw: 0,
+          time: 1796556600,
+          depositEnabled: true,
+          verified: true,
+          source: 'criptoya',
+          updatedAt: nowIso,
+        },
+        SOLANA: {
+          withdraw: 0,
+          time: 1796556600,
+          depositEnabled: true,
+          verified: true,
+          source: 'criptoya',
+          updatedAt: nowIso,
+        },
+        TRON: {
+          withdraw: 8,
+          time: 1796556600,
+          depositEnabled: true,
+          verified: true,
+          source: 'criptoya',
+          updatedAt: nowIso,
+        },
+        BASE: {
+          withdraw: 0,
+          time: 0,
+          depositEnabled: true,
+          verified: false,
+          source: 'unverified',
+          updatedAt: null,
+        },
+      },
+    },
+    opportunities: [],
+  };
+
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(snapshot),
+    }),
+  );
+
+  await page.goto('/finanzas');
+
+  const bestCard = page.locator('.fin-best-card');
+  await expect(bestCard).toContainText('TON Network');
+  await expect(bestCard).toContainText('Bonificada');
+  await expect(bestCard).toContainText('Requiere MEMO');
+  await expect(bestCard).toContainText('0,00 USDT');
+  await expect(bestCard).toContainText('0,00 %');
+
+  const netPanel = page.locator('.fin-networks-panel');
+  await expect(netPanel).toContainText('Comisiones actualizadas:');
+  await expect(netPanel).toContainText('MEMO/comentario');
+
+  const tonBtn = netPanel.locator('[data-network-id="TON"]');
+  const polyBtn = netPanel.locator('[data-network-id="POLYGON"]');
+  const baseBtn = netPanel.locator('[data-network-id="BASE"]');
+
+  await expect(tonBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(polyBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(baseBtn).toContainText('No verificada');
+
+  // Al cambiar manualmente a Polygon (0,50 USDT = $ 870,00 ARS), se recalculan KPIs y fila en tabla
+  const initialCostText = await bestCard.locator('.fin-kpi').nth(3).innerText();
+  expect(initialCostText).toContain('0,00');
+
+  await polyBtn.click();
+  await expect(netPanel.locator('[data-network-id="POLYGON"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(bestCard).toContainText('0,50 USDT');
+  await expect(bestCard).toContainText('870,00');
+  await expect(bestCard).toContainText('0,09 %');
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `overflow en ${width}px`,
+    ).toBeLessThanOrEqual(width);
+  }
 });

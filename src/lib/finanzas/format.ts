@@ -57,9 +57,9 @@ export function formatUsdt(value: number, decimals = 2): string {
   return `${formatted} USDT`;
 }
 
-export function formatPct(value: number): string {
+export function formatPct(value: number, signed = true): string {
   if (!Number.isFinite(value)) return '—';
-  const prefix = value > 0 ? '+' : value < 0 ? '-' : '';
+  const prefix = signed && value > 0 ? '+' : value < 0 ? '-' : '';
   return `${prefix}${NUMBER_FORMATTER_2.format(Math.abs(value))} %`;
 }
 

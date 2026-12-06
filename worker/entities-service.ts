@@ -4,10 +4,13 @@ import {
   type ComparaDolarProviderRaw,
   type RawApiEnrichment,
 } from '../src/lib/finanzas/entities-catalog';
+import {
+  mergeUsdtFeesSources,
+  parseCriptoYaUsdtFees,
+} from '../src/lib/finanzas/networks';
 import type {
   EntitiesCatalogSnapshot,
   SourceHealth,
-  UsdtFeesMap,
 } from '../src/lib/finanzas/types';
 import { getDefaultCache } from './env';
 
@@ -15,7 +18,7 @@ const ENTITIES_TTL_MS = 24 * 60 * 60 * 1000; // 24 horas
 const ENTITIES_STALE_MAX_MS = 72 * 60 * 60 * 1000;
 const MANUAL_REFRESH_COOLDOWN_MS = 30_000;
 const UPSTREAM_TIMEOUT_MS = 8_000;
-const EDGE_CACHE_URL = 'https://internal.cache/finanzas/entities-catalog-v5';
+const EDGE_CACHE_URL = 'https://internal.cache/finanzas/entities-catalog-v6';
 
 interface CachedEntitiesEntry {
   snapshot: EntitiesCatalogSnapshot;
@@ -57,37 +60,6 @@ function parseSlugArray(raw: unknown): string[] {
 function parseCriptoYaSlugs(raw: unknown): string[] {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return [];
   return Object.keys(raw);
-}
-
-function parseUsdtFees(raw: unknown): UsdtFeesMap {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return {};
-  const fees: UsdtFeesMap = {};
-  for (const [exchangeSlug, coins] of Object.entries(
-    raw as Record<string, unknown>,
-  )) {
-    if (typeof coins !== 'object' || coins === null) continue;
-    const usdt = (coins as Record<string, unknown>).USDT;
-    if (typeof usdt !== 'object' || usdt === null) continue;
-    const networkFees: Record<string, { withdraw: number; time: number }> = {};
-    for (const [network, data] of Object.entries(
-      usdt as Record<string, unknown>,
-    )) {
-      if (typeof data !== 'object' || data === null) continue;
-      const item = data as { withdraw?: unknown; time?: unknown };
-      const withdraw = Number(item.withdraw);
-      const time = Number(item.time);
-      if (Number.isFinite(withdraw) && withdraw >= 0) {
-        networkFees[network.toUpperCase()] = {
-          withdraw,
-          time: Number.isFinite(time) ? time : 0,
-        };
-      }
-    }
-    if (Object.keys(networkFees).length > 0) {
-      fees[exchangeSlug.toLowerCase()] = networkFees;
-    }
-  }
-  return fees;
 }
 
 function parseUvaLatest(raw: unknown): {
@@ -362,7 +334,12 @@ export async function getEntitiesCatalog(
     criptoyaArsSlugs:
       cyArsRes.status === 'fulfilled' ? parseCriptoYaSlugs(cyArsRes.value) : [],
     usdtFees:
-      cyFeesRes.status === 'fulfilled' ? parseUsdtFees(cyFeesRes.value) : {},
+      cyFeesRes.status === 'fulfilled'
+        ? mergeUsdtFeesSources({
+            criptoya: parseCriptoYaUsdtFees(cyFeesRes.value),
+            includeVerifiedDocs: true,
+          })
+        : {},
     uvaValue: uva.value,
     enrichment,
     updatedAt,

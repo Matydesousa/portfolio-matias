@@ -606,6 +606,130 @@
   gap: 8px;
 }
 
+/* Panel selector de redes compatibles */
+.fin-networks-panel {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #091222b8;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.fin-networks-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  min-width: 0;
+}
+
+.fin-networks-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.fin-networks-updated {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.fin-networks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.fin-network-option {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #0d1a30b8;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.fin-network-option:hover {
+  border-color: #6ea8ff88;
+  background: #142542;
+}
+
+.fin-network-option[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: #1a3254;
+  box-shadow: 0 0 0 1px #6ea8ff44;
+}
+
+.fin-network-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.fin-network-option-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fin-network-name {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.fin-network-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fin-network-option-cost {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #dbeafe;
+  overflow-wrap: anywhere;
+}
+
+.fin-network-option-sub {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.fin-memo-notice {
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--fin-warning-border);
+  background: var(--fin-warning-bg);
+  color: #fde68a;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.fin-table-cost-sub {
+  font-size: 0.6875rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
 /* Badges */
 .fin-badge {
   display: inline-flex;

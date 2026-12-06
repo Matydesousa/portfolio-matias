@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import {
+  applyNetworkOverrideToOpportunity,
   bucketVolumeUsdt,
   computeArbitrageOpportunities,
   evaluateBuenosAiresMarketStatus,
@@ -7,6 +8,14 @@ import {
   sortCryptoQuotes,
   sortOfficialUsdQuotes,
 } from '../src/lib/finanzas/arbitrage';
+import {
+  mergeUsdtFeesSources,
+  normalizeNetworkId,
+  parseBitgetUsdtChains,
+  parseCriptoYaUsdtFees,
+  parseFeeNumber,
+  parseKucoinUsdtChains,
+} from '../src/lib/finanzas/networks';
 import {
   buildRegulatoryRules,
   filterEntities,
@@ -186,7 +195,7 @@ test('motor de arbitraje: detecta transferencias internas, excluye sin liquidez 
   });
 
   const transfer = resolveCryptoTransfer('lemoncash', 'lemoncashp2p', {});
-  expect(transfer).toEqual({
+  expect(transfer).toMatchObject({
     type: 'internal',
     network: 'Interna',
     feeUsdt: 0,
@@ -1013,4 +1022,323 @@ test('ranking entidades calientes: top 10/15, filtros, agrupación, datos stale 
   });
   expect(offHoursResult.usedOffHoursFallback).toBe(true);
   expect(offHoursResult.evaluatedRoutesCount).toBeGreaterThan(0);
+});
+
+test('normalización de redes y parseo estricto de comisiones (0 vs ausente vs no verificada)', () => {
+  expect(normalizeNetworkId('ETH')).toBe('ETHEREUM');
+  expect(normalizeNetworkId('ERC20')).toBe('ETHEREUM');
+  expect(normalizeNetworkId('Ethereum')).toBe('ETHEREUM');
+  expect(normalizeNetworkId('BNB Chain')).toBe('BSC');
+  expect(normalizeNetworkId('BEP-20')).toBe('BSC');
+  expect(normalizeNetworkId('TRX')).toBe('TRON');
+  expect(normalizeNetworkId('TRC20')).toBe('TRON');
+  expect(normalizeNetworkId('POL')).toBe('POLYGON');
+  expect(normalizeNetworkId('MATIC')).toBe('POLYGON');
+  expect(normalizeNetworkId('TON Network')).toBe('TON');
+  expect(normalizeNetworkId('SOL')).toBe('SOLANA');
+  expect(normalizeNetworkId('ARB')).toBe('ARBITRUM');
+  expect(normalizeNetworkId('OP')).toBe('OPTIMISM');
+  expect(normalizeNetworkId('Avalanche C-Chain')).toBe('AVALANCHE');
+  expect(normalizeNetworkId('AVAX')).toBe('AVALANCHE');
+  expect(normalizeNetworkId('XPL')).toBe('PLASMA');
+  expect(normalizeNetworkId('Plasma')).toBe('PLASMA');
+
+  // Nunca convertir null, undefined o cadena vacía en 0
+  expect(parseFeeNumber(0)).toBe(0);
+  expect(parseFeeNumber('0')).toBe(0);
+  expect(parseFeeNumber('0.00')).toBe(0);
+  expect(parseFeeNumber('0,52')).toBe(0.52);
+  expect(parseFeeNumber(null)).toBeNull();
+  expect(parseFeeNumber(undefined)).toBeNull();
+  expect(parseFeeNumber('')).toBeNull();
+  expect(parseFeeNumber('   ')).toBeNull();
+  expect(parseFeeNumber(-1)).toBeNull();
+
+  // Parser de CriptoYa distingue null (no verificada) de 0 bonificado real (con time > 0)
+  const parsed = parseCriptoYaUsdtFees({
+    exA: {
+      USDT: {
+        'TON Network': { withdraw: 0, time: 1796545000 },
+        ERC20: { withdraw: null, time: 0 },
+        BSC: { withdraw: '', time: 0 },
+        BEP20_ZERO: { withdraw: 0, time: 0 },
+      },
+    },
+    exB: {
+      USDT: {
+        TON: { withdraw: 0.1, time: 1796545000 },
+        ETHEREUM: { withdraw: 2, time: 1796545000 },
+      },
+    },
+  });
+
+  expect(parsed.exa.TON.withdraw).toBe(0);
+  expect(parsed.exa.TON.verified).toBe(true);
+  expect(parsed.exa.ETHEREUM.withdraw).toBeNull();
+  expect(parsed.exa.ETHEREUM.verified).toBe(false);
+  expect(parsed.exa.BSC.withdraw).toBeNull();
+
+  // Matcheo entre alias distintos + depósito/retiro + mínimos + redes deshabilitadas
+  const customFees: UsdtFeesMap = {
+    origen: {
+      TONCOIN: {
+        withdraw: 0,
+        time: 1796545000,
+        withdrawEnabled: true,
+        requiresMemo: true,
+        minWithdrawUsdt: 1,
+      },
+      ERC20: {
+        withdraw: 0.5,
+        time: 1796545000,
+        withdrawEnabled: true,
+      },
+      ArbitrumOne: {
+        withdraw: 0,
+        time: 1796545000,
+        withdrawEnabled: false,
+      },
+      PLASMA: {
+        withdraw: 0,
+        time: 0,
+        verified: false,
+      },
+    },
+    destino: {
+      'TON Network': {
+        withdraw: 0.2,
+        depositFee: 0.1,
+        depositEnabled: true,
+        time: 1796545000,
+        minDepositUsdt: 50,
+      },
+      ETH: {
+        withdraw: 2,
+        depositFee: 0,
+        depositEnabled: true,
+        time: 1796545000,
+        minDepositUsdt: 1,
+      },
+      ARB: {
+        withdraw: 0.2,
+        depositEnabled: true,
+        time: 1796545000,
+      },
+      XPL: {
+        withdraw: 0.5,
+        depositEnabled: true,
+        time: 1796545000,
+      },
+    },
+  };
+
+  // Para capital grande (600 USDT >= 50 USDT min) gana TON (0 + 0.10 = 0.10 USDT) antes que ETH (0.50) y antes que PLASMA no verificada
+  const largeCtx = resolveCryptoTransfer('origen', 'destino', customFees, {
+    usdtGross: 600,
+    sellTotalBid: 1700,
+    capitalArs: 1_000_000,
+  });
+  expect(largeCtx.compatible).toBe(true);
+  expect(largeCtx.network).toBe('TON');
+  expect(largeCtx.withdrawFeeUsdt).toBe(0);
+  expect(largeCtx.depositFeeUsdt).toBe(0.1);
+  expect(largeCtx.feeUsdt).toBeCloseTo(0.1, 6);
+  expect(largeCtx.availableNetworks.map((n) => n.network)).toEqual([
+    'TON',
+    'ETHEREUM',
+    'PLASMA',
+  ]);
+  expect(largeCtx.selectedOption?.requiresMemo).toBe(true);
+  expect(largeCtx.selectedOption?.isBonified).toBe(false); // Tiene depositFee 0.10
+  expect(largeCtx.availableNetworks[2].verified).toBe(false);
+
+  // Arbitrum deshabilitada en origen NO debe figurar como compatible
+  expect(largeCtx.availableNetworks.some((n) => n.network === 'ARBITRUM')).toBe(
+    false,
+  );
+
+  // Para monto chico (10 USDT < minDepositUsdt 50 en TON), prioriza ETHEREUM que sí cumple mínimos
+  const smallCtx = resolveCryptoTransfer('origen', 'destino', customFees, {
+    usdtGross: 10,
+    sellTotalBid: 1700,
+    capitalArs: 17_000,
+  });
+  expect(smallCtx.network).toBe('ETHEREUM');
+  expect(
+    smallCtx.availableNetworks.find((n) => n.network === 'TON')?.meetsMinimums,
+  ).toBe(false);
+});
+
+test('caso real Fiwind → SatoshiTango: prioriza TON bonificado (0 USDT), alerta MEMO y recalcula al cambiar red', () => {
+  // Payload real observado en CriptoYa donde omite TON/Plasma de Fiwind y deja Solana sin timestamp
+  const rawCriptoYa = {
+    fiwind: {
+      USDT: {
+        ETHEREUM: { withdraw: 0.52, time: 1796545010 },
+        BSC: { withdraw: 0.5, time: 1796545011 },
+        TRON: { withdraw: 3, time: 1796545013 },
+        POLYGON: { withdraw: 0.5, time: 1796545013 },
+        OPTIMISM: { withdraw: 0.5, time: 1796545014 },
+        ARBITRUM: { withdraw: 0.5, time: 1796545014 },
+        SOLANA: { withdraw: 0.5, time: 0 },
+      },
+    },
+    satoshitango: {
+      USDT: {
+        ETHEREUM: { withdraw: 2, time: 1796545012 },
+        BSC: { withdraw: 0, time: 1796545012 },
+        POLYGON: { withdraw: 0, time: 1796545013 },
+        TRON: { withdraw: 8, time: 1796545013 },
+        TON: { withdraw: 0.1, time: 0 },
+        AVALANCHE: { withdraw: 0.5, time: 1796545013 },
+        SOLANA: { withdraw: 0, time: 1796545013 },
+      },
+    },
+  };
+
+  const mergedFees = mergeUsdtFeesSources({
+    criptoya: parseCriptoYaUsdtFees(rawCriptoYa),
+    includeVerifiedDocs: true,
+  });
+
+  // Fiwind conserva las 9 redes reales observadas
+  expect(mergedFees.fiwind.TON.withdraw).toBe(0);
+  expect(mergedFees.fiwind.BSC.withdraw).toBe(0.5);
+  expect(mergedFees.fiwind.POLYGON.withdraw).toBe(0.5);
+  expect(mergedFees.fiwind.OPTIMISM.withdraw).toBe(0.5);
+  expect(mergedFees.fiwind.ARBITRUM.withdraw).toBe(0.5);
+  expect(mergedFees.fiwind.PLASMA.withdraw).toBe(0.5);
+  expect(mergedFees.fiwind.ETHEREUM.withdraw).toBe(0.52);
+  expect(mergedFees.fiwind.SOLANA.withdraw).toBe(1);
+  expect(mergedFees.fiwind.TRON.withdraw).toBe(3);
+
+  const bank = makeBank({ slug: 'brubank', name: 'Brubank', ask: 1620 });
+  const fiwindUsd = makeCrypto({
+    slug: 'fiwind',
+    name: 'Fiwind',
+    ask: 1.045,
+    totalAsk: 1.045,
+  });
+  const satoshiArs = makeCrypto({
+    slug: 'satoshitango',
+    name: 'SatoshiTango',
+    bid: 1740,
+    totalBid: 1740,
+  });
+
+  for (const capitalArs of [100_000, 1_000_000, 5_000_000]) {
+    const routes = computeArbitrageOpportunities({
+      officialUsd: [bank],
+      usdtUsd: [fiwindUsd],
+      usdtArs: [satoshiArs],
+      usdtFees: mergedFees,
+      options: { capitalArs, onlyOperableNow: true },
+    });
+
+    expect(routes).toHaveLength(1);
+    const best = routes[0];
+    expect(best.transferNetwork).toBe('TON');
+    expect(best.withdrawFeeUsdt).toBe(0);
+    expect(best.totalTransferFeeUsdt).toBe(0);
+    expect(best.additionalCostsArs).toBe(0);
+    expect(best.transferFeePctOfCapital).toBe(0);
+    expect(best.isTransferBonified).toBe(true);
+    expect(best.isTransferVerified).toBe(true);
+    expect(best.transferRequiresMemo).toBe(true);
+
+    // Las 6 redes compatibles en orden de costo total (sin Optimism, Arbitrum, Plasma ni Avalanche)
+    expect(best.availableNetworks.map((n) => n.network)).toEqual([
+      'TON',
+      'POLYGON',
+      'BSC',
+      'ETHEREUM',
+      'SOLANA',
+      'TRON',
+    ]);
+    expect(best.availableNetworks.map((n) => n.totalFeeUsdt)).toEqual([
+      0, 0.5, 0.5, 0.52, 1, 3,
+    ]);
+
+    // Cambiar manualmente a Polygon (0,50 USDT) o Tron (3 USDT) recalcula de inmediato
+    const viaPolygon = applyNetworkOverrideToOpportunity(best, 'POLYGON');
+    expect(viaPolygon.transferNetwork).toBe('POLYGON');
+    expect(viaPolygon.withdrawFeeUsdt).toBe(0.5);
+    expect(viaPolygon.isTransferBonified).toBe(false);
+    expect(viaPolygon.transferRequiresMemo).toBe(false);
+    expect(viaPolygon.additionalCostsArs).toBeCloseTo(0.5 * 1740, 2);
+    expect(viaPolygon.transferFeePctOfCapital).toBeCloseTo(
+      ((0.5 * 1740) / capitalArs) * 100,
+      4,
+    );
+    expect(viaPolygon.netProfitArs).toBeCloseTo(
+      best.netProfitArs - 0.5 * 1740,
+      2,
+    );
+
+    const viaTron = applyNetworkOverrideToOpportunity(best, 'TRON');
+    expect(viaTron.withdrawFeeUsdt).toBe(3);
+    expect(viaTron.additionalCostsArs).toBeCloseTo(3 * 1740, 2);
+  }
+});
+
+test('parsers oficiales de KuCoin y Bitget normalizan redes, estados y needTag', () => {
+  const kucoin = parseKucoinUsdtChains(
+    {
+      data: {
+        chains: [
+          {
+            chainName: 'TON',
+            chainId: 'ton2',
+            withdrawalMinSize: '1',
+            depositMinSize: null,
+            withdrawalMinFee: '0.5',
+            isWithdrawEnabled: false,
+            isDepositEnabled: true,
+            needTag: true,
+          },
+          {
+            chainName: 'Polygon',
+            chainId: 'matic',
+            withdrawalMinSize: '2',
+            depositMinSize: '0.5',
+            withdrawalMinFee: '0',
+            isWithdrawEnabled: true,
+            isDepositEnabled: true,
+            needTag: false,
+          },
+        ],
+      },
+    },
+    '2026-12-06T08:00:00.000Z',
+  );
+  expect(kucoin.TON.withdrawEnabled).toBe(false);
+  expect(kucoin.TON.requiresMemo).toBe(true);
+  expect(kucoin.POLYGON.withdraw).toBe(0);
+  expect(kucoin.POLYGON.verified).toBe(true);
+  expect(kucoin.POLYGON.minWithdrawUsdt).toBe(2);
+
+  const bitget = parseBitgetUsdtChains(
+    {
+      data: [
+        {
+          chains: [
+            {
+              chain: 'ArbitrumOne',
+              needTag: 'false',
+              withdrawable: 'true',
+              rechargeable: 'true',
+              withdrawFee: '0.1',
+              extraWithdrawFee: '0.05',
+              minDepositAmount: '0.01',
+              minWithdrawAmount: '5',
+            },
+          ],
+        },
+      ],
+    },
+    '2026-12-06T08:00:00.000Z',
+  );
+  expect(bitget.ARBITRUM.withdraw).toBeCloseTo(0.15, 6);
+  expect(bitget.ARBITRUM.minWithdrawUsdt).toBe(5);
+  expect(bitget.ARBITRUM.source).toBe('official_api');
 });

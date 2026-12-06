@@ -1,3 +1,9 @@
+import {
+  getNetworkDisplayLabel,
+  getNetworkPriority,
+  normalizeNetworkId,
+  parseFeeNumber,
+} from './networks';
 import { getExchangeMeta } from './platforms';
 import type {
   ArbitrageFilterOptions,
@@ -6,26 +12,15 @@ import type {
   CryptoTransferType,
   MarketHours,
   MarketStatus,
+  NetworkTransferOption,
   OfficialUsdQuote,
   UsdTransferCompatibility,
   UsdtFeesMap,
+  UsdtNetworkFee,
 } from './types';
 
 export const STALE_THRESHOLD_SECONDS = 900; // 15 minutos
 export const AGING_THRESHOLD_SECONDS = 300; // 5 minutos
-
-const NETWORK_PRIORITY = [
-  'POLYGON',
-  'ARBITRUM',
-  'OPTIMISM',
-  'BSC',
-  'SOLANA',
-  'TON',
-  'AVALANCHE',
-  'BASE',
-  'TRON',
-  'ETHEREUM',
-];
 
 const WEEKDAY_INDEX: Record<string, number> = {
   Mon: 1,
@@ -108,17 +103,88 @@ export function resolveUsdTransferCompatibility(
   return 'incompatible';
 }
 
+export interface CryptoTransferContext {
+  usdtGross?: number;
+  sellTotalBid?: number;
+  capitalArs?: number;
+  preferredNetwork?: string;
+}
+
 export interface CryptoTransferResolution {
   type: CryptoTransferType;
   network: string | null;
   feeUsdt: number;
+  withdrawFeeUsdt: number;
+  depositFeeUsdt: number;
   compatible: boolean;
+  selectedOption: NetworkTransferOption | null;
+  availableNetworks: NetworkTransferOption[];
+}
+
+function normalizeExchangeNetworkMap(
+  rawMap: Record<string, UsdtNetworkFee> | undefined,
+): Map<string, UsdtNetworkFee> {
+  const result = new Map<string, UsdtNetworkFee>();
+  if (!rawMap) return result;
+  for (const [rawKey, entry] of Object.entries(rawMap)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const canonical = normalizeNetworkId(rawKey);
+    if (!canonical) continue;
+    const existing = result.get(canonical);
+    if (!existing) {
+      result.set(canonical, entry);
+      continue;
+    }
+    const existingVerified =
+      existing.verified ?? (existing.time > 0 && existing.withdraw !== null);
+    const candidateVerified =
+      entry.verified ?? (entry.time > 0 && entry.withdraw !== null);
+    if (
+      (candidateVerified && !existingVerified) ||
+      (candidateVerified === existingVerified &&
+        (entry.time ?? 0) > (existing.time ?? 0))
+    ) {
+      result.set(canonical, entry);
+    }
+  }
+  return result;
+}
+
+function isOriginNetworkVerified(entry: UsdtNetworkFee): boolean {
+  if (entry.verified === true) return true;
+  if (entry.verified === false) return false;
+  return (
+    entry.withdraw !== null &&
+    Number.isFinite(entry.withdraw) &&
+    (entry.time ?? 0) > 0
+  );
+}
+
+function isDestNetworkVerified(entry: UsdtNetworkFee): boolean {
+  if (entry.verified === true) return true;
+  if (entry.verified === false) return false;
+  return (
+    entry.source === 'official_docs' ||
+    entry.source === 'official_api' ||
+    (entry.time ?? 0) > 0
+  );
+}
+
+function pickNewerUpdatedAt(
+  a?: string | null,
+  b?: string | null,
+): string | null {
+  if (!a && !b) return null;
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return Date.parse(b) > Date.parse(a) ? b : a;
 }
 
 export function resolveCryptoTransfer(
   fromSlug: string,
   toSlug: string,
   usdtFees: UsdtFeesMap,
+  context: CryptoTransferContext = {},
 ): CryptoTransferResolution {
   const fromKey = fromSlug.toLowerCase();
   const toKey = toSlug.toLowerCase();
@@ -128,7 +194,11 @@ export function resolveCryptoTransfer(
       type: 'same_platform',
       network: null,
       feeUsdt: 0,
+      withdrawFeeUsdt: 0,
+      depositFeeUsdt: 0,
       compatible: true,
+      selectedOption: null,
+      availableNetworks: [],
     };
   }
 
@@ -143,69 +213,321 @@ export function resolveCryptoTransfer(
       type: 'internal',
       network: 'Interna',
       feeUsdt: 0,
+      withdrawFeeUsdt: 0,
+      depositFeeUsdt: 0,
       compatible: true,
+      selectedOption: null,
+      availableNetworks: [],
     };
   }
 
-  const fromNetworks = usdtFees[fromKey];
-  const toNetworks = usdtFees[toKey];
+  const fromNetworks = normalizeExchangeNetworkMap(usdtFees[fromKey]);
+  const toNetworks = normalizeExchangeNetworkMap(usdtFees[toKey]);
 
-  if (!fromNetworks || !toNetworks) {
+  if (fromNetworks.size === 0 || toNetworks.size === 0) {
     return {
       type: 'incompatible',
       network: null,
       feeUsdt: 0,
+      withdrawFeeUsdt: 0,
+      depositFeeUsdt: 0,
       compatible: false,
+      selectedOption: null,
+      availableNetworks: [],
     };
   }
 
-  const candidates: Array<{ network: string; fee: number; priority: number }> =
-    [];
+  const availableNetworks: NetworkTransferOption[] = [];
 
-  for (const [networkName, feeData] of Object.entries(fromNetworks)) {
-    const normalizedNet = networkName.toUpperCase();
-    const targetHasNet = Object.keys(toNetworks).some(
-      (n) => n.toUpperCase() === normalizedNet,
-    );
-    if (!targetHasNet) continue;
+  for (const [networkId, fromData] of fromNetworks.entries()) {
+    const toData = toNetworks.get(networkId);
+    if (!toData) continue;
 
-    const withdraw = feeData?.withdraw;
+    const withdrawEnabled = fromData.withdrawEnabled !== false;
+    const depositEnabled = toData.depositEnabled !== false;
+    if (!withdrawEnabled || !depositEnabled) continue;
+
+    const withdrawFeeUsdt = parseFeeNumber(fromData.withdraw);
+    const depositFeeUsdt =
+      toData.depositFee === undefined ? 0 : parseFeeNumber(toData.depositFee);
+
+    const hasKnownCost = withdrawFeeUsdt !== null && depositFeeUsdt !== null;
+    const safeWithdraw = withdrawFeeUsdt ?? 0;
+    const safeDeposit = depositFeeUsdt ?? 0;
+    const totalFeeUsdt = hasKnownCost ? safeWithdraw + safeDeposit : 0;
+
+    const verified =
+      hasKnownCost &&
+      isOriginNetworkVerified(fromData) &&
+      isDestNetworkVerified(toData);
+
+    const isBonified = verified && hasKnownCost && totalFeeUsdt === 0;
+
+    const minWithdrawUsdt =
+      fromData.minWithdrawUsdt !== undefined ? fromData.minWithdrawUsdt : null;
+    const minDepositUsdt =
+      toData.minDepositUsdt !== undefined ? toData.minDepositUsdt : null;
+
+    let meetsMinimums = true;
     if (
-      typeof withdraw !== 'number' ||
-      !Number.isFinite(withdraw) ||
-      withdraw < 0
+      typeof context.usdtGross === 'number' &&
+      Number.isFinite(context.usdtGross)
     ) {
-      continue;
+      if (minWithdrawUsdt !== null && context.usdtGross < minWithdrawUsdt) {
+        meetsMinimums = false;
+      }
+      const arrivingUsdt = Math.max(0, context.usdtGross - totalFeeUsdt);
+      if (minDepositUsdt !== null && arrivingUsdt < minDepositUsdt) {
+        meetsMinimums = false;
+      }
     }
 
-    const priorityIndex = NETWORK_PRIORITY.indexOf(normalizedNet);
-    candidates.push({
-      network: normalizedNet,
-      fee: withdraw,
-      priority: priorityIndex === -1 ? 999 : priorityIndex,
+    const requiresMemo = Boolean(
+      toData.requiresMemo || fromData.requiresMemo || networkId === 'TON',
+    );
+    const memoNoteEs = toData.memoNoteEs ?? fromData.memoNoteEs;
+    const memoNoteEn = toData.memoNoteEn ?? fromData.memoNoteEn;
+
+    const sellBid = context.sellTotalBid ?? 0;
+    const capitalArs = context.capitalArs ?? 0;
+    const feeArs = totalFeeUsdt * sellBid;
+    const feeCapitalPct = capitalArs > 0 ? (feeArs / capitalArs) * 100 : 0;
+
+    const originIso =
+      fromData.updatedAt ??
+      ((fromData.time ?? 0) > 0
+        ? new Date(fromData.time * 1000).toISOString()
+        : null);
+    const destIso =
+      toData.updatedAt ??
+      ((toData.time ?? 0) > 0
+        ? new Date(toData.time * 1000).toISOString()
+        : null);
+    const updatedAt = pickNewerUpdatedAt(originIso, destIso);
+
+    const verificationStatus: NetworkTransferOption['verificationStatus'] =
+      !verified
+        ? 'unverified'
+        : fromData.source === 'official_api'
+          ? 'verified_api'
+          : 'verified_docs';
+
+    const source = !verified ? 'unverified' : (fromData.source ?? 'criptoya');
+
+    availableNetworks.push({
+      network: networkId,
+      label: getNetworkDisplayLabel(networkId),
+      withdrawFeeUsdt,
+      depositFeeUsdt: safeDeposit,
+      totalFeeUsdt,
+      feeArs,
+      feeCapitalPct,
+      isBonified,
+      verified,
+      verificationStatus,
+      requiresMemo,
+      memoNoteEs,
+      memoNoteEn,
+      minWithdrawUsdt,
+      minDepositUsdt,
+      meetsMinimums,
+      withdrawEnabled,
+      depositEnabled,
+      source,
+      updatedAt,
     });
   }
 
-  if (candidates.length === 0) {
+  if (availableNetworks.length === 0) {
     return {
       type: 'incompatible',
       network: null,
       feeUsdt: 0,
+      withdrawFeeUsdt: 0,
+      depositFeeUsdt: 0,
       compatible: false,
+      selectedOption: null,
+      availableNetworks: [],
     };
   }
 
-  candidates.sort((a, b) => {
-    if (a.fee !== b.fee) return a.fee - b.fee;
-    return a.priority - b.priority;
+  availableNetworks.sort((a, b) => {
+    const aKnown = a.withdrawFeeUsdt !== null;
+    const bKnown = b.withdrawFeeUsdt !== null;
+    if (aKnown !== bKnown) return aKnown ? -1 : 1;
+    if (a.meetsMinimums !== b.meetsMinimums) return a.meetsMinimums ? -1 : 1;
+    if (a.verified !== b.verified) return a.verified ? -1 : 1;
+    if (Math.abs(a.totalFeeUsdt - b.totalFeeUsdt) > 1e-9) {
+      return a.totalFeeUsdt - b.totalFeeUsdt;
+    }
+    return getNetworkPriority(a.network) - getNetworkPriority(b.network);
   });
 
-  const best = candidates[0];
+  const preferredCanonical = context.preferredNetwork
+    ? normalizeNetworkId(context.preferredNetwork)
+    : null;
+  const selected =
+    (preferredCanonical
+      ? availableNetworks.find((n) => n.network === preferredCanonical)
+      : undefined) ?? availableNetworks[0];
+
   return {
     type: 'onchain',
-    network: best.network,
-    feeUsdt: best.fee,
+    network: selected.network,
+    feeUsdt: selected.totalFeeUsdt,
+    withdrawFeeUsdt: selected.withdrawFeeUsdt ?? 0,
+    depositFeeUsdt: selected.depositFeeUsdt,
     compatible: true,
+    selectedOption: selected,
+    availableNetworks,
+  };
+}
+
+function buildRouteWarnings(params: {
+  bank: OfficialUsdQuote;
+  buy: CryptoQuote;
+  sell: CryptoQuote;
+  usdCompat: UsdTransferCompatibility;
+  transferCompatible: boolean;
+  isTransferVerified: boolean;
+  transferRequiresMemo: boolean;
+  transferMeetsMinimums: boolean;
+  usdtAcquiredGross: number;
+  usdtNet: number;
+}): string[] {
+  const {
+    bank,
+    sell,
+    usdCompat,
+    transferCompatible,
+    isTransferVerified,
+    transferRequiresMemo,
+    transferMeetsMinimums,
+    usdtAcquiredGross,
+    usdtNet,
+  } = params;
+
+  const warnings: string[] = [];
+  if (bank.marketStatus === 'closed') {
+    warnings.push(`Mercado bancario cerrado (${bank.hoursLabel})`);
+  }
+  if (bank.isStale || params.buy.isStale || sell.isStale) {
+    warnings.push('Cotización desactualizada (> 15 min)');
+  }
+  if (usdCompat === 'p2p') {
+    warnings.push('Fondeo USD vía P2P');
+  } else if (usdCompat === 'incompatible') {
+    warnings.push('Sin depósito USD local por CBU');
+  }
+  if (sell.arsWithdrawMethod === 'p2p') {
+    warnings.push('Salida a ARS vía P2P');
+  } else if (sell.arsWithdrawMethod === 'international') {
+    warnings.push('Sin retiro directo a CBU/CVU en ARS');
+  }
+  if (!transferCompatible) {
+    warnings.push('Sin red USDT común verificada entre exchanges');
+  } else {
+    if (!isTransferVerified) {
+      warnings.push('Comisión o compatibilidad de red no verificada');
+    }
+    if (transferRequiresMemo) {
+      warnings.push(
+        'Red con MEMO/comentario obligatorio — verificá la etiqueta en destino',
+      );
+    }
+    if (!transferMeetsMinimums) {
+      warnings.push(
+        'El monto está por debajo del mínimo de retiro o depósito de la red',
+      );
+    }
+  }
+  if (usdtNet === 0 && usdtAcquiredGross > 0) {
+    warnings.push('El costo de retiro supera los USDT adquiridos');
+  }
+  return warnings;
+}
+
+export function applyNetworkOverrideToOpportunity(
+  opp: ArbitrageOpportunity,
+  networkId: string,
+): ArbitrageOpportunity {
+  if (
+    opp.cryptoTransferType !== 'onchain' ||
+    opp.availableNetworks.length === 0
+  ) {
+    return opp;
+  }
+  const canonical = normalizeNetworkId(networkId);
+  const selected = opp.availableNetworks.find((n) => n.network === canonical);
+  if (!selected) return opp;
+
+  const withdrawFeeUsdt = selected.withdrawFeeUsdt ?? 0;
+  const depositFeeUsdt = selected.depositFeeUsdt;
+  const totalTransferFeeUsdt = selected.totalFeeUsdt;
+  const usdtNet = Math.max(0, opp.usdtAcquiredGross - totalTransferFeeUsdt);
+  const finalArs = usdtNet * opp.sellUsdt.totalBid;
+  const additionalCostsArs = totalTransferFeeUsdt * opp.sellUsdt.totalBid;
+  const transferFeePctOfCapital =
+    opp.capitalArs > 0 ? (additionalCostsArs / opp.capitalArs) * 100 : 0;
+
+  const buyTradingFeeUsdt =
+    opp.buyUsdt.ask > 0 && opp.buyUsdt.totalAsk >= opp.buyUsdt.ask
+      ? opp.usdAcquired / opp.buyUsdt.ask - opp.usdtAcquiredGross
+      : 0;
+  const sellTradingFeeArs =
+    opp.sellUsdt.bid > 0 && opp.sellUsdt.bid >= opp.sellUsdt.totalBid
+      ? usdtNet * (opp.sellUsdt.bid - opp.sellUsdt.totalBid)
+      : 0;
+  const includedTradingFeesEstArs =
+    buyTradingFeeUsdt * opp.sellUsdt.totalBid + sellTradingFeeArs;
+
+  const netProfitArs = finalArs - opp.capitalArs;
+  const profitPct = (netProfitArs / opp.capitalArs) * 100;
+
+  const isOperable =
+    !opp.hasStaleData &&
+    !opp.hasClosedMarket &&
+    opp.usdTransferCompatibility !== 'incompatible' &&
+    opp.sellUsdt.arsWithdrawMethod !== 'international' &&
+    selected.meetsMinimums;
+
+  const warnings = buildRouteWarnings({
+    bank: opp.bank,
+    buy: opp.buyUsdt,
+    sell: opp.sellUsdt,
+    usdCompat: opp.usdTransferCompatibility,
+    transferCompatible: true,
+    isTransferVerified: selected.verified,
+    transferRequiresMemo: selected.requiresMemo,
+    transferMeetsMinimums: selected.meetsMinimums,
+    usdtAcquiredGross: opp.usdtAcquiredGross,
+    usdtNet,
+  });
+
+  return {
+    ...opp,
+    withdrawFeeUsdt,
+    depositFeeUsdt,
+    totalTransferFeeUsdt,
+    transferFeePctOfCapital,
+    usdtNet,
+    finalArs,
+    additionalCostsArs,
+    includedTradingFeesEstArs,
+    netProfitArs,
+    profitPct,
+    transferNetwork: selected.network,
+    isTransferBonified: selected.isBonified,
+    isTransferVerified: selected.verified,
+    transferRequiresMemo: selected.requiresMemo,
+    transferMemoNoteEs: selected.memoNoteEs,
+    transferMemoNoteEn: selected.memoNoteEn,
+    transferMinWithdrawUsdt: selected.minWithdrawUsdt,
+    transferMinDepositUsdt: selected.minDepositUsdt,
+    transferMeetsMinimums: selected.meetsMinimums,
+    transferFeeUpdatedAt: selected.updatedAt,
+    isOperable,
+    warnings,
   };
 }
 
@@ -274,8 +596,27 @@ export function computeArbitrageOpportunities(params: {
           continue;
         }
 
-        const transfer = resolveCryptoTransfer(buy.slug, sell.slug, usdtFees);
+        const usdAcquired = capitalArs / bank.ask;
+        // totalAsk en CriptoYa ya contempla las comisiones de compra/depósito de USDT.
+        const usdtAcquiredGross = usdAcquired / buy.totalAsk;
+
+        const transfer = resolveCryptoTransfer(buy.slug, sell.slug, usdtFees, {
+          usdtGross: usdtAcquiredGross,
+          sellTotalBid: sell.totalBid,
+          capitalArs,
+        });
         if (!includeIncompatible && !transfer.compatible) continue;
+
+        const selectedOpt = transfer.selectedOption;
+        const isTransferVerified =
+          transfer.type === 'same_platform' ||
+          transfer.type === 'internal' ||
+          Boolean(selectedOpt?.verified);
+        const isTransferBonified =
+          transfer.type === 'onchain' && Boolean(selectedOpt?.isBonified);
+        const transferRequiresMemo = Boolean(selectedOpt?.requiresMemo);
+        const transferMeetsMinimums =
+          transfer.type !== 'onchain' || (selectedOpt?.meetsMinimums ?? true);
 
         const hasStaleData = bank.isStale || buy.isStale || sell.isStale;
         const hasClosedMarket = bank.marketStatus === 'closed';
@@ -284,22 +625,25 @@ export function computeArbitrageOpportunities(params: {
           !hasClosedMarket &&
           usdCompat !== 'incompatible' &&
           sell.arsWithdrawMethod !== 'international' &&
-          transfer.compatible;
+          transfer.compatible &&
+          transferMeetsMinimums;
 
         if (onlyOperableNow && (hasStaleData || hasClosedMarket)) {
           continue;
         }
 
-        const usdAcquired = capitalArs / bank.ask;
-        // totalAsk en CriptoYa ya contempla las comisiones de compra/depósito de USDT.
-        const usdtAcquiredGross = usdAcquired / buy.totalAsk;
-        // Solo se descuenta el retiro on-chain si corresponde transferir a otra plataforma.
-        const withdrawFeeUsdt = transfer.feeUsdt;
-        const usdtNet = Math.max(0, usdtAcquiredGross - withdrawFeeUsdt);
+        const withdrawFeeUsdt = transfer.withdrawFeeUsdt;
+        const depositFeeUsdt = transfer.depositFeeUsdt;
+        const totalTransferFeeUsdt = transfer.feeUsdt;
+        // Solo se descuenta el costo de transferencia si corresponde transferir a otra plataforma.
+        const usdtNet = Math.max(0, usdtAcquiredGross - totalTransferFeeUsdt);
         // totalBid en CriptoYa ya contempla las comisiones de venta/retiro ARS.
         const finalArs = usdtNet * sell.totalBid;
 
-        const additionalCostsArs = withdrawFeeUsdt * sell.totalBid;
+        const additionalCostsArs = totalTransferFeeUsdt * sell.totalBid;
+        const transferFeePctOfCapital =
+          capitalArs > 0 ? (additionalCostsArs / capitalArs) * 100 : 0;
+
         const buyTradingFeeUsdt =
           buy.ask > 0 && buy.totalAsk >= buy.ask
             ? usdAcquired / buy.ask - usdtAcquiredGross
@@ -314,29 +658,18 @@ export function computeArbitrageOpportunities(params: {
         const netProfitArs = finalArs - capitalArs;
         const profitPct = (netProfitArs / capitalArs) * 100;
 
-        const warnings: string[] = [];
-        if (hasClosedMarket) {
-          warnings.push(`Mercado bancario cerrado (${bank.hoursLabel})`);
-        }
-        if (hasStaleData) {
-          warnings.push('Cotización desactualizada (> 15 min)');
-        }
-        if (usdCompat === 'p2p') {
-          warnings.push('Fondeo USD vía P2P');
-        } else if (usdCompat === 'incompatible') {
-          warnings.push('Sin depósito USD local por CBU');
-        }
-        if (sell.arsWithdrawMethod === 'p2p') {
-          warnings.push('Salida a ARS vía P2P');
-        } else if (sell.arsWithdrawMethod === 'international') {
-          warnings.push('Sin retiro directo a CBU/CVU en ARS');
-        }
-        if (!transfer.compatible) {
-          warnings.push('Sin red USDT común verificada entre exchanges');
-        }
-        if (usdtNet === 0 && usdtAcquiredGross > 0) {
-          warnings.push('El costo de retiro supera los USDT adquiridos');
-        }
+        const warnings = buildRouteWarnings({
+          bank,
+          buy,
+          sell,
+          usdCompat,
+          transferCompatible: transfer.compatible,
+          isTransferVerified,
+          transferRequiresMemo,
+          transferMeetsMinimums,
+          usdtAcquiredGross,
+          usdtNet,
+        });
 
         results.push({
           id: `${bank.slug}__${buy.slug}__${sell.slug}`,
@@ -347,6 +680,9 @@ export function computeArbitrageOpportunities(params: {
           usdAcquired,
           usdtAcquiredGross,
           withdrawFeeUsdt,
+          depositFeeUsdt,
+          totalTransferFeeUsdt,
+          transferFeePctOfCapital,
           usdtNet,
           finalArs,
           additionalCostsArs,
@@ -356,6 +692,16 @@ export function computeArbitrageOpportunities(params: {
           usdTransferCompatibility: usdCompat,
           cryptoTransferType: transfer.type,
           transferNetwork: transfer.network,
+          isTransferBonified,
+          isTransferVerified,
+          transferRequiresMemo,
+          transferMemoNoteEs: selectedOpt?.memoNoteEs,
+          transferMemoNoteEn: selectedOpt?.memoNoteEn,
+          transferMinWithdrawUsdt: selectedOpt?.minWithdrawUsdt ?? null,
+          transferMinDepositUsdt: selectedOpt?.minDepositUsdt ?? null,
+          transferMeetsMinimums,
+          transferFeeUpdatedAt: selectedOpt?.updatedAt ?? null,
+          availableNetworks: transfer.availableNetworks,
           hasStaleData,
           hasClosedMarket,
           isP2pRoute,
