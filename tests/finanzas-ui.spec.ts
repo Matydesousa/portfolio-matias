@@ -1044,17 +1044,33 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(page.locator('#fin-meta-ret-24h')).toContainText('+0,75 %');
   await page.locator('[data-stats-p2p="false"]').click();
 
-  // Toggle 24 h / 30 días en gráficos de precios
-  await expect(page.locator('#fin-meta-price-usd')).toContainText('1.630,00');
-  await page.locator('[data-price-range="usd:30d"]').click();
+  // Toggle 24 h / 30 días en gráficos de precios (30 días por defecto)
   await expect(page.locator('[data-price-range="usd:30d"]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
+  await expect(
+    page.locator('[data-price-range="usdtusd:30d"]'),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.locator('[data-price-range="usdtars:30d"]'),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#fin-meta-price-usd')).toContainText('1.610,00');
-  await page.locator('[data-price-range="usdtars:30d"]').click();
   await expect(page.locator('#fin-meta-price-usdtars')).toContainText(
     '1.705,00',
+  );
+  await page.locator('[data-price-range="usd:24h"]').click();
+  await expect(page.locator('[data-price-range="usd:24h"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('#fin-meta-price-usd')).toContainText('1.630,00');
+  await page.locator('[data-price-range="usdtars:24h"]').click();
+  await expect(
+    page.locator('[data-price-range="usdtars:24h"]'),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#fin-meta-price-usdtars')).toContainText(
+    '1.720,00',
   );
 
   // Responsive sin desbordamiento en Estadísticas
@@ -2054,7 +2070,12 @@ test('USDC a la par de USDT en Mercado (vueltas separadas, redes propias, pesta�
             avg: 1.018,
             max: 1.022,
           })),
-          daily30d: baseHistory.prices.usdtUsd.noP2p.daily30d,
+          daily30d: baseHistory.prices.usdtUsd.noP2p.daily30d.map((pt) => ({
+            ...pt,
+            min: 1.015,
+            avg: 1.018,
+            max: 1.022,
+          })),
         },
         withP2p: baseHistory.prices.usdtUsd.withP2p,
       },
@@ -2066,7 +2087,12 @@ test('USDC a la par de USDT en Mercado (vueltas separadas, redes propias, pesta�
             avg: 1748,
             max: 1755,
           })),
-          daily30d: baseHistory.prices.usdtArs.noP2p.daily30d,
+          daily30d: baseHistory.prices.usdtArs.noP2p.daily30d.map((pt) => ({
+            ...pt,
+            min: 1742,
+            avg: 1748,
+            max: 1755,
+          })),
         },
         withP2p: baseHistory.prices.usdtArs.withP2p,
       },

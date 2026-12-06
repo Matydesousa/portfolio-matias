@@ -73,9 +73,9 @@ export function createHistoryController(options: {
   let activeCoin: StablecoinSymbol = 'USDT';
   let includeP2p = false;
   const priceRanges: Record<'usd' | 'usdtusd' | 'usdtars', '24h' | '30d'> = {
-    usd: '24h',
-    usdtusd: '24h',
-    usdtars: '24h',
+    usd: '30d',
+    usdtusd: '30d',
+    usdtars: '30d',
   };
   let data: MarketStatisticsSnapshot | null = null;
   let isLoading = false;
