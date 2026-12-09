@@ -20,6 +20,12 @@ import {
   getExchangeMeta,
   sanitizeExternalUrl,
 } from '../src/lib/finanzas/platforms';
+import {
+  AR_LOCAL_USD_PAY_TYPES,
+  applyLocalArP2pUsdSanitization,
+  parseBinanceP2pLocalUsdPrice,
+  type BinanceP2pLocalQuote,
+} from '../src/lib/finanzas/p2p-usd';
 import type {
   CryptoQuote,
   HolidayEntry,
@@ -38,6 +44,8 @@ const BITGET_USDT_CHAINS_URL =
 const KUCOIN_USDC_CHAINS_URL = 'https://api.kucoin.com/api/v3/currencies/USDC';
 const BITGET_USDC_CHAINS_URL =
   'https://api.bitget.com/api/v2/spot/public/coins?coin=USDC';
+const BINANCE_P2P_SEARCH_URL =
+  'https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search';
 
 const QUOTE_TTL_MS = 45_000;
 const FEES_TTL_MS = 300_000; // 5 minutos
@@ -103,6 +111,64 @@ async function fetchJsonWithTimeout(
     throw new Error(`HTTP ${response.status} al consultar ${url}`);
   }
   return response.json();
+}
+
+async function fetchBinanceP2pSideJson(
+  asset: 'USDT' | 'USDC',
+  tradeType: 'BUY' | 'SELL',
+  targetUsdAmount: number,
+): Promise<unknown> {
+  const response = await fetch(BINANCE_P2P_SEARCH_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      'User-Agent': 'Mozilla/5.0',
+    },
+    body: JSON.stringify({
+      fiat: 'USD',
+      page: 1,
+      rows: 10,
+      tradeType,
+      asset,
+      transAmount: String(Math.max(50, Math.round(targetUsdAmount))),
+      payTypes: [...AR_LOCAL_USD_PAY_TYPES],
+    }),
+    signal: AbortSignal.timeout(OPTIONAL_API_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} al consultar Binance P2P`);
+  }
+  return response.json();
+}
+
+async function fetchBinanceP2pLocalArUsd(
+  asset: 'USDT' | 'USDC',
+  targetUsdAmount: number,
+  nowMs: number,
+): Promise<BinanceP2pLocalQuote | null> {
+  const [buyRes, sellRes] = await Promise.allSettled([
+    fetchBinanceP2pSideJson(asset, 'BUY', targetUsdAmount),
+    fetchBinanceP2pSideJson(asset, 'SELL', targetUsdAmount),
+  ]);
+
+  const ask =
+    buyRes.status === 'fulfilled'
+      ? parseBinanceP2pLocalUsdPrice(buyRes.value, {
+          targetUsdAmount,
+          side: 'buy',
+        })
+      : null;
+  const bid =
+    sellRes.status === 'fulfilled'
+      ? parseBinanceP2pLocalUsdPrice(sellRes.value, {
+          targetUsdAmount,
+          side: 'sell',
+        })
+      : null;
+
+  if (ask === null) return null;
+  return { ask, bid, fetchedAtMs: nowMs };
 }
 
 function parseHours(raw: unknown): MarketHours | null {
@@ -511,14 +577,22 @@ export async function getMarketSnapshot(options: {
         ttlMs: QUOTE_TTL_MS,
         forceRefresh,
         nowMs,
-        fetcher: async () =>
-          normalizeCriptoYaTicker(
-            await fetchJsonWithTimeout(
+        fetcher: async () => {
+          const [rawCy, binanceLocalArQuote] = await Promise.all([
+            fetchJsonWithTimeout(
               `https://criptoya.com/api/USDT/USD/${volumeUsdt}`,
             ),
-            'usd',
+            fetchBinanceP2pLocalArUsd('USDT', volumeUsdt, nowMs).catch(
+              () => null,
+            ),
+          ]);
+          const quotes = normalizeCriptoYaTicker(rawCy, 'usd', nowMs);
+          return applyLocalArP2pUsdSanitization({
+            quotes,
+            binanceLocalArQuote,
             nowMs,
-          ),
+          });
+        },
       }),
       fetchWithCache({
         cache: tickerCache,
@@ -541,14 +615,22 @@ export async function getMarketSnapshot(options: {
         ttlMs: QUOTE_TTL_MS,
         forceRefresh,
         nowMs,
-        fetcher: async () =>
-          normalizeCriptoYaTicker(
-            await fetchJsonWithTimeout(
+        fetcher: async () => {
+          const [rawCy, binanceLocalArQuote] = await Promise.all([
+            fetchJsonWithTimeout(
               `https://criptoya.com/api/USDC/USD/${volumeUsdt}`,
             ),
-            'usd',
+            fetchBinanceP2pLocalArUsd('USDC', volumeUsdt, nowMs).catch(
+              () => null,
+            ),
+          ]);
+          const quotes = normalizeCriptoYaTicker(rawCy, 'usd', nowMs);
+          return applyLocalArP2pUsdSanitization({
+            quotes,
+            binanceLocalArQuote,
             nowMs,
-          ),
+          });
+        },
       }),
       fetchWithCache({
         cache: tickerCache,

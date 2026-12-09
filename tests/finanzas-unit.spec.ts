@@ -44,6 +44,10 @@ import {
   type StatsLiveState,
 } from '../src/lib/finanzas/history';
 import { computeHotEntitiesRanking } from '../src/lib/finanzas/hot-ranking';
+import {
+  applyLocalArP2pUsdSanitization,
+  parseBinanceP2pLocalUsdPrice,
+} from '../src/lib/finanzas/p2p-usd';
 import type {
   CryptoQuote,
   MarketSnapshot,
@@ -1994,4 +1998,159 @@ test('soporte completo USDC a la par de USDT: comisiones propias, vueltas separa
   expect(stats.usdcReturns?.noP2p.hourly24h).toHaveLength(1);
   expect(stats.prices.usdcUsd?.noP2p.hourly24h[0].avg).toBeCloseTo(1.02, 4);
   expect(stats.prices.usdcArs?.noP2p.hourly24h[0].avg).toBeCloseTo(1735, 2);
+});
+
+test('Binance P2P USD: filtra solo bancos locales AR y bloquea precios de billeteras internacionales', () => {
+  // 1. parseBinanceP2pLocalUsdPrice ignora AirTM/Prex/BancoHipotecario SV (1.019 / 1.059) y toma banco local AR (1.070)
+  const rawBinanceResponse = {
+    data: [
+      {
+        adv: {
+          price: '1.019',
+          surplusAmount: '4049.78',
+          minSingleTransAmount: '10',
+          maxSingleTransAmount: '5000',
+          isTradable: true,
+          tradeMethods: [{ identifier: 'AirTM' }, { identifier: 'Prex' }],
+        },
+      },
+      {
+        adv: {
+          price: '1.059',
+          surplusAmount: '666.06',
+          minSingleTransAmount: '30',
+          maxSingleTransAmount: '15000',
+          isTradable: true,
+          tradeMethods: [
+            { identifier: 'SkrillMoneybookers' },
+            { identifier: 'BancoHipotecario' },
+          ],
+        },
+      },
+      {
+        adv: {
+          price: '1.070',
+          surplusAmount: '5764.45',
+          minSingleTransAmount: '1000',
+          maxSingleTransAmount: '50000',
+          isTradable: true,
+          tradeMethods: [
+            { identifier: 'SantanderArgentina' },
+            { identifier: 'NaranjaX' },
+            { identifier: 'BankArgentina' },
+            { identifier: 'BancoBrubankNew' },
+          ],
+        },
+      },
+    ],
+  };
+
+  expect(
+    parseBinanceP2pLocalUsdPrice(rawBinanceResponse, {
+      targetUsdAmount: 1800,
+      side: 'buy',
+    }),
+  ).toBe(1.07);
+
+  // 2. Reemplaza el precio contaminado de CriptoYa (1.019 ask / 1.056 bid) por el precio local real (1.070 / 1.057)
+  const nowMs = Date.parse('2026-12-09T15:00:00.000Z');
+  const contaminatedQuotes: CryptoQuote[] = [
+    makeCrypto({
+      slug: 'binancep2p',
+      name: 'Binance P2P',
+      ask: 1.019,
+      totalAsk: 1.019,
+      bid: 1.056,
+      totalBid: 1.056,
+      usdDepositMethod: 'p2p',
+      arsWithdrawMethod: 'p2p',
+    }),
+    makeCrypto({
+      slug: 'fiwind',
+      name: 'Fiwind',
+      ask: 1.062,
+      totalAsk: 1.062,
+      bid: 1.055,
+      totalBid: 1.055,
+      usdDepositMethod: 'cbu_ar',
+      arsWithdrawMethod: 'cvu_cbu',
+    }),
+    makeCrypto({
+      slug: 'belo',
+      name: 'Belo',
+      ask: 1.07,
+      totalAsk: 1.07,
+      bid: 1.053,
+      totalBid: 1.053,
+      usdDepositMethod: 'cbu_ar',
+      arsWithdrawMethod: 'cvu_cbu',
+    }),
+    makeCrypto({
+      slug: 'okexp2p',
+      name: 'OKX P2P',
+      ask: 1.097,
+      totalAsk: 1.097,
+      bid: 1.048,
+      totalBid: 1.048,
+      usdDepositMethod: 'p2p',
+      arsWithdrawMethod: 'p2p',
+    }),
+  ];
+
+  const sanitizedWithBinance = applyLocalArP2pUsdSanitization({
+    quotes: contaminatedQuotes,
+    binanceLocalArQuote: { ask: 1.07, bid: 1.057, fetchedAtMs: nowMs },
+    nowMs,
+  });
+
+  const binanceVerified = sanitizedWithBinance.find(
+    (q) => q.slug === 'binancep2p',
+  )!;
+  expect(binanceVerified.totalAsk).toBe(1.07);
+  expect(binanceVerified.totalBid).toBe(1.057);
+  expect(binanceVerified.usdDepositMethod).toBe('p2p');
+
+  const okxVerified = sanitizedWithBinance.find((q) => q.slug === 'okexp2p')!;
+  expect(okxVerified.totalAsk).toBe(1.097);
+  expect(okxVerified.usdDepositMethod).toBe('p2p');
+
+  // 3. Defensa en profundidad: si Binance P2P no responde, bloquea el 1.019 contaminado y lo excluye de arbitraje local
+  const sanitizedFallback = applyLocalArP2pUsdSanitization({
+    quotes: contaminatedQuotes,
+    binanceLocalArQuote: null,
+    nowMs,
+  });
+  const binanceBlocked = sanitizedFallback.find(
+    (q) => q.slug === 'binancep2p',
+  )!;
+  expect(binanceBlocked.usdDepositMethod).toBe('international');
+
+  const opps = computeArbitrageOpportunities({
+    officialUsd: [
+      makeBank({ slug: 'cocos-bank', name: 'Cocos Bank', ask: 1645 }),
+    ],
+    usdtUsd: sanitizedFallback,
+    usdtArs: [
+      makeCrypto({
+        slug: 'satoshitango',
+        name: 'SatoshiTango',
+        totalBid: 1747.1,
+        arsWithdrawMethod: 'cvu_cbu',
+      }),
+    ],
+    usdtFees: {
+      fiwind: { BSC: { withdraw: 0.5, time: 1796829000 } },
+      belo: { BSC: { withdraw: 0.5, time: 1796829000 } },
+      satoshitango: { BSC: { withdraw: 0, time: 1796829000 } },
+    },
+    options: {
+      capitalArs: 3_000_000,
+      onlyOperableNow: true,
+      includeP2p: true,
+      includeIncompatible: false,
+    },
+  });
+
+  expect(opps.some((o) => o.buyUsdt.slug === 'binancep2p')).toBe(false);
+  expect(opps[0].buyUsdt.slug).toBe('fiwind');
 });
