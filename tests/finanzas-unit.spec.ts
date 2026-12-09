@@ -35,6 +35,7 @@ import {
   formatBuenosAiresDateTime,
   formatPct,
   parseArgentineNumber,
+  parseDecimalInput,
 } from '../src/lib/finanzas/format';
 import {
   appendStatsSampleAndRollup,
@@ -389,6 +390,13 @@ test('formateo argentino y parseo de montos', () => {
   expect(parseArgentineNumber('1.500.000,50')).toBe(1_500_000.5);
   expect(parseArgentineNumber('250000')).toBe(250_000);
   expect(parseArgentineNumber('abc')).toBeNull();
+  expect(parseDecimalInput('1,062', { singleSepAsDecimal: true })).toBe(1.062);
+  expect(parseDecimalInput('1.062', { singleSepAsDecimal: true })).toBe(1.062);
+  expect(parseDecimalInput('0,50', { singleSepAsDecimal: true })).toBe(0.5);
+  expect(
+    parseDecimalInput('0', { allowZero: true, singleSepAsDecimal: true }),
+  ).toBe(0);
+  expect(parseDecimalInput('0', { allowZero: false })).toBeNull();
 });
 
 test('autenticación Worker: contraseña, tokens HMAC, cookies seguras y origen', async () => {

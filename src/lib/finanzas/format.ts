@@ -127,3 +127,41 @@ export function parseArgentineNumber(raw: string): number | null {
   if (!Number.isFinite(parsed) || parsed <= 0) return null;
   return parsed;
 }
+
+export function parseDecimalInput(
+  raw: string,
+  options: { allowZero?: boolean; singleSepAsDecimal?: boolean } = {},
+): number | null {
+  const { allowZero = false, singleSepAsDecimal = true } = options;
+  const cleaned = raw.trim().replace(/[^\d.,]/g, '');
+  if (!cleaned) return null;
+
+  const lastComma = cleaned.lastIndexOf(',');
+  const lastDot = cleaned.lastIndexOf('.');
+
+  let normalized = cleaned;
+  if (lastComma !== -1 && lastDot !== -1) {
+    normalized =
+      lastComma > lastDot
+        ? cleaned.replace(/\./g, '').replace(',', '.')
+        : cleaned.replace(/,/g, '');
+  } else if (lastComma !== -1) {
+    const commaCount = (cleaned.match(/,/g) ?? []).length;
+    const after = cleaned.slice(lastComma + 1);
+    normalized =
+      commaCount > 1 || (!singleSepAsDecimal && after.length === 3)
+        ? cleaned.replace(/,/g, '')
+        : cleaned.replace(/,/g, '.');
+  } else if (lastDot !== -1) {
+    const dotCount = (cleaned.match(/\./g) ?? []).length;
+    const after = cleaned.slice(lastDot + 1);
+    if (dotCount > 1 || (!singleSepAsDecimal && after.length === 3)) {
+      normalized = cleaned.replace(/\./g, '');
+    }
+  }
+
+  const parsed = Number(normalized);
+  if (!Number.isFinite(parsed)) return null;
+  if (allowZero ? parsed < 0 : parsed <= 0) return null;
+  return parsed;
+}

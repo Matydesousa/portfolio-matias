@@ -368,6 +368,98 @@ const t = getFinanzasCopy(locale);
           </div>
         </div>
       </section>
+
+      <section
+        id="fin-quick-calc"
+        class="fin-card"
+        aria-labelledby="fin-quick-calc-title"
+      >
+        <div class="fin-section-head">
+          <h2 id="fin-quick-calc-title">{t.quickCalcTitle}</h2>
+          <button
+            id="fin-calc-load-best"
+            type="button"
+            class="fin-btn fin-btn-sm"
+            disabled
+          >
+            {t.quickCalcLoadBest}
+          </button>
+        </div>
+
+        <div class="fin-calc-grid">
+          <div class="fin-field fin-calc-field">
+            <label for="fin-calc-usd-ars">{t.quickCalcUsdArsLabel}</label>
+            <div class="fin-input-wrap">
+              <span class="fin-input-prefix" aria-hidden="true">
+                $
+              </span>
+              <input
+                id="fin-calc-usd-ars"
+                class="fin-input fin-num"
+                type="text"
+                inputmode="decimal"
+                placeholder="1645"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
+          <div class="fin-field fin-calc-field">
+            <label for="fin-calc-stable-usd">{t.quickCalcStableUsdLabel}</label>
+            <div class="fin-input-wrap">
+              <span class="fin-input-prefix" aria-hidden="true">
+                US$
+              </span>
+              <input
+                id="fin-calc-stable-usd"
+                class="fin-input fin-num"
+                type="text"
+                inputmode="decimal"
+                placeholder="1,062"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
+          <div class="fin-field fin-calc-field">
+            <label for="fin-calc-stable-ars">{t.quickCalcStableArsLabel}</label>
+            <div class="fin-input-wrap">
+              <span class="fin-input-prefix" aria-hidden="true">
+                $
+              </span>
+              <input
+                id="fin-calc-stable-ars"
+                class="fin-input fin-num"
+                type="text"
+                inputmode="decimal"
+                placeholder="1747,10"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+
+          <div class="fin-field fin-calc-field">
+            <label for="fin-calc-fee">{t.quickCalcFeeLabel}</label>
+            <div class="fin-input-wrap">
+              <span class="fin-input-prefix" aria-hidden="true">
+                USD
+              </span>
+              <input
+                id="fin-calc-fee"
+                class="fin-input fin-num"
+                type="text"
+                inputmode="decimal"
+                placeholder="0"
+                autocomplete="off"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div id="fin-calc-result" class="fin-calc-result" aria-live="polite">
+          <p class="fin-calc-empty">{t.quickCalcHint}</p>
+        </div>
+      </section>
     </section>
 
     <!-- SECCIÓN 2: ENTIDADES -->

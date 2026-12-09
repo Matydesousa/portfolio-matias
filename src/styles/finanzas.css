@@ -1079,6 +1079,30 @@
   display: none;
 }
 
+.fin-calc-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fin-calc-field {
+  min-width: 0;
+}
+
+.fin-calc-result {
+  margin-top: 14px;
+}
+
+.fin-calc-empty {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
 .fin-disclaimer {
   margin-top: 4px;
   font-size: 0.75rem;
@@ -1149,6 +1173,9 @@
   .fin-controls-top {
     grid-template-columns: minmax(0, 1fr);
   }
+  .fin-calc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .fin-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1177,6 +1204,7 @@
   .fin-card {
     padding: 16px;
   }
+  .fin-calc-grid,
   .fin-kpis {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -83,6 +83,17 @@ export const finanzasCopy = {
     confidenceEstimated: 'Estimada',
     confidenceUnverified: 'No verificada',
     verificationPrefix: 'Verif.',
+    quickCalcTitle: 'Simulador manual',
+    quickCalcLoadBest: 'Cargar mejor vuelta',
+    quickCalcUsdArsLabel: 'Dólar Oficial (ARS)',
+    quickCalcStableUsdLabel: 'Stable / USD',
+    quickCalcStableArsLabel: 'Stable / ARS',
+    quickCalcFeeLabel: 'Costo de red (opcional)',
+    quickCalcHint:
+      'Ingresá los 3 precios para calcular la vuelta con tu capital actual.',
+    quickCalcBreakevenLabel: 'Equilibrio Stable / ARS',
+    quickCalcNoFee: 'Sin costo de red',
+    quickCalcStableNetLabel: 'Stable netos',
     disclaimer:
       'Panel de análisis manual: los precios incluyen comisiones de trading; verificá límites, horarios y redes antes de operar.',
 
@@ -318,6 +329,17 @@ export const finanzasCopy = {
     confidenceEstimated: 'Estimated',
     confidenceUnverified: 'Unverified',
     verificationPrefix: 'Verif.',
+    quickCalcTitle: 'Manual simulator',
+    quickCalcLoadBest: 'Load best loop',
+    quickCalcUsdArsLabel: 'Official USD (ARS)',
+    quickCalcStableUsdLabel: 'Stable / USD',
+    quickCalcStableArsLabel: 'Stable / ARS',
+    quickCalcFeeLabel: 'Network fee (optional)',
+    quickCalcHint:
+      'Enter the 3 prices to simulate a loop with your current capital.',
+    quickCalcBreakevenLabel: 'Breakeven Stable / ARS',
+    quickCalcNoFee: 'No network fee',
+    quickCalcStableNetLabel: 'Net stablecoin',
     disclaimer:
       'Manual analysis panel: quotes include trading fees; always verify limits, hours, and networks before trading.',
 

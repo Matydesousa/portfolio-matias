@@ -16,6 +16,7 @@ import {
   formatStablecoin,
   formatUsd,
   parseArgentineNumber,
+  parseDecimalInput,
 } from '../lib/finanzas/format';
 import { getFinanzasCopy } from '../lib/finanzas/i18n';
 import { sanitizeExternalUrl } from '../lib/finanzas/platforms';
@@ -256,6 +257,23 @@ export function initializeFinanceDashboard(): void {
   const tableUsdtArsEl = document.getElementById('fin-table-usdt-ars');
   const tableUsdcUsdEl = document.getElementById('fin-table-usdc-usd');
   const tableUsdcArsEl = document.getElementById('fin-table-usdc-ars');
+
+  const calcUsdArsInput = document.getElementById(
+    'fin-calc-usd-ars',
+  ) as HTMLInputElement | null;
+  const calcStableUsdInput = document.getElementById(
+    'fin-calc-stable-usd',
+  ) as HTMLInputElement | null;
+  const calcStableArsInput = document.getElementById(
+    'fin-calc-stable-ars',
+  ) as HTMLInputElement | null;
+  const calcFeeInput = document.getElementById(
+    'fin-calc-fee',
+  ) as HTMLInputElement | null;
+  const calcLoadBestBtn = document.getElementById(
+    'fin-calc-load-best',
+  ) as HTMLButtonElement | null;
+  const calcResultEl = document.getElementById('fin-calc-result');
 
   const marketTabs = Array.from(
     document.querySelectorAll<HTMLButtonElement>('[data-market-tab]'),
@@ -1656,6 +1674,114 @@ export function initializeFinanceDashboard(): void {
 
     renderBestOpportunity();
     renderOpportunitiesTable();
+    renderQuickCalc();
+  }
+
+  function renderQuickCalc() {
+    if (calcLoadBestBtn) {
+      calcLoadBestBtn.disabled = allComputedOpportunities.length === 0;
+    }
+    if (
+      !calcResultEl ||
+      !calcUsdArsInput ||
+      !calcStableUsdInput ||
+      !calcStableArsInput ||
+      !calcFeeInput
+    ) {
+      return;
+    }
+
+    const usdArs = parseArgentineNumber(calcUsdArsInput.value);
+    const stableUsd = parseDecimalInput(calcStableUsdInput.value, {
+      singleSepAsDecimal: true,
+    });
+    const stableArs = parseArgentineNumber(calcStableArsInput.value);
+    const feeRaw = calcFeeInput.value.trim();
+    const fee =
+      feeRaw === ''
+        ? 0
+        : parseDecimalInput(feeRaw, {
+            allowZero: true,
+            singleSepAsDecimal: true,
+          });
+
+    if (
+      usdArs === null ||
+      stableUsd === null ||
+      stableArs === null ||
+      fee === null
+    ) {
+      const hint = el('p', 'fin-calc-empty', copy.quickCalcHint);
+      calcResultEl.replaceChildren(hint);
+      return;
+    }
+
+    const capitalArs = prefs.capitalArs;
+    const usdAcquired = capitalArs / usdArs;
+    const stableGross = usdAcquired / stableUsd;
+    const stableNet = Math.max(0, stableGross - fee);
+    const finalArs = stableNet * stableArs;
+    const netProfitArs = finalArs - capitalArs;
+    const profitPct = capitalArs > 0 ? (netProfitArs / capitalArs) * 100 : 0;
+    const feeArs = fee * stableArs;
+    const breakevenArs = stableNet > 0 ? capitalArs / stableNet : null;
+
+    const kpis = el('div', 'fin-kpis');
+
+    const kpiProfit = el('div', 'fin-kpi fin-kpi--hero');
+    kpiProfit.dataset.tone =
+      netProfitArs > 0 ? 'positive' : netProfitArs < 0 ? 'negative' : 'neutral';
+    kpiProfit.append(
+      el('span', 'fin-kpi-label', isEn ? 'Net profit' : 'Ganancia neta'),
+      el('strong', 'fin-kpi-value', formatSignedArs(netProfitArs)),
+      el(
+        'span',
+        'fin-kpi-sub',
+        `${isEn ? 'Return' : 'Rentabilidad'}: ${formatPct(profitPct)}`,
+      ),
+    );
+
+    const kpiFinal = el('div', 'fin-kpi');
+    kpiFinal.append(
+      el('span', 'fin-kpi-label', isEn ? 'Final capital' : 'Capital final'),
+      el('strong', 'fin-kpi-value', formatArs(finalArs)),
+      el(
+        'span',
+        'fin-kpi-sub',
+        `${isEn ? 'Initial' : 'Inicial'}: ${formatArs(capitalArs)}`,
+      ),
+    );
+
+    const kpiStable = el('div', 'fin-kpi');
+    kpiStable.append(
+      el('span', 'fin-kpi-label', copy.quickCalcStableNetLabel),
+      el(
+        'strong',
+        'fin-kpi-value',
+        formatUsd(stableNet, 2).replace('US$ ', ''),
+      ),
+      el('span', 'fin-kpi-sub', `USD: ${formatUsd(usdAcquired, 2)}`),
+    );
+
+    const kpiBreakeven = el('div', 'fin-kpi');
+    kpiBreakeven.append(
+      el('span', 'fin-kpi-label', copy.quickCalcBreakevenLabel),
+      el(
+        'strong',
+        'fin-kpi-value',
+        breakevenArs !== null ? formatArs(breakevenArs) : '—',
+      ),
+      el(
+        'span',
+        'fin-kpi-sub',
+        fee > 0
+          ? `${isEn ? 'Network fee' : 'Costo red'}: ${formatArs(feeArs)}`
+          : copy.quickCalcNoFee,
+      ),
+    );
+
+    kpis.append(kpiProfit, kpiFinal, kpiStable, kpiBreakeven);
+    calcResultEl.replaceChildren(kpis);
   }
 
   async function fetchSnapshot(forceRefresh = false) {
@@ -1862,6 +1988,47 @@ export function initializeFinanceDashboard(): void {
     selectedOpportunityId = null;
     renderBestOpportunity();
     renderOpportunitiesTable();
+  });
+
+  for (const input of [
+    calcUsdArsInput,
+    calcStableUsdInput,
+    calcStableArsInput,
+    calcFeeInput,
+  ]) {
+    input?.addEventListener('input', renderQuickCalc);
+  }
+
+  calcLoadBestBtn?.addEventListener('click', () => {
+    const opp =
+      (selectedOpportunityId
+        ? (opportunities.find((o) => o.id === selectedOpportunityId) ??
+          allComputedOpportunities.find((o) => o.id === selectedOpportunityId))
+        : undefined) ??
+      opportunities[0] ??
+      allComputedOpportunities[0];
+    if (!opp) return;
+
+    if (calcUsdArsInput) {
+      calcUsdArsInput.value = opp.bank.ask.toFixed(2).replace('.', ',');
+    }
+    if (calcStableUsdInput) {
+      calcStableUsdInput.value = opp.buyUsdt.totalAsk
+        .toFixed(4)
+        .replace('.', ',');
+    }
+    if (calcStableArsInput) {
+      calcStableArsInput.value = opp.sellUsdt.totalBid
+        .toFixed(2)
+        .replace('.', ',');
+    }
+    if (calcFeeInput) {
+      calcFeeInput.value =
+        opp.totalTransferFeeUsdt > 0
+          ? opp.totalTransferFeeUsdt.toFixed(2).replace('.', ',')
+          : '0';
+    }
+    renderQuickCalc();
   });
 
   for (const tab of marketTabs) {

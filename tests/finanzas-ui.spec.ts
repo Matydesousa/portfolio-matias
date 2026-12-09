@@ -2272,3 +2272,55 @@ test('USDC a la par de USDT en Mercado (vueltas separadas, redes propias, pesta�
     ).toBeLessThanOrEqual(width);
   }
 });
+
+test('simulador manual rápido al final de Mercado: calcula con 3 precios, sincroniza capital y carga mejor vuelta', async ({
+  page,
+}) => {
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockSnapshot(1_000_000)),
+    }),
+  );
+
+  await page.goto('/finanzas');
+
+  const calc = page.locator('#fin-quick-calc');
+  await expect(calc).toBeVisible();
+  await expect(calc).toContainText('Simulador manual');
+
+  // Ingresa precios manuales con capital $ 1.000.000
+  // 1_000_000 / 1640 = 609.7561 USD -> / 1.062 = 574.1583 USDT -> - 0.50 = 573.6583 * 1760 = 1_009_638.58 -> +$ 9.638,58 (+0,96 %)
+  await page.locator('#fin-calc-usd-ars').fill('1640');
+  await page.locator('#fin-calc-stable-usd').fill('1,062');
+  await page.locator('#fin-calc-stable-ars').fill('1760');
+  await page.locator('#fin-calc-fee').fill('0,50');
+
+  const result = page.locator('#fin-calc-result');
+  await expect(result).toContainText('+$ 9.638,58');
+  await expect(result).toContainText('Rentabilidad: +0,96 %');
+  await expect(result).toContainText('1.009.638,58');
+  await expect(result).toContainText('573,66');
+  await expect(result).toContainText('1.743,20');
+
+  // Al cambiar el capital superior a $ 2.000.000 el simulador se recalcula inmediatamente
+  await page.locator('[data-capital-preset="2000000"]').click();
+  await expect(result).toContainText('2.020.157,16');
+  await expect(result).toContainText('+$ 20.157,16');
+
+  // Botón "Cargar mejor vuelta" rellena los 3 precios + costo de red de la vuelta activa
+  await page.locator('#fin-calc-load-best').click();
+  await expect(page.locator('#fin-calc-usd-ars')).toHaveValue('1620,00');
+  await expect(page.locator('#fin-calc-stable-usd')).toHaveValue('1,0550');
+  await expect(page.locator('#fin-calc-stable-ars')).toHaveValue('1755,00');
+  await expect(page.locator('#fin-calc-fee')).toHaveValue('0,50');
+
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `overflow en ${width}px`,
+    ).toBeLessThanOrEqual(width);
+  }
+});
