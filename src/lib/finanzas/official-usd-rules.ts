@@ -403,20 +403,21 @@ export interface BuenosAiresClockParts {
   minutesOfDay: number;
 }
 
+const BA_CLOCK_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function getBuenosAiresClockParts(
   nowMs = Date.now(),
 ): BuenosAiresClockParts {
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts = formatter.formatToParts(new Date(nowMs));
+  const parts = BA_CLOCK_FORMATTER.formatToParts(new Date(nowMs));
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
 
   const year = get('year');

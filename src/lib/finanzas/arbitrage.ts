@@ -44,6 +44,14 @@ function parseMinutes(hhmm: string): number | null {
   return h * 60 + m;
 }
 
+const BA_MARKET_STATUS_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  weekday: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function evaluateBuenosAiresMarketStatus(
   is24x7: boolean,
   hours: MarketHours | null,
@@ -57,14 +65,7 @@ export function evaluateBuenosAiresMarketStatus(
   const closeStr = hours?.close ?? '17:00';
   const hoursLabel = `${openStr}–${closeStr} ART`;
 
-  const formatter = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    weekday: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts = formatter.formatToParts(new Date(nowMs));
+  const parts = BA_MARKET_STATUS_FORMATTER.formatToParts(new Date(nowMs));
   const weekdayPart = parts.find((p) => p.type === 'weekday')?.value ?? '';
   const hourPart = Number(parts.find((p) => p.type === 'hour')?.value ?? '0');
   const minutePart = Number(
@@ -109,6 +110,7 @@ export interface CryptoTransferContext {
   sellTotalBid?: number;
   capitalArs?: number;
   preferredNetwork?: string;
+  normalizedFeesMap?: Map<string, Map<string, UsdtNetworkFee>>;
 }
 
 export interface CryptoTransferResolution {
@@ -171,14 +173,39 @@ function isDestNetworkVerified(entry: UsdtNetworkFee): boolean {
   );
 }
 
-function pickNewerUpdatedAt(
-  a?: string | null,
-  b?: string | null,
+function resolveNewerFeeTimestamp(
+  fromData: UsdtNetworkFee,
+  toData: UsdtNetworkFee,
 ): string | null {
-  if (!a && !b) return null;
-  if (!a) return b ?? null;
-  if (!b) return a;
-  return Date.parse(b) > Date.parse(a) ? b : a;
+  if (!fromData.updatedAt && !toData.updatedAt) {
+    const maxSec = Math.max(fromData.time ?? 0, toData.time ?? 0);
+    return maxSec > 0 ? new Date(maxSec * 1000).toISOString() : null;
+  }
+  const fromMs = fromData.updatedAt
+    ? Date.parse(fromData.updatedAt)
+    : (fromData.time ?? 0) * 1000;
+  const toMs = toData.updatedAt
+    ? Date.parse(toData.updatedAt)
+    : (toData.time ?? 0) * 1000;
+  if (toMs > fromMs) {
+    return toData.updatedAt ?? (toMs > 0 ? new Date(toMs).toISOString() : null);
+  }
+  return (
+    fromData.updatedAt ?? (fromMs > 0 ? new Date(fromMs).toISOString() : null)
+  );
+}
+
+function hasCommonEnabledNetwork(
+  fromNetworks: Map<string, UsdtNetworkFee>,
+  toNetworks: Map<string, UsdtNetworkFee>,
+): boolean {
+  if (fromNetworks.size === 0 || toNetworks.size === 0) return false;
+  for (const [networkId, fromData] of fromNetworks.entries()) {
+    if (fromData.withdrawEnabled === false) continue;
+    const toData = toNetworks.get(networkId);
+    if (toData && toData.depositEnabled !== false) return true;
+  }
+  return false;
 }
 
 export function resolveCryptoTransfer(
@@ -222,8 +249,12 @@ export function resolveCryptoTransfer(
     };
   }
 
-  const fromNetworks = normalizeExchangeNetworkMap(usdtFees[fromKey]);
-  const toNetworks = normalizeExchangeNetworkMap(usdtFees[toKey]);
+  const fromNetworks =
+    context.normalizedFeesMap?.get(fromKey) ??
+    normalizeExchangeNetworkMap(usdtFees[fromKey]);
+  const toNetworks =
+    context.normalizedFeesMap?.get(toKey) ??
+    normalizeExchangeNetworkMap(usdtFees[toKey]);
 
   if (fromNetworks.size === 0 || toNetworks.size === 0) {
     return {
@@ -297,17 +328,7 @@ export function resolveCryptoTransfer(
     const feeArs = totalFeeUsdt * sellBid;
     const feeCapitalPct = capitalArs > 0 ? (feeArs / capitalArs) * 100 : 0;
 
-    const originIso =
-      fromData.updatedAt ??
-      ((fromData.time ?? 0) > 0
-        ? new Date(fromData.time * 1000).toISOString()
-        : null);
-    const destIso =
-      toData.updatedAt ??
-      ((toData.time ?? 0) > 0
-        ? new Date(toData.time * 1000).toISOString()
-        : null);
-    const updatedAt = pickNewerUpdatedAt(originIso, destIso);
+    const updatedAt = resolveNewerFeeTimestamp(fromData, toData);
 
     const verificationStatus: NetworkTransferOption['verificationStatus'] =
       !verified
@@ -571,6 +592,8 @@ export function evaluateSingleArbitrageRoute(params: {
   usdtFees: UsdtFeesMap;
   capitalArs: number;
   enabledPlans?: string[];
+  enabledPlansSet?: Set<string>;
+  normalizedFeesMap?: Map<string, Map<string, UsdtNetworkFee>>;
   preferredNetwork?: string;
 }): ArbitrageOpportunity {
   const {
@@ -580,13 +603,14 @@ export function evaluateSingleArbitrageRoute(params: {
     sellUsdt: sell,
     usdtFees,
     preferredNetwork,
+    normalizedFeesMap,
   } = params;
   const capitalArs = Number.isFinite(params.capitalArs)
     ? Math.max(1000, params.capitalArs)
     : 1_000_000;
-  const enabledPlansSet = new Set(
-    (params.enabledPlans ?? []).map((p) => p.toLowerCase()),
-  );
+  const enabledPlansSet =
+    params.enabledPlansSet ??
+    new Set((params.enabledPlans ?? []).map((p) => p.toLowerCase()));
 
   const usdCompat = resolveUsdTransferCompatibility(buy);
   const isBuyP2p = buy.usdDepositMethod === 'p2p';
@@ -602,6 +626,7 @@ export function evaluateSingleArbitrageRoute(params: {
     sellTotalBid: sell.totalBid,
     capitalArs,
     preferredNetwork,
+    normalizedFeesMap,
   });
 
   const selectedOpt = transfer.selectedOption;
@@ -755,12 +780,26 @@ export function computeArbitrageOpportunities(params: {
   const includeIncompatible = options.includeIncompatible ?? false;
   const maxResults = options.maxResults ?? 80;
 
-  const banks = officialUsd.filter(
-    (b) =>
-      b.ask > 0 &&
-      Number.isFinite(b.ask) &&
-      (!bankFilter || bankFilter.has(b.slug)),
+  const enabledPlansSet = new Set(
+    (options.enabledPlans ?? []).map((p) => p.toLowerCase()),
   );
+
+  const banks = officialUsd.filter((b) => {
+    if (b.ask <= 0 || !Number.isFinite(b.ask)) return false;
+    if (bankFilter && !bankFilter.has(b.slug)) return false;
+    if (onlyOperableNow && (b.isStale || b.marketStatus !== 'open')) {
+      return false;
+    }
+    if (
+      (onlyOperableNow || !includeIncompatible) &&
+      b.quoteTier === 'subscription' &&
+      b.requiredPlanId &&
+      !enabledPlansSet.has(b.requiredPlanId.toLowerCase())
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   // Garantiza 1 vuelta única por (banco, compra, venta, moneda):
   // cambiar de moneda sí genera una vuelta aparte; cambiar de red usa `availableNetworks`.
@@ -772,40 +811,77 @@ export function computeArbitrageOpportunities(params: {
     rawSellers: CryptoQuote[],
     feesMap: UsdtFeesMap,
   ) => {
-    const buyers = rawBuyers.filter(
-      (q) =>
-        q.hasLiquidity &&
-        q.totalAsk > 0 &&
-        Number.isFinite(q.totalAsk) &&
-        (!exchangeFilter || exchangeFilter.has(q.slug)),
-    );
-    const sellers = rawSellers.filter(
-      (q) =>
-        q.hasLiquidity &&
-        q.totalBid > 0 &&
-        Number.isFinite(q.totalBid) &&
-        (!exchangeFilter || exchangeFilter.has(q.slug)),
-    );
+    const buyers = rawBuyers.filter((q) => {
+      if (!q.hasLiquidity || q.totalAsk <= 0 || !Number.isFinite(q.totalAsk)) {
+        return false;
+      }
+      if (exchangeFilter && !exchangeFilter.has(q.slug)) return false;
+      if (onlyOperableNow && q.isStale) return false;
+      if (
+        !includeIncompatible &&
+        resolveUsdTransferCompatibility(q) === 'incompatible'
+      ) {
+        return false;
+      }
+      if (!includeP2p && q.usdDepositMethod === 'p2p') return false;
+      return true;
+    });
 
-    for (const bank of banks) {
-      for (const buy of buyers) {
-        const usdCompat = resolveUsdTransferCompatibility(buy);
-        if (!includeIncompatible && usdCompat === 'incompatible') continue;
+    const sellers = rawSellers.filter((q) => {
+      if (!q.hasLiquidity || q.totalBid <= 0 || !Number.isFinite(q.totalBid)) {
+        return false;
+      }
+      if (exchangeFilter && !exchangeFilter.has(q.slug)) return false;
+      if (onlyOperableNow && q.isStale) return false;
+      if (!includeIncompatible && q.arsWithdrawMethod === 'international') {
+        return false;
+      }
+      if (!includeP2p && q.arsWithdrawMethod === 'p2p') return false;
+      return true;
+    });
 
-        const isBuyP2p = buy.usdDepositMethod === 'p2p';
+    if (banks.length === 0 || buyers.length === 0 || sellers.length === 0) {
+      return;
+    }
 
-        for (const sell of sellers) {
-          const isSellP2p = sell.arsWithdrawMethod === 'p2p';
-          const isP2pRoute = isBuyP2p || isSellP2p;
-          if (!includeP2p && isP2pRoute) continue;
+    const normalizedFeesMap = new Map<string, Map<string, UsdtNetworkFee>>();
+    const ensureNorm = (slugLower: string) => {
+      let cached = normalizedFeesMap.get(slugLower);
+      if (!cached) {
+        cached = normalizeExchangeNetworkMap(feesMap[slugLower]);
+        normalizedFeesMap.set(slugLower, cached);
+      }
+      return cached;
+    };
 
+    for (const buy of buyers) {
+      const buyKey = buy.slug.toLowerCase();
+      const buyMeta = getExchangeMeta(buyKey);
+      const fromNetworks = ensureNorm(buyKey);
+      const isBuyP2p = buy.usdDepositMethod === 'p2p';
+
+      for (const sell of sellers) {
+        const isP2pRoute = isBuyP2p || sell.arsWithdrawMethod === 'p2p';
+        if (!includeP2p && isP2pRoute) continue;
+
+        const sellKey = sell.slug.toLowerCase();
+        const toNetworks = ensureNorm(sellKey);
+        if (!includeIncompatible && buyKey !== sellKey) {
+          const sellMeta = getExchangeMeta(sellKey);
+          const sameGroup = Boolean(
+            buyMeta.internalGroup &&
+            sellMeta.internalGroup &&
+            buyMeta.internalGroup === sellMeta.internalGroup,
+          );
           if (
-            !includeIncompatible &&
-            sell.arsWithdrawMethod === 'international'
+            !sameGroup &&
+            !hasCommonEnabledNetwork(fromNetworks, toNetworks)
           ) {
             continue;
           }
+        }
 
+        for (const bank of banks) {
           const route = evaluateSingleArbitrageRoute({
             stablecoin: coin,
             bank,
@@ -814,6 +890,8 @@ export function computeArbitrageOpportunities(params: {
             usdtFees: feesMap,
             capitalArs,
             enabledPlans: options.enabledPlans,
+            enabledPlansSet,
+            normalizedFeesMap,
           });
 
           if (
@@ -835,7 +913,7 @@ export function computeArbitrageOpportunities(params: {
             continue;
           }
 
-          const routeKey = `${bank.slug.toLowerCase()}__${buy.slug.toLowerCase()}__${sell.slug.toLowerCase()}__${coin}`;
+          const routeKey = `${bank.slug.toLowerCase()}__${buyKey}__${sellKey}__${coin}`;
           const existing = uniqueRoutes.get(routeKey);
           if (
             !existing ||

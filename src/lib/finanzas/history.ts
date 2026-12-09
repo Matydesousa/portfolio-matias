@@ -21,13 +21,21 @@ const MAX_INTRADAY_SAMPLES = 128;
 const MAX_DAILY_DAYS = 30;
 const MIN_SAMPLE_GAP_MS = 55_000;
 
+const BA_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+const BA_HOUR_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Argentina/Buenos_Aires',
+  hour: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function toBuenosAiresDateKey(epochMs: number): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date(epochMs));
+  const parts = BA_DATE_FORMATTER.formatToParts(new Date(epochMs));
   const year = parts.find((p) => p.type === 'year')?.value ?? '1970';
   const month = parts.find((p) => p.type === 'month')?.value ?? '01';
   const day = parts.find((p) => p.type === 'day')?.value ?? '01';
@@ -35,11 +43,7 @@ export function toBuenosAiresDateKey(epochMs: number): string {
 }
 
 export function getBuenosAiresHour(epochMs: number): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Argentina/Buenos_Aires',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(epochMs));
+  const parts = BA_HOUR_FORMATTER.formatToParts(new Date(epochMs));
   const hourStr = parts.find((p) => p.type === 'hour')?.value ?? '0';
   return Number(hourStr) % 24;
 }

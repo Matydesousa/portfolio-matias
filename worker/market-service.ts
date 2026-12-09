@@ -2,7 +2,6 @@ import {
   AGING_THRESHOLD_SECONDS,
   STALE_THRESHOLD_SECONDS,
   bucketVolumeUsdt,
-  computeArbitrageOpportunities,
 } from '../src/lib/finanzas/arbitrage';
 import {
   mergeUsdtFeesSources,
@@ -573,23 +572,6 @@ export async function getMarketSnapshot(options: {
   const usdcUsd = usdcUsdResult.data ?? [];
   const usdcArs = usdcArsResult.data ?? [];
 
-  const opportunities = computeArbitrageOpportunities({
-    officialUsd,
-    usdtUsd,
-    usdtArs,
-    usdtFees,
-    usdcUsd,
-    usdcArs,
-    usdcFees,
-    options: {
-      capitalArs,
-      onlyOperableNow: true,
-      includeP2p: true,
-      includeIncompatible: false,
-      maxResults: 80,
-    },
-  });
-
   const allCached =
     comparaResult.health.status === 'cached' &&
     usdtUsdResult.health.status === 'cached' &&
@@ -619,6 +601,6 @@ export async function getMarketSnapshot(options: {
     usdcArs,
     usdtFees,
     usdcFees,
-    opportunities,
+    opportunities: [],
   };
 }
