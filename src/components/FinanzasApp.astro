@@ -461,6 +461,25 @@ const t = getFinanzasCopy(locale);
             </div>
 
             <div class="fin-field fin-calc-field">
+              <label for="fin-calc-sell-fee-pct">
+                {t.quickCalcSellFeeLabel}
+              </label>
+              <div class="fin-input-wrap">
+                <span class="fin-input-prefix" aria-hidden="true">
+                  %
+                </span>
+                <input
+                  id="fin-calc-sell-fee-pct"
+                  class="fin-input fin-num"
+                  type="text"
+                  inputmode="decimal"
+                  placeholder="0"
+                  autocomplete="off"
+                />
+              </div>
+            </div>
+
+            <div class="fin-field fin-calc-field">
               <label for="fin-calc-fee">{t.quickCalcFeeLabel}</label>
               <div class="fin-input-wrap">
                 <span class="fin-input-prefix" aria-hidden="true">

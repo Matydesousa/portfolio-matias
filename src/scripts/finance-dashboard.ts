@@ -273,6 +273,9 @@ export function initializeFinanceDashboard(): void {
   const calcStableArsInput = document.getElementById(
     'fin-calc-stable-ars',
   ) as HTMLInputElement | null;
+  const calcSellFeePctInput = document.getElementById(
+    'fin-calc-sell-fee-pct',
+  ) as HTMLInputElement | null;
   const calcFeeInput = document.getElementById(
     'fin-calc-fee',
   ) as HTMLInputElement | null;
@@ -840,14 +843,19 @@ export function initializeFinanceDashboard(): void {
         createBadge(isEn ? 'Stale' : 'Desactualizada', 'warning'),
       );
     }
+    const buyFeePct =
+      opp.buyUsdt.ask > 0 && opp.buyUsdt.totalAsk > opp.buyUsdt.ask
+        ? ((opp.buyUsdt.totalAsk - opp.buyUsdt.ask) / opp.buyUsdt.ask) * 100
+        : 0;
+    const step2Detail = `US$ ${opp.buyUsdt.totalAsk.toFixed(4)} / ${coin}${
+      buyFeePct >= 0.01
+        ? ` · ${copy.stepIncludedFeePrefix} ${formatPct(buyFeePct, false)} ${copy.stepIncludedFeeSuffix}`
+        : ''
+    }`;
     step2.append(
       el('span', 'fin-step-eyebrow', `2 · USD → ${coin}`),
       step2Title,
-      el(
-        'span',
-        'fin-step-detail',
-        `US$ ${opp.buyUsdt.totalAsk.toFixed(4)} / ${coin}`,
-      ),
+      el('span', 'fin-step-detail', step2Detail),
       el(
         'span',
         'fin-step-output',
@@ -867,14 +875,19 @@ export function initializeFinanceDashboard(): void {
     if (opp.sellUsdt.arsWithdrawMethod === 'p2p') {
       step3Title.appendChild(createBadge('P2P', 'warning'));
     }
+    const sellFeePct =
+      opp.sellUsdt.bid > 0 && opp.sellUsdt.bid > opp.sellUsdt.totalBid
+        ? ((opp.sellUsdt.bid - opp.sellUsdt.totalBid) / opp.sellUsdt.bid) * 100
+        : 0;
+    const step3Detail = `${formatArs(opp.sellUsdt.totalBid)} / ${coin}${
+      sellFeePct >= 0.01
+        ? ` · ${copy.stepIncludedFeePrefix} ${formatPct(sellFeePct, false)} ${copy.stepIncludedFeeSuffix}`
+        : ''
+    }`;
     step3.append(
       el('span', 'fin-step-eyebrow', `3 · ${coin} → ARS`),
       step3Title,
-      el(
-        'span',
-        'fin-step-detail',
-        `${formatArs(opp.sellUsdt.totalBid)} / ${coin}`,
-      ),
+      el('span', 'fin-step-detail', step3Detail),
       el('span', 'fin-step-output', formatArs(opp.finalArs)),
     );
 
@@ -1697,6 +1710,14 @@ export function initializeFinanceDashboard(): void {
       singleSepAsDecimal: true,
     });
     const stableArs = parseArgentineNumber(calcStableArsInput.value);
+    const sellFeeRaw = calcSellFeePctInput?.value.trim() ?? '';
+    const sellFeePct =
+      sellFeeRaw === ''
+        ? 0
+        : parseDecimalInput(sellFeeRaw, {
+            allowZero: true,
+            singleSepAsDecimal: true,
+          });
     const feeRaw = calcFeeInput.value.trim();
     const fee =
       feeRaw === ''
@@ -1711,6 +1732,8 @@ export function initializeFinanceDashboard(): void {
       usdArs === null ||
       stableUsd === null ||
       stableArs === null ||
+      sellFeePct === null ||
+      sellFeePct >= 100 ||
       fee === null
     ) {
       const hint = el('p', 'fin-calc-empty', copy.quickCalcHint);
@@ -1720,7 +1743,12 @@ export function initializeFinanceDashboard(): void {
         else if (usdArs === null) calcUsdArsInput.focus();
         else if (stableUsd === null) calcStableUsdInput.focus();
         else if (stableArs === null) calcStableArsInput.focus();
-        else calcFeeInput.focus();
+        else if (
+          (sellFeePct === null || sellFeePct >= 100) &&
+          calcSellFeePctInput
+        ) {
+          calcSellFeePctInput.focus();
+        } else calcFeeInput.focus();
       }
       return;
     }
@@ -1728,11 +1756,27 @@ export function initializeFinanceDashboard(): void {
     const usdAcquired = capitalArs / usdArs;
     const stableGross = usdAcquired / stableUsd;
     const stableNet = Math.max(0, stableGross - fee);
-    const finalArs = stableNet * stableArs;
+    const grossFinalArs = stableNet * stableArs;
+    const sellFeeArs = grossFinalArs * (sellFeePct / 100);
+    const finalArs = grossFinalArs - sellFeeArs;
     const netProfitArs = finalArs - capitalArs;
     const profitPct = capitalArs > 0 ? (netProfitArs / capitalArs) * 100 : 0;
     const feeArs = fee * stableArs;
-    const breakevenArs = stableNet > 0 ? capitalArs / stableNet : null;
+    const effectiveSellFactor = 1 - sellFeePct / 100;
+    const breakevenArs =
+      stableNet > 0 && effectiveSellFactor > 0
+        ? capitalArs / (stableNet * effectiveSellFactor)
+        : null;
+
+    const costParts: string[] = [];
+    if (fee > 0) {
+      costParts.push(`${isEn ? 'Net' : 'Red'}: ${formatArs(feeArs)}`);
+    }
+    if (sellFeePct > 0) {
+      costParts.push(
+        `${isEn ? 'Sell fee' : 'Com. venta'}: ${formatArs(sellFeeArs)}`,
+      );
+    }
 
     const kpis = el('div', 'fin-kpis');
 
@@ -1782,9 +1826,9 @@ export function initializeFinanceDashboard(): void {
       el(
         'span',
         'fin-kpi-sub',
-        fee > 0
-          ? `${isEn ? 'Network fee' : 'Costo red'}: ${formatArs(feeArs)}`
-          : copy.quickCalcNoFee,
+        costParts.length > 0
+          ? costParts.join(' · ')
+          : copy.quickCalcNoExtraCosts,
       ),
     );
 
@@ -2003,6 +2047,7 @@ export function initializeFinanceDashboard(): void {
     calcUsdArsInput,
     calcStableUsdInput,
     calcStableArsInput,
+    calcSellFeePctInput,
     calcFeeInput,
   ]) {
     input?.addEventListener('input', () => renderQuickCalc(false));

@@ -89,12 +89,15 @@ export const finanzasCopy = {
     quickCalcUsdArsLabel: 'Dólar Oficial (ARS)',
     quickCalcStableUsdLabel: 'Stable / USD',
     quickCalcStableArsLabel: 'Stable / ARS',
+    quickCalcSellFeeLabel: 'Comisión venta (%)',
     quickCalcFeeLabel: 'Costo de red (opcional)',
     quickCalcHint:
       'Ingresá el capital y los 3 precios, y tocá "Simular vuelta".',
     quickCalcBreakevenLabel: 'Equilibrio Stable / ARS',
-    quickCalcNoFee: 'Sin costo de red',
+    quickCalcNoExtraCosts: 'Sin comisiones extra',
     quickCalcStableNetLabel: 'Stable netos',
+    stepIncludedFeePrefix: 'incl.',
+    stepIncludedFeeSuffix: 'com.',
     disclaimer:
       'Panel de análisis manual: los precios incluyen comisiones de trading; verificá límites, horarios y redes antes de operar.',
 
@@ -336,12 +339,15 @@ export const finanzasCopy = {
     quickCalcUsdArsLabel: 'Official USD (ARS)',
     quickCalcStableUsdLabel: 'Stable / USD',
     quickCalcStableArsLabel: 'Stable / ARS',
+    quickCalcSellFeeLabel: 'Sell fee (%)',
     quickCalcFeeLabel: 'Network fee (optional)',
     quickCalcHint:
       'Enter capital and the 3 prices, then click "Simulate loop".',
     quickCalcBreakevenLabel: 'Breakeven Stable / ARS',
-    quickCalcNoFee: 'No network fee',
+    quickCalcNoExtraCosts: 'No extra fees',
     quickCalcStableNetLabel: 'Net stablecoin',
+    stepIncludedFeePrefix: 'incl.',
+    stepIncludedFeeSuffix: 'fee',
     disclaimer:
       'Manual analysis panel: quotes include trading fees; always verify limits, hours, and networks before trading.',
 

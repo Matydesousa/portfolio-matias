@@ -1224,7 +1224,7 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
         name: 'SatoshiTango',
         ask: 1760,
         totalAsk: 1760,
-        bid: 1740,
+        bid: 1748.74,
         totalBid: 1740,
         time: 1796556600,
         ageSeconds: 15,
@@ -1360,6 +1360,7 @@ test('selector multi-red Fiwind → SatoshiTango: TON bonificada ($ 0), cambio d
   await expect(bestCard).toContainText('TON Network');
   await expect(bestCard).toContainText('Bonificada');
   await expect(bestCard).toContainText('Requiere MEMO');
+  await expect(bestCard).toContainText('incl. 0,50 % com.');
   await expect(bestCard).toContainText('0,00 USDT');
   await expect(bestCard).toContainText('0,00 %');
 
@@ -1674,7 +1675,7 @@ test('vueltas únicas sin duplicar por red y sin simulador manual al fondo de Me
         name: 'SatoshiTango',
         ask: 1760,
         totalAsk: 1760,
-        bid: 1740,
+        bid: 1748.74,
         totalBid: 1740,
         time: 1796569200,
         ageSeconds: 15,
@@ -1845,7 +1846,7 @@ test('cambiar de red nunca salta de entidades y el título distingue Mejor vuelt
         name: 'SatoshiTango',
         ask: 1760,
         totalAsk: 1760,
-        bid: 1740,
+        bid: 1748.74,
         totalBid: 1740,
         time: 1796569200,
         ageSeconds: 15,
@@ -2312,6 +2313,13 @@ test('simulador manual rápido al final de Mercado: capital independiente y bot�
   await page.locator('[data-capital-preset="500000"]').click();
   await expect(page.locator('#fin-calc-capital')).toHaveValue('3.000.000');
   await expect(result).toContainText('3.030.675,74');
+
+  // Agregar comisión de venta 0,50 % (ej. SatoshiTango): descuenta $ 15.153,38 y actualiza ganancia neta + equilibrio
+  await page.locator('#fin-calc-sell-fee-pct').fill('0,5');
+  await expect(result).toContainText('+$ 15.522,36');
+  await expect(result).toContainText('Rentabilidad: +0,52 %');
+  await expect(result).toContainText('3.015.522,36');
+  await expect(result).toContainText('Com. venta: $ 15.153,38');
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
