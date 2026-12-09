@@ -2273,7 +2273,7 @@ test('USDC a la par de USDT en Mercado (vueltas separadas, redes propias, pesta�
   }
 });
 
-test('simulador manual rápido al final de Mercado: calcula con 3 precios, sincroniza capital y carga mejor vuelta', async ({
+test('simulador manual rápido al final de Mercado: capital independiente y botón Simular vuelta', async ({
   page,
 }) => {
   await page.route('**/api/finanzas/snapshot*', (route) =>
@@ -2289,32 +2289,29 @@ test('simulador manual rápido al final de Mercado: calcula con 3 precios, sincr
   const calc = page.locator('#fin-quick-calc');
   await expect(calc).toBeVisible();
   await expect(calc).toContainText('Simulador manual');
+  await expect(page.locator('#fin-calc-run')).toHaveText('Simular vuelta');
+  await expect(page.locator('#fin-calc-load-best')).toHaveCount(0);
 
-  // Ingresa precios manuales con capital $ 1.000.000
-  // 1_000_000 / 1640 = 609.7561 USD -> / 1.062 = 574.1583 USDT -> - 0.50 = 573.6583 * 1760 = 1_009_638.58 -> +$ 9.638,58 (+0,96 %)
+  // Ingresa un capital propio ($ 3.000.000) independiente del capital general ($ 1.000.000) y los 3 precios
+  // 3_000_000 / 1640 = 1829.2683 USD -> / 1.062 = 1722.4749 USDT -> - 0.50 = 1721.9749 * 1760 = 3_030_675.74 -> +$ 30.675,74 (+1,02 %)
+  await page.locator('#fin-calc-capital').fill('3.000.000');
   await page.locator('#fin-calc-usd-ars').fill('1640');
   await page.locator('#fin-calc-stable-usd').fill('1,062');
   await page.locator('#fin-calc-stable-ars').fill('1760');
   await page.locator('#fin-calc-fee').fill('0,50');
+  await page.locator('#fin-calc-run').click();
 
   const result = page.locator('#fin-calc-result');
-  await expect(result).toContainText('+$ 9.638,58');
-  await expect(result).toContainText('Rentabilidad: +0,96 %');
-  await expect(result).toContainText('1.009.638,58');
-  await expect(result).toContainText('573,66');
-  await expect(result).toContainText('1.743,20');
+  await expect(result).toContainText('+$ 30.675,74');
+  await expect(result).toContainText('Rentabilidad: +1,02 %');
+  await expect(result).toContainText('3.030.675,74');
+  await expect(result).toContainText('Inicial: $ 3.000.000,00');
+  await expect(result).toContainText('1.721,97');
 
-  // Al cambiar el capital superior a $ 2.000.000 el simulador se recalcula inmediatamente
-  await page.locator('[data-capital-preset="2000000"]').click();
-  await expect(result).toContainText('2.020.157,16');
-  await expect(result).toContainText('+$ 20.157,16');
-
-  // Botón "Cargar mejor vuelta" rellena los 3 precios + costo de red de la vuelta activa
-  await page.locator('#fin-calc-load-best').click();
-  await expect(page.locator('#fin-calc-usd-ars')).toHaveValue('1620,00');
-  await expect(page.locator('#fin-calc-stable-usd')).toHaveValue('1,0550');
-  await expect(page.locator('#fin-calc-stable-ars')).toHaveValue('1755,00');
-  await expect(page.locator('#fin-calc-fee')).toHaveValue('0,50');
+  // Cambiar el capital de Mercado arriba a $ 500.000 NO modifica el capital ni el resultado del simulador
+  await page.locator('[data-capital-preset="500000"]').click();
+  await expect(page.locator('#fin-calc-capital')).toHaveValue('3.000.000');
+  await expect(result).toContainText('3.030.675,74');
 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });

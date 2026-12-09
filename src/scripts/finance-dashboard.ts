@@ -258,6 +258,12 @@ export function initializeFinanceDashboard(): void {
   const tableUsdcUsdEl = document.getElementById('fin-table-usdc-usd');
   const tableUsdcArsEl = document.getElementById('fin-table-usdc-ars');
 
+  const calcForm = document.getElementById(
+    'fin-quick-calc-form',
+  ) as HTMLFormElement | null;
+  const calcCapitalInput = document.getElementById(
+    'fin-calc-capital',
+  ) as HTMLInputElement | null;
   const calcUsdArsInput = document.getElementById(
     'fin-calc-usd-ars',
   ) as HTMLInputElement | null;
@@ -270,9 +276,6 @@ export function initializeFinanceDashboard(): void {
   const calcFeeInput = document.getElementById(
     'fin-calc-fee',
   ) as HTMLInputElement | null;
-  const calcLoadBestBtn = document.getElementById(
-    'fin-calc-load-best',
-  ) as HTMLButtonElement | null;
   const calcResultEl = document.getElementById('fin-calc-result');
 
   const marketTabs = Array.from(
@@ -1674,15 +1677,12 @@ export function initializeFinanceDashboard(): void {
 
     renderBestOpportunity();
     renderOpportunitiesTable();
-    renderQuickCalc();
   }
 
-  function renderQuickCalc() {
-    if (calcLoadBestBtn) {
-      calcLoadBestBtn.disabled = allComputedOpportunities.length === 0;
-    }
+  function renderQuickCalc(focusInvalid = false) {
     if (
       !calcResultEl ||
+      !calcCapitalInput ||
       !calcUsdArsInput ||
       !calcStableUsdInput ||
       !calcStableArsInput ||
@@ -1691,6 +1691,7 @@ export function initializeFinanceDashboard(): void {
       return;
     }
 
+    const capitalArs = parseArgentineNumber(calcCapitalInput.value);
     const usdArs = parseArgentineNumber(calcUsdArsInput.value);
     const stableUsd = parseDecimalInput(calcStableUsdInput.value, {
       singleSepAsDecimal: true,
@@ -1706,6 +1707,7 @@ export function initializeFinanceDashboard(): void {
           });
 
     if (
+      capitalArs === null ||
       usdArs === null ||
       stableUsd === null ||
       stableArs === null ||
@@ -1713,10 +1715,16 @@ export function initializeFinanceDashboard(): void {
     ) {
       const hint = el('p', 'fin-calc-empty', copy.quickCalcHint);
       calcResultEl.replaceChildren(hint);
+      if (focusInvalid) {
+        if (capitalArs === null) calcCapitalInput.focus();
+        else if (usdArs === null) calcUsdArsInput.focus();
+        else if (stableUsd === null) calcStableUsdInput.focus();
+        else if (stableArs === null) calcStableArsInput.focus();
+        else calcFeeInput.focus();
+      }
       return;
     }
 
-    const capitalArs = prefs.capitalArs;
     const usdAcquired = capitalArs / usdArs;
     const stableGross = usdAcquired / stableUsd;
     const stableNet = Math.max(0, stableGross - fee);
@@ -1991,44 +1999,18 @@ export function initializeFinanceDashboard(): void {
   });
 
   for (const input of [
+    calcCapitalInput,
     calcUsdArsInput,
     calcStableUsdInput,
     calcStableArsInput,
     calcFeeInput,
   ]) {
-    input?.addEventListener('input', renderQuickCalc);
+    input?.addEventListener('input', () => renderQuickCalc(false));
   }
 
-  calcLoadBestBtn?.addEventListener('click', () => {
-    const opp =
-      (selectedOpportunityId
-        ? (opportunities.find((o) => o.id === selectedOpportunityId) ??
-          allComputedOpportunities.find((o) => o.id === selectedOpportunityId))
-        : undefined) ??
-      opportunities[0] ??
-      allComputedOpportunities[0];
-    if (!opp) return;
-
-    if (calcUsdArsInput) {
-      calcUsdArsInput.value = opp.bank.ask.toFixed(2).replace('.', ',');
-    }
-    if (calcStableUsdInput) {
-      calcStableUsdInput.value = opp.buyUsdt.totalAsk
-        .toFixed(4)
-        .replace('.', ',');
-    }
-    if (calcStableArsInput) {
-      calcStableArsInput.value = opp.sellUsdt.totalBid
-        .toFixed(2)
-        .replace('.', ',');
-    }
-    if (calcFeeInput) {
-      calcFeeInput.value =
-        opp.totalTransferFeeUsdt > 0
-          ? opp.totalTransferFeeUsdt.toFixed(2).replace('.', ',')
-          : '0';
-    }
-    renderQuickCalc();
+  calcForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    renderQuickCalc(true);
   });
 
   for (const tab of marketTabs) {
