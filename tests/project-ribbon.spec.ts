@@ -308,7 +308,7 @@ test('pausar reemplaza la cinta por enlaces planos y reactivar recupera el óval
   await ribbon.scrollIntoViewIfNeeded();
   await expect(ribbon.locator('.ribbon-surface')).toBeHidden();
   await expect(ribbon.locator('.ribbon-card-top').first()).toBeHidden();
-  await expect(ribbon.getByRole('link')).toHaveCount(5);
+  await expect(ribbon.getByRole('link')).toHaveCount(6);
   const flat = await ribbon.evaluate((el) => {
     const viewport = el.querySelector('.ribbon-viewport')!;
     const card = el.querySelector('.ribbon-card')!;
@@ -329,7 +329,7 @@ test('pausar reemplaza la cinta por enlaces planos y reactivar recupera el óval
   expect(flat).toEqual({
     perspective: 'none',
     track: 'none',
-    slots: Array(5).fill('none'),
+    slots: Array(6).fill('none'),
     background: 'none',
     shadow: 'none',
     help: null,
@@ -376,7 +376,7 @@ test('movimiento reducido usa enlaces planos y conserva el foco al cambiar de mo
   await expect(link).toBeFocused();
   await expect(link).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/en\/projects\/gestion-hotel\/$/);
+  await expect(page).toHaveURL(/\/en\/projects\/torneohub\/$/);
 });
 
 test('cinta compartida en todas las vistas y sin navegación inferior antigua', async ({
@@ -396,7 +396,7 @@ test('cinta compartida en todas las vistas y sin navegación inferior antigua', 
       await page.goto(path);
       const ribbon = page.locator('.project-ribbon');
       await expect(ribbon).toHaveCount(1);
-      await expect(ribbon.getByRole('link')).toHaveCount(5);
+      await expect(ribbon.getByRole('link')).toHaveCount(6);
       await expect(page.locator('.case-next')).toHaveCount(0);
       const links = await ribbon
         .locator('.ribbon-card')
@@ -496,7 +496,7 @@ test('cursor global sutil, giro sin freno al hover y color sin perder enlaces', 
   expect(wireframe.edge).toMatch(/^rgba?\(255, 255, 255/);
   await page.keyboard.press('Space');
   await expect(ribbon).toHaveAttribute('data-tone', '0');
-  await expect(ribbon.getByRole('link')).toHaveCount(5);
+  await expect(ribbon.getByRole('link')).toHaveCount(6);
 });
 
 test('inclinación vertical limitada, retorno suave y teclado sin voltear la cinta', async ({
@@ -595,11 +595,12 @@ for (const locale of ['es', 'en'] as const) {
       await ribbon.scrollIntoViewIfNeeded();
       const viewport = ribbon.locator('.ribbon-viewport');
       const links = ribbon.locator('.ribbon-group:not([aria-hidden]) a');
-      await expect(links).toHaveCount(5);
-      await expect(ribbon.getByRole('link')).toHaveCount(5);
+      await expect(links).toHaveCount(6);
+      await expect(ribbon.getByRole('link')).toHaveCount(6);
       await expect(ribbon.getByRole('button')).toHaveCount(0);
       await expect(ribbon.locator('.ribbon-heading')).toHaveCount(0);
-      for (let i = 0; i < 5; i++) {
+      const projects = getProjects(locale);
+      for (let i = 0; i < projects.length; i++) {
         await links.nth(i).focus();
         const b = await links.nth(i).boundingBox(),
           v = await viewport.boundingBox();
@@ -609,10 +610,11 @@ for (const locale of ['es', 'en'] as const) {
         expect(b!.y + b!.height).toBeLessThanOrEqual(v!.y + v!.height + 1);
         await expect(links.nth(i)).toHaveAttribute(
           'href',
-          `${locale === 'en' ? '/en/projects' : '/proyectos'}/${getProjects(locale)[i].slug}/`,
+          `${locale === 'en' ? '/en/projects' : '/proyectos'}/${projects[i].slug}/`,
         );
       }
-      await page.keyboard.press('ArrowRight');
+      await links.nth(projects.length - 2).focus();
+      await page.keyboard.press('Tab');
       await expect(links.last()).toBeFocused();
       await links.first().focus();
       expect(
@@ -749,9 +751,9 @@ test('óvalo 3D: geometría sin deformar tarjetas y superficie continua para aga
     ).toBeCloseTo(1, 4);
     expect(position.backface).toBe('hidden');
   }
-  expect(new Set(geometry.positions.map((p) => Math.round(p.z))).size).toBe(3);
+  expect(new Set(geometry.positions.map((p) => Math.round(p.z))).size).toBe(4);
   expect(
-    2 * geometry.radiusX * Math.tan(Math.PI / 5) - geometry.positions[0].width,
+    2 * geometry.radiusX * Math.tan(Math.PI / geometry.positions.length) - geometry.positions[0].width,
   ).toBeGreaterThan(100);
   await expect(ribbon.locator('.ribbon-segment').first()).toBeVisible();
   expect(
@@ -788,13 +790,13 @@ test('sin JavaScript: listado plano sin desbordamiento y enlaces nativos', async
   const ribbon = page.locator('.project-ribbon');
   await ribbon.scrollIntoViewIfNeeded();
   await expect(ribbon.getByRole('button')).toHaveCount(0);
-  await expect(ribbon.getByRole('link')).toHaveCount(5);
+  await expect(ribbon.getByRole('link')).toHaveCount(6);
   const viewport = ribbon.locator('.ribbon-viewport');
   expect(await viewport.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
     false,
   );
   await ribbon.getByRole('link').last().click();
-  await expect(page).toHaveURL(/\/en\/projects\/gestion-hotel\/$/);
+  await expect(page).toHaveURL(/\/en\/projects\/torneohub\/$/);
   await context.close();
 });
 

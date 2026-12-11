@@ -7,34 +7,20 @@ import type { TourStop } from '../data/walkthroughs';
 import { getUI, homePath, languagePaths, type Locale } from '../i18n/ui';
 import { getDescription, getProjects } from '../i18n/content';
 import ProjectRibbon from '../components/ProjectRibbon.astro';
-import FinanceNavAccess from '../components/FinanceNavAccess.astro';
-import { getFinanzasCopy } from '../lib/finanzas/i18n';
 interface Props {
   title?: string;
   description?: string;
   tour?: TourStop[];
   locale?: Locale;
   noindex?: boolean;
-  robotsContent?: string;
-  showRibbon?: boolean;
-  ambientScene?: boolean;
-  minimalHeader?: boolean;
-  finanzasHeader?: boolean;
 }
 const {
   title = `${profile.name} — Full Stack Developer`,
   tour,
   locale = 'es',
   noindex = false,
-  robotsContent,
-  showRibbon = true,
-  ambientScene = true,
-  minimalHeader = false,
-  finanzasHeader = false,
 } = Astro.props;
-const fc = getFinanzasCopy(locale);
-const effectiveRobots =
-  robotsContent ?? (noindex ? 'noindex, follow' : undefined);
+const effectiveRobots = noindex ? 'noindex, follow' : undefined;
 const description = Astro.props.description ?? getDescription(locale);
 const t = getUI(locale);
 const home = homePath(locale);
@@ -140,127 +126,50 @@ const socialImageAlt =
       <div class="ambient-halo"></div>
       <div class="ambient-pulse"></div>
     </div>
-    {ambientScene && (
-      <canvas class="ambient-canvas" aria-hidden="true"></canvas>
-    )}
+    <canvas class="ambient-canvas" aria-hidden="true"></canvas>
     <div class="reading-progress" aria-hidden="true"></div>
     <a class="skip-link" href="#contenido">
       {t.skip}
     </a>
     <header class="site-header container">
-      <a
-        class="brand"
-        href={home}
-        aria-label={
-          minimalHeader || finanzasHeader
-            ? t.backHome
-            : `Matías De Sousa, ${t.home}`
-        }
-      >
+      <a class="brand" href={home} aria-label={`Matías De Sousa, ${t.home}`}>
         mds<span>.</span>
       </a>
-      {finanzasHeader ? (
-        <>
-          <nav class="fin-top-nav" aria-label={fc.navAria}>
-            <button
-              type="button"
-              class="fin-nav-btn"
-              data-fin-section="mercado"
-              aria-current="page"
-            >
-              {fc.sectionMarket}
-            </button>
-            <button
-              type="button"
-              class="fin-nav-btn"
-              data-fin-section="entidades"
-            >
-              {fc.sectionEntities}
-            </button>
-            <button
-              type="button"
-              class="fin-nav-btn"
-              data-fin-section="historico"
-            >
-              {fc.sectionHistory}
-            </button>
-          </nav>
-          <div class="header-tools">
-            <div class="language-switch" role="group" aria-label={t.languages}>
-              <a
-                href={alternates.es}
-                lang="es"
-                hreflang="es"
-                aria-label="Español"
-                aria-current={locale === 'es' ? 'page' : undefined}
-              >
-                ES
-              </a>
-              <a
-                href={alternates.en}
-                lang="en"
-                hreflang="en"
-                aria-label="English"
-                aria-current={locale === 'en' ? 'page' : undefined}
-              >
-                EN
-              </a>
-            </div>
-          </div>
-        </>
-      ) : (
-        !minimalHeader && (
-          <>
-            <nav aria-label={t.navigation}>
-              <a href={`${home}#proyectos`}>{t.projects}</a>
-              <a href={`${home}#sobre-mi`}>{t.about}</a>
-              <a class="nav-contact" href={`${home}#contacto`}>
-                {t.contact}
-              </a>
-            </nav>
-            <div class="header-tools">
-              <button
-                class="motion-toggle"
-                type="button"
-                hidden
-                aria-pressed="false"
-              >
-                {t.motionPause}
-              </button>
-              <FinanceNavAccess locale={locale} />
-              <div
-                class="language-switch"
-                role="group"
-                aria-label={t.languages}
-              >
-                <a
-                  href={alternates.es}
-                  lang="es"
-                  hreflang="es"
-                  aria-label="Español"
-                  aria-current={locale === 'es' ? 'page' : undefined}
-                >
-                  ES
-                </a>
-                <a
-                  href={alternates.en}
-                  lang="en"
-                  hreflang="en"
-                  aria-label="English"
-                  aria-current={locale === 'en' ? 'page' : undefined}
-                >
-                  EN
-                </a>
-              </div>
-            </div>
-          </>
-        )
-      )}
+      <nav aria-label={t.navigation}>
+        <a href={`${home}#proyectos`}>{t.projects}</a>
+        <a href={`${home}#sobre-mi`}>{t.about}</a>
+        <a class="nav-contact" href={`${home}#contacto`}>
+          {t.contact}
+        </a>
+      </nav>
+      <div class="header-tools">
+        <button class="motion-toggle" type="button" hidden aria-pressed="false">
+          {t.motionPause}
+        </button>
+        <div class="language-switch" role="group" aria-label={t.languages}>
+          <a
+            href={alternates.es}
+            lang="es"
+            hreflang="es"
+            aria-label="Español"
+            aria-current={locale === 'es' ? 'page' : undefined}
+          >
+            ES
+          </a>
+          <a
+            href={alternates.en}
+            lang="en"
+            hreflang="en"
+            aria-label="English"
+            aria-current={locale === 'en' ? 'page' : undefined}
+          >
+            EN
+          </a>
+        </div>
+      </div>
     </header>
     <slot />
-    {showRibbon && (
-      <ProjectRibbon projects={getProjects(locale)} locale={locale} />
-    )}
+    <ProjectRibbon projects={getProjects(locale)} locale={locale} />
     <footer class="site-footer container">
       <a class="brand" href={home} aria-label={t.backHome}>
         mds<span>.</span>
@@ -274,10 +183,8 @@ const socialImageAlt =
     <script>
       import { initializeMotion } from '../scripts/motion';
       import { initializeDiscoveries } from '../scripts/discoveries';
-      import { initializeFinanceAccess } from '../scripts/finance-access';
       initializeMotion();
       initializeDiscoveries();
-      initializeFinanceAccess();
     </script>
   </body>
 </html>

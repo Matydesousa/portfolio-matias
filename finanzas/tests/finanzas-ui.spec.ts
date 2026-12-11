@@ -494,7 +494,7 @@ function createMockSnapshot(capitalArs = 1_000_000): MarketSnapshot {
   };
 }
 
-test('navbar: icono de finanzas visible sin desbordamiento en escritorio y móvil', async ({
+test('acceso privado sin desbordamiento en escritorio y móvil', async ({
   page,
 }) => {
   for (const route of ['/', '/en/']) {
@@ -510,7 +510,7 @@ test('navbar: icono de finanzas visible sin desbordamiento en escritorio y móvi
           document.documentElement.style.fontSize = '200%';
         });
       }
-      const trigger = page.locator('[data-finance-trigger]');
+      const trigger = page.locator('#finance-password');
       await expect(trigger).toBeVisible();
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -519,18 +519,10 @@ test('navbar: icono de finanzas visible sin desbordamiento en escritorio y móvi
   }
 });
 
-test('acceso privado: modal de contraseña, validaciones, bloqueo y login exitoso', async ({
+test('acceso privado: formulario de contraseña, validaciones, bloqueo y login exitoso', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-
-  await page.route('**/api/auth/session', (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({ authenticated: false, configured: true }),
-    }),
-  );
 
   let attempt = 0;
   await page.route('**/api/auth/login', async (route) => {
@@ -599,10 +591,7 @@ test('acceso privado: modal de contraseña, validaciones, bloqueo y login exitos
   );
 
   await page.goto('/');
-  await page.locator('[data-finance-trigger]').click();
-
-  const dialog = page.locator('#finance-auth-dialog');
-  await expect(dialog).toBeVisible();
+  await expect(page.locator('#finance-auth-form')).toBeVisible();
   const input = page.locator('#finance-password');
   await expect(input).toBeFocused();
 
@@ -627,13 +616,10 @@ test('acceso privado: modal de contraseña, validaciones, bloqueo y login exitos
     'Demasiados intentos',
   );
 
-  // Cerrar con Escape y reabrir mediante ?finanzas=auth
-  await page.keyboard.press('Escape');
-  await expect(dialog).toBeHidden();
-
-  await page.goto('/?finanzas=auth');
-  await expect(dialog).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
+  // Volver a entrar después de vencer la sesión, conservando la sección.
+  await page.goto('/?finanzas=auth&seccion=historico');
+  await expect(page.locator('#finance-auth-form')).toBeVisible();
+  await expect(page).toHaveURL(/\/\?seccion=historico$/);
   await expect(page.locator('#finance-auth-error')).toContainText(
     'Iniciá sesión',
   );
@@ -641,9 +627,9 @@ test('acceso privado: modal de contraseña, validaciones, bloqueo y login exitos
   // Login exitoso
   await input.fill('secreta-ok');
   await page.locator('.finance-auth-submit').click();
-  await expect(page).toHaveURL(/\/finanzas/);
+  await expect(page).toHaveURL(/\/finanzas\/\?seccion=historico$/);
   await expect(
-    page.getByRole('heading', { name: 'Finanzas de Mercado' }),
+    page.getByRole('heading', { name: 'Arbitraje Financiero' }),
   ).toBeVisible();
 });
 
@@ -680,14 +666,14 @@ test('dashboard /finanzas: mejor oportunidad, recálculo de capital, plataformas
 
   await page.goto('/finanzas');
   await expect(
-    page.getByRole('heading', { name: 'Finanzas de Mercado' }),
+    page.getByRole('heading', { name: 'Arbitraje Financiero' }),
   ).toBeVisible();
 
-  // En /finanzas la barra conserva mds., las 3 secciones y ES/EN (sin links del portfolio ni icono moneda)
+  // La navegaci?n de Finanzas mantiene las tres secciones y ES/EN.
   await expect(page.locator('.site-header .brand')).toBeVisible();
   await expect(page.locator('.site-header .brand')).toHaveAttribute(
     'href',
-    '/',
+    '/finanzas/',
   );
   await expect(page.locator('.site-header .fin-top-nav button')).toHaveCount(3);
   await expect(
@@ -1153,7 +1139,7 @@ test('secciones Entidades e Histórico, filtros, gráficos SVG, ES/EN y responsi
   await expect(page).toHaveURL(/\/en\/finanzas/);
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   await expect(
-    page.getByRole('heading', { name: 'Market Finance' }),
+    page.getByRole('heading', { name: 'Financial Arbitrage' }),
   ).toBeVisible();
   await expect(page.locator('#section-historico')).toBeVisible();
   await expect(

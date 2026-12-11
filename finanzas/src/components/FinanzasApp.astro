@@ -1,13 +1,12 @@
 ---
-import type { Locale } from '../i18n/ui';
-import Layout from '../layouts/Layout.astro';
+import type { Locale } from '../lib/routes';
+import FinanceLayout from '../layouts/FinanceLayout.astro';
 import {
   CALLMEBOT_ACTIVATION_PHRASE,
   CALLMEBOT_SETUP_URL,
   CALLMEBOT_WHATSAPP_ACTIVATE_URL,
 } from '../lib/finanzas/alerts';
 import { getFinanzasCopy } from '../lib/finanzas/i18n';
-import '../styles/finanzas.css';
 
 interface Props {
   locale?: Locale;
@@ -17,16 +16,7 @@ const { locale = 'es' } = Astro.props;
 const t = getFinanzasCopy(locale);
 ---
 
-<Layout
-  title={t.pageTitle}
-  description={t.pageDescription}
-  locale={locale}
-  noindex={true}
-  robotsContent="noindex, nofollow"
-  showRibbon={false}
-  ambientScene={false}
-  finanzasHeader={true}
->
+<FinanceLayout locale={locale} dashboard>
   <main id="contenido" class="fin-container" tabindex="-1" data-locale={locale}>
     <header class="fin-header">
       <div class="fin-title-block">
@@ -1117,4 +1107,4 @@ const t = getFinanzasCopy(locale);
     import { initializeFinanceDashboard } from '../scripts/finance-dashboard';
     initializeFinanceDashboard();
   </script>
-</Layout>
+</FinanceLayout>

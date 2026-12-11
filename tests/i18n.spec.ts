@@ -34,7 +34,7 @@ test('English homepage, language switch, metadata and localized navigation', asy
     page.getByRole('link', { name: 'Español', exact: true }),
   ).not.toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.motion-toggle')).toHaveText('Reduced motion');
-  await expect(page.locator('.repository-link')).toHaveCount(5);
+  await expect(page.locator('.repository-link')).toHaveCount(6);
   for (const project of getProjects('en'))
     await expect(
       page.locator(`.repository-link[href="/en/projects/${project.slug}/"]`),
@@ -86,7 +86,7 @@ for (const project of getProjects('en')) {
       page.getByRole('link', { name: 'View repository on GitHub' }),
     ).toHaveAttribute('href', project.repository);
     await expect(page.locator('.case-next')).toHaveCount(0);
-    await expect(page.locator('.ribbon-card')).toHaveCount(5);
+    await expect(page.locator('.ribbon-card')).toHaveCount(6);
     await expect(page.locator('.ribbon-card').first()).toHaveAttribute(
       'href',
       /^\/en\/projects\//,

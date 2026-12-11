@@ -28,6 +28,7 @@ export interface WorkerEnv {
   FINANZAS_PASSWORD?: string;
   FINANZAS_SESSION_SECRET?: string;
   FINANZAS_SESSION_TTL_SECONDS?: string;
+  FINANZAS_READ_ONLY?: string;
 }
 
 export interface WorkerHandler {

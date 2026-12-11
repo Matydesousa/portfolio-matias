@@ -77,7 +77,7 @@ async function geometry(stage: Locator) {
 }
 
 for (const locale of ['es', 'en']) {
-  test(`zoom en cinco proyectos, proporciones, galería y texto ampliado: ${locale}`, async ({
+  test(`zoom en los proyectos, proporciones, galería y texto ampliado: ${locale}`, async ({
     page,
   }) => {
     const errors: string[] = [];

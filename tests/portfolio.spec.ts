@@ -23,8 +23,8 @@ test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
         alt: image.getAttribute('alt'),
       })),
     );
-  expect(images).toHaveLength(5);
-  await expect(page.locator('.repository-link')).toHaveCount(5);
+  expect(images).toHaveLength(6);
+  await expect(page.locator('.repository-link')).toHaveCount(6);
   expect(images.every((image) => image.loaded && image.alt)).toBe(true);
   const paths = [
     '/proyectos/oax-demo/',
@@ -32,6 +32,7 @@ test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
     '/proyectos/simulador-ferroviario/',
     '/proyectos/simulador-bancario/',
     '/proyectos/gestion-hotel/',
+    '/proyectos/torneohub/',
   ];
   expect(
     await page
@@ -250,7 +251,7 @@ test('el portfolio y sus enlaces funcionan sin JavaScript', async ({
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:4321/');
-  await expect(page.locator('.repository-link')).toHaveCount(5);
+  await expect(page.locator('.repository-link')).toHaveCount(6);
   await expect(
     page.getByRole('heading', { name: 'Matías De Sousa', exact: true }),
   ).toBeVisible();
@@ -552,7 +553,7 @@ test('visita guiada: desplaza la portada, resalta contenido y abre proyectos rea
   await expect(page).toHaveURL(/\/proyectos\/oax-demo\//);
 });
 
-test('visitas a los cinco proyectos, teclado y salida con Escape', async ({
+test('visitas a los proyectos, teclado y salida con Escape', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -562,6 +563,7 @@ test('visitas a los cinco proyectos, teclado y salida con Escape', async ({
     'simulador-ferroviario',
     'simulador-bancario',
     'gestion-hotel',
+    'torneohub',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     await page.getByRole('button', { name: 'Recorrer este proyecto' }).click();
@@ -651,6 +653,7 @@ test('avance automático, pausa y cambio de preferencia durante la visita', asyn
     'simulador-ferroviario',
     'simulador-bancario',
     'gestion-hotel',
+    'torneohub',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     await page.locator('[data-tour-start]').click();
@@ -742,7 +745,7 @@ test('barra de tiempo: sincroniza pausa, continuación, avance y reinicio', asyn
   await expect(tour).toBeHidden();
 });
 
-test('barra en el borde del mensaje en portada y cinco proyectos, móvil y escritorio', async ({
+test('barra en el borde del mensaje en portada y los proyectos, móvil y escritorio', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -755,6 +758,7 @@ test('barra en el borde del mensaje en portada y cinco proyectos, móvil y escri
       '/proyectos/simulador-ferroviario/',
       '/proyectos/simulador-bancario/',
       '/proyectos/gestion-hotel/',
+      '/proyectos/torneohub/',
     ]) {
       await page.goto(path);
       await page.locator('[data-tour-start]').click();
@@ -851,6 +855,7 @@ for (const width of [320, 390, 768, 1440]) {
       '/proyectos/simulador-ferroviario/',
       '/proyectos/simulador-bancario/',
       '/proyectos/gestion-hotel/',
+      '/proyectos/torneohub/',
     ]) {
       await page.goto(path);
       if (width === 390)
@@ -951,6 +956,7 @@ test('encuadres de proyecto: imágenes completas, bloques individuales y restaur
     'simulador-ferroviario',
     'simulador-bancario',
     'gestion-hotel',
+    'torneohub',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     const originalImage = await page
@@ -1028,7 +1034,7 @@ test('encuadres de proyecto: imágenes completas, bloques individuales y restaur
   }
 });
 
-test('encuadres animados en ventana baja: imagen, función y flujo de los cinco proyectos', async ({
+test('encuadres animados en ventana baja: imagen, función y flujo de los proyectos', async ({
   page,
 }) => {
   test.setTimeout(60000);
@@ -1040,6 +1046,7 @@ test('encuadres animados en ventana baja: imagen, función y flujo de los cinco 
     'simulador-ferroviario',
     'simulador-bancario',
     'gestion-hotel',
+    'torneohub',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     await page.locator('[data-tour-start]').click();

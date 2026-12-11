@@ -545,4 +545,95 @@ export const projects: Project[] = [
     scope:
       'Demostración académica en memoria de huéspedes y servicios; no incluye reservas, habitaciones ni persistencia.',
   },
+  {
+    slug: 'torneohub',
+    number: '06',
+    title: 'TorneoHub',
+    category: 'Aplicación web',
+    summary:
+      'Plataforma configurable para organizar torneos multidisciplina, gestionar inscripciones y publicar fixtures y posiciones.',
+    thumbnail: '/images/php-project.svg',
+    thumbnailAlt: 'Identificador gráfico PHP y Laravel para TorneoHub.',
+    stack: ['PHP', 'Laravel', 'Blade', 'Tailwind CSS', 'Alpine.js'],
+    repository: 'https://github.com/Matydesousa/TorneoHub',
+    image: '/images/torneohub-portal.jpg',
+    imageAlt:
+      'Portal público de TorneoHub con el resumen del certamen, las novedades y la tabla general.',
+    imageWidth: 1440,
+    imageHeight: 960,
+    caption: 'Portal de TorneoHub · ejecución local con datos de demostración',
+    features: [
+      {
+        title: 'Disciplinas configurables',
+        description:
+          'Cada disciplina admite su propio formato: por puntos, por sets, por ganador directo o por tiempo. La organización configura la puntuación y los requisitos del plantel.',
+      },
+      {
+        title: 'Fixture y resultados',
+        description:
+          'El sistema genera enfrentamientos todos contra todos y permite ajustar encuentros, horarios e instancias. La mesa de control registra marcadores o tiempos según la disciplina.',
+      },
+      {
+        title: 'Inscripción por equipo',
+        description:
+          'Los delegados inscriben participantes y gestionan sus planteles según las reglas de la disciplina. La mesa de control puede revisar la documentación requerida.',
+      },
+      {
+        title: 'Portal y posiciones',
+        description:
+          'El público consulta novedades, encuentros y posiciones. Las clasificaciones son provisorias y recién aportan puntos a la tabla general cuando se cierra la disciplina.',
+      },
+    ],
+    workflow: [
+      {
+        title: 'Configurar el certamen',
+        description:
+          'La organización define equipos, disciplinas, formatos de competencia y escala de puntos generales desde el panel.',
+      },
+      {
+        title: 'Inscribir y programar',
+        description:
+          'Los delegados cargan los planteles. La organización genera el fixture y ajusta fechas o instancias cuando hace falta.',
+      },
+      {
+        title: 'Registrar resultados y cerrar',
+        description:
+          'La mesa de control registra los resultados. Cuando finaliza una disciplina, la organización la cierra y sus puntos pasan a la clasificación general.',
+      },
+    ],
+    example:
+      'En un certamen con fútbol y vóley, fútbol puede clasificarse por puntos y vóley por sets. Si fútbol termina primero, sus puntos se suman a la tabla general mientras la clasificación de vóley sigue provisoria.',
+    gallerySummary:
+      'Vistas públicas de una ejecución local de TorneoHub con los cuatro equipos y las tres disciplinas de demostración.',
+    gallery: [
+      {
+        src: '/images/torneohub-fixture.jpg',
+        title: 'Fixture por disciplina',
+        alt: 'Vista de fixture con fútbol, vóley y postas, la clasificación provisoria y los cruces de la primera ronda.',
+        caption: 'Fixture de Fútbol 7 · datos de demostración',
+        description:
+          'La pestaña de cada disciplina reúne la tabla provisoria y los encuentros ordenados por ronda.',
+      },
+      {
+        src: '/images/torneohub-posiciones.jpg',
+        title: 'Tablas de posiciones',
+        alt: 'Tabla general acumulada y clasificaciones provisorias de fútbol y vóley en TorneoHub.',
+        caption:
+          'Clasificación general y por disciplina · datos de demostración',
+        description:
+          'La tabla general muestra el aporte de las disciplinas cerradas. Las clasificaciones en curso se consultan por separado debajo.',
+      },
+    ],
+    problem:
+      'Centralizar inscripciones, calendario y resultados de un torneo donde las disciplinas tienen distintos formatos y criterios de clasificación.',
+    contribution:
+      'Desarrollo de la plataforma de gestión y del portal público del torneo, con configuración de disciplinas, planteles, fixture y posiciones.',
+    decisions: [
+      'Modos de competición configurables para reutilizar la plataforma en distintos torneos.',
+      'Generación todos contra todos mediante el algoritmo de Berger, con ajustes manuales para encuentros y horarios.',
+      'Roles para administración, mesa de control y delegados, con acceso público a novedades, fixture y posiciones.',
+    ],
+    scope:
+      'Plataforma de código abierto. El repositorio incluye instrucciones de instalación y datos de ejemplo para probarla localmente.',
+  },
 ];

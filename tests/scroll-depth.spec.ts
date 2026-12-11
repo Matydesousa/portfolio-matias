@@ -261,7 +261,7 @@ test('experiencia: clic estable durante la entrada y contenido desplegado integr
   }
 });
 
-test('portadas y cinco proyectos en ambos idiomas, móvil y texto ampliado sin desbordamientos', async ({
+test('portadas y los proyectos en ambos idiomas, móvil y texto ampliado sin desbordamientos', async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -273,6 +273,7 @@ test('portadas y cinco proyectos en ambos idiomas, móvil y texto ampliado sin d
     'simulador-ferroviario',
     'simulador-bancario',
     'gestion-hotel',
+    'torneohub',
   ];
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });

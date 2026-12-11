@@ -212,7 +212,7 @@ test('las piezas se separan sin puentes largos y recuperan exactamente la malla 
   );
 });
 
-test('nube en espera y entrada no bloqueante en portada, cinco proyectos y 404 de ambos idiomas', async ({
+test('nube en espera y entrada no bloqueante en portada, proyectos y 404 de ambos idiomas', async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -228,6 +228,7 @@ test('nube en espera y entrada no bloqueante en portada, cinco proyectos y 404 d
     'simulador-ferroviario',
     'simulador-bancario',
     'gestion-hotel',
+    'torneohub',
   ];
   for (const locale of ['es', 'en']) {
     for (const slug of ['', ...slugs, '404']) {

@@ -465,6 +465,86 @@ const english: Record<string, Translation> = {
     scope:
       'An academic, in-memory demonstration of guests and services; it does not include bookings, rooms or persistence.',
   },
+  torneohub: {
+    title: 'TorneoHub',
+    category: 'Web application',
+    summary:
+      'A configurable platform for running multi-discipline tournaments, managing registrations, and publishing schedules and standings.',
+    thumbnailAlt: 'PHP and Laravel graphic identifier for TorneoHub.',
+    imageAlt:
+      'TorneoHub public portal with the tournament overview, news and overall standings.',
+    caption: 'TorneoHub public portal · local run with sample data',
+    features: [
+      {
+        title: 'Configurable disciplines',
+        description:
+          'Each discipline supports its own format: points, sets, winner only, or timed events. Organizers configure scoring and roster requirements.',
+      },
+      {
+        title: 'Schedules and results',
+        description:
+          'The system generates round-robin matches and lets organizers adjust matchups, times, and stages. Officials record scores or times according to the discipline.',
+      },
+      {
+        title: 'Team registration',
+        description:
+          'Team delegates register participants and manage rosters according to each discipline’s rules. Officials can review the required documents.',
+      },
+      {
+        title: 'Public portal and standings',
+        description:
+          'Visitors can follow news, matches and standings. Rankings are provisional and only contribute points to the overall standings once a discipline is closed.',
+      },
+    ],
+    workflow: [
+      {
+        title: 'Set up the tournament',
+        description:
+          'Organizers define teams, disciplines, competition formats, and the overall points scale in the administration panel.',
+      },
+      {
+        title: 'Register teams and schedule matches',
+        description:
+          'Delegates submit their rosters. Organizers generate the match schedule and adjust times or stages as needed.',
+      },
+      {
+        title: 'Record results and close the discipline',
+        description:
+          'Officials enter results. Once a discipline is finished, organizers close it and its points count toward the overall standings.',
+      },
+    ],
+    example:
+      'In a tournament with football and volleyball, football can be ranked by points and volleyball by sets. If football ends first, its points count toward the overall standings while the volleyball ranking stays provisional.',
+    gallerySummary:
+      'Public views from a local TorneoHub run with four sample teams and three sample disciplines.',
+    gallery: [
+      {
+        title: 'Schedule by discipline',
+        alt: 'TorneoHub schedule showing football, volleyball and relay tabs, live standings and first-round matches.',
+        caption: 'Seven-a-side football schedule · sample data',
+        description:
+          'Each discipline tab shows its provisional standings and matches grouped by round.',
+      },
+      {
+        title: 'Standings',
+        alt: 'Overall standings and provisional standings for football and volleyball in TorneoHub.',
+        caption: 'Overall and discipline standings · sample data',
+        description:
+          'The overall standings show points from completed disciplines. Ongoing disciplines have separate standings below.',
+      },
+    ],
+    problem:
+      'Centralize registration, scheduling, and results for a tournament where disciplines use different formats and ranking rules.',
+    contribution:
+      'Development of the tournament management platform and its public portal, including configurable disciplines, rosters, schedules, and standings.',
+    decisions: [
+      'Configurable competition formats make the platform reusable across different tournaments.',
+      'Round-robin schedule generation using the Berger algorithm, with manual match and schedule adjustments.',
+      'Separate organizer, officials and team delegate roles, with public access to news, schedules, and standings.',
+    ],
+    scope:
+      'An open-source platform. The repository includes installation instructions and sample data for local testing.',
+  },
 };
 
 export function getProjects(locale: Locale = 'es'): Project[] {

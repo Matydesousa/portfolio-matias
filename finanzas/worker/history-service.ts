@@ -156,6 +156,7 @@ export async function recordMarketHistorySample(
 export async function getHistoricalSnapshot(
   options: {
     forceRefresh?: boolean;
+    recordIfNeeded?: boolean;
     nowMs?: number;
     env?: WorkerEnv;
   } = {},
@@ -173,7 +174,10 @@ export async function getHistoricalSnapshot(
   const canManualRecord =
     forceRefresh && nowMs - latestSampleMs >= MANUAL_RECORD_COOLDOWN_MS;
 
-  if (state.live.intraday.length === 0 || isStale || canManualRecord) {
+  if (
+    options.recordIfNeeded !== false &&
+    (state.live.intraday.length === 0 || isStale || canManualRecord)
+  ) {
     try {
       state = await recordMarketHistorySample(env, { nowMs });
     } catch {

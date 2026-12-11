@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n/ui';
+import { sessionRequiredPath, type Locale } from '../lib/routes';
 import {
   buildArcaReporting,
   filterEntities,
@@ -783,7 +783,7 @@ export function createEntitiesController(options: {
       });
       if (response.status === 401) {
         window.location.assign(
-          locale === 'en' ? '/en/?finanzas=auth' : '/?finanzas=auth',
+          sessionRequiredPath(locale, new URL(window.location.href)),
         );
         return;
       }

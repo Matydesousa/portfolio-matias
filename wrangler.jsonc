@@ -1,6 +1,6 @@
-{
+﻿{
   "name": "portfolio",
-  "main": "worker/index.ts",
+  "main": "worker/legacy-finanzas.ts",
   "compatibility_date": "2026-10-11",
   "workers_dev": true,
   "preview_urls": false,
@@ -8,14 +8,8 @@
     "command": "npm run build",
   },
   "triggers": {
-    "crons": ["0 9 * * *", "*/5 * * * *"],
+    "crons": [],
   },
-  "kv_namespaces": [
-    {
-      "binding": "FINANZAS_HISTORY",
-      "id": "5fc7a935b2d6435684e91fe049efb1e1",
-    },
-  ],
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -26,7 +20,6 @@
       "/finanzas/*",
       "/en/finanzas",
       "/en/finanzas/*",
-      "/api/*",
     ],
   },
 }

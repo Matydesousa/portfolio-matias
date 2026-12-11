@@ -146,23 +146,11 @@ export const ui = {
     tourScope: 'Hasta dónde llega',
     tourNext: 'Seguí explorando',
     tourNextText:
-      'Acá tenés acceso a los cinco proyectos. Abrí cualquiera de ellos para seguir explorando.',
+      'Acá tenés acceso a todos los proyectos. Abrí cualquiera de ellos para seguir explorando.',
     notFound: 'Página no encontrada',
     notFoundDescription:
       'Esta página no existe. Volvé al portfolio de Matías De Sousa.',
     notFoundText: 'Este enlace no lleva a una página del portfolio.',
-    financeAccess: 'Acceso privado',
-    financePasswordLabel: 'Contraseña de acceso',
-    financeShowPassword: 'Mostrar contraseña',
-    financeHidePassword: 'Ocultar contraseña',
-    financeSubmit: 'Ingresar',
-    financeSubmitting: 'Verificando...',
-    financeClose: 'Cerrar acceso privado',
-    financeCancel: 'Cancelar',
-    financePasswordRequired: 'Ingresá la contraseña para continuar.',
-    financeAuthRequiredHint: 'Iniciá sesión para continuar.',
-    financeServerUnavailable:
-      'No se pudo contactar al servidor de autenticación. En local usá `npm run dev:worker`.',
   },
   en: {
     skip: 'Skip to content',
@@ -309,23 +297,11 @@ export const ui = {
     tourScope: 'What it covers',
     tourNext: 'Keep exploring',
     tourNextText:
-      'All five projects are available here. Open any of them to keep exploring.',
+      'All projects are available here. Open any of them to keep exploring.',
     notFound: 'Page not found',
     notFoundDescription:
       'This page does not exist. Return to Matías De Sousa’s portfolio.',
     notFoundText: 'This link does not lead to a page in the portfolio.',
-    financeAccess: 'Private access',
-    financePasswordLabel: 'Access password',
-    financeShowPassword: 'Show password',
-    financeHidePassword: 'Hide password',
-    financeSubmit: 'Sign in',
-    financeSubmitting: 'Verifying...',
-    financeClose: 'Close private access',
-    financeCancel: 'Cancel',
-    financePasswordRequired: 'Enter the password to continue.',
-    financeAuthRequiredHint: 'Sign in to continue.',
-    financeServerUnavailable:
-      'Authentication server is unreachable. Locally run `npm run dev:worker`.',
   },
 } as const;
 
@@ -342,9 +318,6 @@ export function projectPath(slug: string, locale: Locale = 'es') {
   return locale === 'en' ? `/en/projects/${slug}/` : `/proyectos/${slug}/`;
 }
 export function languagePaths(pathname: string) {
-  if (/^\/(?:en\/)?finanzas\/?/.test(pathname)) {
-    return { es: '/finanzas/', en: '/en/finanzas/' };
-  }
   const project = pathname.match(/^\/(?:en\/projects|proyectos)\/([^/]+)/);
   if (project)
     return {

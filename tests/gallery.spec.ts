@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('los cinco proyectos explican funciones y flujo, con galerías propias y proporciones reales', async ({
+test('los proyectos explican funciones y flujo, con galerías propias y proporciones reales', async ({
   page,
 }) => {
   const errors: string[] = [];
@@ -12,6 +12,7 @@ test('los cinco proyectos explican funciones y flujo, con galerías propias y pr
     { slug: 'simulador-ferroviario', count: 4, width: 1202, height: 940 },
     { slug: 'simulador-bancario', count: 1, width: 1440, height: 960 },
     { slug: 'gestion-hotel', count: 2, width: 1440, height: 960 },
+    { slug: 'torneohub', count: 2, width: 1440, height: 960 },
   ];
   for (const viewportWidth of [1280, 390]) {
     await page.setViewportSize({ width: viewportWidth, height: 900 });

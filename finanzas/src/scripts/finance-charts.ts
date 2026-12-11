@@ -1,4 +1,4 @@
-import type { Locale } from '../i18n/ui';
+import type { Locale } from '../lib/routes';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 

@@ -1,4 +1,5 @@
-import { documentLocale } from '../i18n/ui';
+import { documentLocale, loginPath, sessionRequiredPath } from '../lib/routes';
+import { loadPreferences, savePreferences } from '../lib/preferences';
 import {
   applyNetworkOverrideToOpportunity,
   computeArbitrageOpportunities,
@@ -33,84 +34,9 @@ import { createWhatsappAlertsController } from './finance-alerts';
 import { createEntitiesController } from './finance-entities';
 import { createHistoryController } from './finance-history';
 
-const PREFS_STORAGE_KEY = 'finanzas-preferences-v1';
 const AUTO_REFRESH_SECONDS = 60;
 
 type FinanzasSection = 'mercado' | 'entidades' | 'historico';
-
-interface UserPreferences {
-  capitalArs: number;
-  selectedBanks: string[] | null;
-  selectedExchanges: string[] | null;
-  enabledPlans: string[];
-  onlyOperableNow: boolean;
-  includeP2p: boolean;
-  onlyProfitable: boolean;
-  includeIncompatible: boolean;
-}
-
-function loadPreferences(): UserPreferences {
-  const defaults: UserPreferences = {
-    capitalArs: 1_000_000,
-    selectedBanks: null,
-    selectedExchanges: null,
-    enabledPlans: [],
-    onlyOperableNow: true,
-    includeP2p: true,
-    onlyProfitable: false,
-    includeIncompatible: false,
-  };
-  try {
-    const raw = localStorage.getItem(PREFS_STORAGE_KEY);
-    if (!raw) return defaults;
-    const parsed = JSON.parse(raw) as Partial<UserPreferences>;
-    return {
-      capitalArs:
-        typeof parsed.capitalArs === 'number' &&
-        Number.isFinite(parsed.capitalArs) &&
-        parsed.capitalArs >= 1000
-          ? Math.min(500_000_000, parsed.capitalArs)
-          : defaults.capitalArs,
-      selectedBanks: Array.isArray(parsed.selectedBanks)
-        ? parsed.selectedBanks.filter((v): v is string => typeof v === 'string')
-        : null,
-      selectedExchanges: Array.isArray(parsed.selectedExchanges)
-        ? parsed.selectedExchanges.filter(
-            (v): v is string => typeof v === 'string',
-          )
-        : null,
-      enabledPlans: Array.isArray(parsed.enabledPlans)
-        ? parsed.enabledPlans.filter((v): v is string => typeof v === 'string')
-        : defaults.enabledPlans,
-      onlyOperableNow:
-        typeof parsed.onlyOperableNow === 'boolean'
-          ? parsed.onlyOperableNow
-          : defaults.onlyOperableNow,
-      includeP2p:
-        typeof parsed.includeP2p === 'boolean'
-          ? parsed.includeP2p
-          : defaults.includeP2p,
-      onlyProfitable:
-        typeof parsed.onlyProfitable === 'boolean'
-          ? parsed.onlyProfitable
-          : defaults.onlyProfitable,
-      includeIncompatible:
-        typeof parsed.includeIncompatible === 'boolean'
-          ? parsed.includeIncompatible
-          : defaults.includeIncompatible,
-    };
-  } catch {
-    return defaults;
-  }
-}
-
-function savePreferences(prefs: UserPreferences): void {
-  try {
-    localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
-  } catch {
-    /* Storage opcional. */
-  }
-}
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -1872,7 +1798,7 @@ export function initializeFinanceDashboard(): void {
       );
 
       if (response.status === 401) {
-        window.location.assign(isEn ? '/en/?finanzas=auth' : '/?finanzas=auth');
+        window.location.assign(sessionRequiredPath(locale, new URL(window.location.href)));
         return;
       }
 
@@ -2098,7 +2024,7 @@ export function initializeFinanceDashboard(): void {
         credentials: 'same-origin',
       });
     } finally {
-      window.location.assign(isEn ? '/en/' : '/');
+      window.location.assign(loginPath(locale));
     }
   });
 

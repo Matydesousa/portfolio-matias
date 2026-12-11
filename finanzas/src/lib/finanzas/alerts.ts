@@ -243,7 +243,7 @@ export function formatWhatsappTestMessage(
     ].join('\n');
   }
   return [
-    `${prefix}Mensaje de prueba de Finanzas de Mercado.`,
+    `${prefix}Mensaje de prueba de Arbitraje Financiero.`,
     `Tu suscripcion para alertas (>= +0,50 % con ${formatArs(ALERT_CAPITAL_ARS)}, incluye P2P) esta funcionando correctamente.`,
   ].join('\n');
 }

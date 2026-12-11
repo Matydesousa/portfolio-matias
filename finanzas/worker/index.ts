@@ -1,3 +1,4 @@
+import { dashboardPath, loginPath, sectionSearch, sessionRequiredPath } from '../src/lib/routes';
 import {
   addAlertSubscriber,
   deleteAlertSubscriber,
@@ -48,20 +49,6 @@ function jsonResponse(
   });
 }
 
-function isProtectedFinanzasPath(pathname: string): boolean {
-  return (
-    pathname === '/finanzas' ||
-    pathname.startsWith('/finanzas/') ||
-    pathname === '/en/finanzas' ||
-    pathname.startsWith('/en/finanzas/')
-  );
-}
-
-function isHtmlNavigation(request: Request): boolean {
-  const accept = request.headers.get('accept') ?? '';
-  return accept.includes('text/html') || accept === '*/*' || accept === '';
-}
-
 function withPrivatePageHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set('cache-control', 'no-store, private');
@@ -76,6 +63,13 @@ function withPrivatePageHeaders(response: Response): Response {
   });
 }
 
+function privateRedirect(path: string, url: URL): Response {
+  return withPrivatePageHeaders(new Response(null, {
+    status: 302,
+    headers: { Location: new URL(path, url).toString() },
+  }));
+}
+
 async function authenticateRequest(request: Request, env: WorkerEnv) {
   const token = readSessionCookie(request);
   return verifySessionToken(token, env);
@@ -85,6 +79,7 @@ const handler: WorkerHandler = {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
+    const readOnly = env.FINANZAS_READ_ONLY === 'true';
 
     if (pathname === '/api/auth/session') {
       if (request.method !== 'GET') {
@@ -255,6 +250,7 @@ const handler: WorkerHandler = {
 
       const history = await getHistoricalSnapshot({
         forceRefresh,
+        recordIfNeeded: !readOnly,
         env,
       });
       return jsonResponse(history, 200);
@@ -283,6 +279,10 @@ const handler: WorkerHandler = {
 
       if (!isSameOriginRequest(request)) {
         return jsonResponse({ error: 'Origen no permitido' }, 403);
+      }
+
+      if (readOnly) {
+        return jsonResponse({ error: 'Las alertas están en modo de solo lectura.' }, 503);
       }
 
       let body: Record<string, unknown> = {};
@@ -343,6 +343,10 @@ const handler: WorkerHandler = {
         return jsonResponse({ error: 'Origen no permitido' }, 403);
       }
 
+      if (readOnly) {
+        return jsonResponse({ error: 'Las alertas están en modo de solo lectura.' }, 503);
+      }
+
       let body: Record<string, unknown> = {};
       try {
         body = (await request.json()) as Record<string, unknown>;
@@ -364,42 +368,41 @@ const handler: WorkerHandler = {
       return jsonResponse({ error: 'Endpoint no encontrado' }, 404);
     }
 
-    if (isProtectedFinanzasPath(pathname)) {
-      const session = await authenticateRequest(request, env);
-      const isEnglish = pathname.startsWith('/en/');
-      if (!session.valid) {
-        if (isHtmlNavigation(request)) {
-          const redirectPath = isEnglish
-            ? '/en/?finanzas=auth'
-            : '/?finanzas=auth';
-          const redirectUrl = new URL(redirectPath, url.origin);
-          return new Response(null, {
-            status: 302,
-            headers: {
-              Location: redirectUrl.toString(),
-              'cache-control': 'no-store, private',
-              'x-robots-tag': 'noindex, nofollow',
-            },
-          });
-        }
-        return jsonResponse({ error: 'No autorizado' }, 401);
-      }
+    const locale = pathname.startsWith('/en') ? 'en' : 'es';
+    const login = loginPath(locale);
+    const dashboard = dashboardPath(locale);
+    const isLogin = pathname === login || pathname === '/en';
+    const isDashboard = pathname === dashboard || pathname + '/' === dashboard;
 
-      const targetAsset = isEnglish ? '/en/finanzas/' : '/finanzas/';
-      const assetUrl = new URL(targetAsset, url.origin);
-      const assetResponse = await env.ASSETS.fetch(
-        new Request(assetUrl.toString(), {
-          method: request.method === 'HEAD' ? 'HEAD' : 'GET',
-          headers: request.headers,
-        }),
-      );
-      return withPrivatePageHeaders(assetResponse);
+    if (!isLogin && !isDashboard) {
+      // Only generated client assets are public. HTML aliases never bypass the Worker.
+      return /^\/_astro\/[\w.-]+$/.test(pathname)
+        ? env.ASSETS.fetch(request)
+        : jsonResponse({ error: 'P?gina no encontrada' }, 404);
+    }
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return jsonResponse({ error: 'M?todo no permitido' }, 405, {
+        Allow: 'GET, HEAD',
+      });
     }
 
-    return env.ASSETS.fetch(request);
+    const session = await authenticateRequest(request, env);
+    if (isDashboard && !session.valid) {
+      const accept = request.headers.get('accept') ?? '';
+      if (accept && accept !== '*/*' && !accept.includes('text/html')) {
+        return jsonResponse({ error: 'No autorizado' }, 401);
+      }
+      return privateRedirect(sessionRequiredPath(locale, url), url);
+    }
+    if (isLogin && session.valid) {
+      return privateRedirect(dashboard + sectionSearch(url), url);
+    }
+    const page = new URL(isDashboard ? dashboard : login, url);
+    return withPrivatePageHeaders(await env.ASSETS.fetch(new Request(page, request)));
   },
 
   async scheduled(event: WorkerScheduledEvent, env: WorkerEnv): Promise<void> {
+    if (env.FINANZAS_READ_ONLY === 'true') return;
     const nowMs = Date.now();
     const snapshot = await getMarketSnapshot({
       capitalArs: 1_000_000,

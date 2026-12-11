@@ -65,8 +65,16 @@ try {
     'application/xml',
   );
   assert(!sitemap.invalid);
-  assert.equal(sitemap.entries.length, 12);
-  assert.equal(new Set(sitemap.entries.map((entry) => entry.loc)).size, 12);
+  assert.equal(sitemap.entries.length, 14);
+  assert.equal(new Set(sitemap.entries.map((entry) => entry.loc)).size, 14);
+  for (const pathname of ['/proyectos/torneohub/', '/en/projects/torneohub/']) {
+    assert(sitemap.entries.some((entry) => entry.loc === site + pathname));
+  }
+  for (const pathname of ['finanzas/index.html', 'en/finanzas/index.html']) {
+    await assert.rejects(fs.access(path.join(output, pathname)), {
+      code: 'ENOENT',
+    });
+  }
   for (const { loc, alternates } of sitemap.entries) {
     assert(!loc.includes('404'));
     const pathname = new URL(loc).pathname;
@@ -109,7 +117,7 @@ try {
     assert.equal(png.readUInt32BE(20), 630);
   }
   console.log(
-    'Publication verified: 12 canonical pages, localized social images, reciprocal language alternates, sitemap, robots and noindex error pages.',
+    'Publication verified: 14 canonical pages, localized social images, reciprocal language alternates, sitemap, robots and noindex error pages.',
   );
 } finally {
   await browser?.close();
