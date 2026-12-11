@@ -2491,6 +2491,10 @@ test('alertas por WhatsApp: guía CallMeBot, alta, prueba, pausa/reactivación, 
   await expect(page.locator('#fin-wa-details .fin-wa-code')).toContainText(
     'I allow callmebot to send me messages',
   );
+  await expect(page.locator('#fin-wa-open-chat')).toHaveAttribute(
+    'href',
+    'https://wa.me/34644433804?text=I%20allow%20callmebot%20to%20send%20me%20messages',
+  );
 
   // Adhiere número
   await page.locator('#fin-wa-label').fill('Matías');

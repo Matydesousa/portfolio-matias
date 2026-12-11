@@ -25,6 +25,11 @@ export const CALLMEBOT_SETUP_URL =
   'https://www.callmebot.com/blog/free-api-whatsapp-messages/';
 export const CALLMEBOT_ACTIVATION_PHRASE =
   'I allow callmebot to send me messages';
+export const CALLMEBOT_BOT_PHONE_DISPLAY = '+34 644 43 38 04';
+export const CALLMEBOT_BOT_PHONE_DIGITS = '34644433804';
+export const CALLMEBOT_WHATSAPP_ACTIVATE_URL = `https://wa.me/${CALLMEBOT_BOT_PHONE_DIGITS}?text=${encodeURIComponent(
+  CALLMEBOT_ACTIVATION_PHRASE,
+)}`;
 
 export function getWhatsappAlertsConfig(): WhatsappAlertsConfigInfo {
   return {

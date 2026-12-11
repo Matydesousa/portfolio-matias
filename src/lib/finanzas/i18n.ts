@@ -102,12 +102,18 @@ export const finanzasCopy = {
     waAlertsSummaryDefault: '$ 1.000.000 · ≥ 0,5 % (con P2P)',
     waAlertsRuleNote:
       'Evaluamos cada 5 min la mejor vuelta operable con $ 1.000.000 ARS (incluye P2P). Te llega aviso al superar +0,5 %, cada suba de +0,3 % (+0,8 %, +1,1 %...) y una notificación si vuelve a bajar de +0,5 %.',
-    waSetupTitle: 'Cómo activar CallMeBot (gratis en 1 minuto)',
+    waSetupTitle: 'Cómo conseguir tu API Key gratis (30 segundos)',
+    waOpenWhatsappBtn: 'Abrir WhatsApp con CallMeBot ↗',
     waSetupStep1:
-      'Abrí la guía oficial de CallMeBot y agendá su contacto de WhatsApp.',
-    waSetupLinkLabel: 'Ver guía y número oficial',
-    waSetupStep2: 'Enviá este mensaje exacto por WhatsApp:',
-    waSetupStep3: 'Copiá la API Key que te responde CallMeBot y pegala abajo.',
+      'Tocá el botón para abrir el chat con CallMeBot (+34 644 43 38 04) con el mensaje listo y envialo:',
+    waSetupFallbackLabel:
+      'Si no responde, revisá el número vigente en callmebot.com ↗',
+    waSetupStep2:
+      'Si preferís hacerlo a mano, agendá +34 644 43 38 04 y enviale exactamente:',
+    waSetupStep3:
+      'En unos segundos CallMeBot te responde "Your APIKEY is XXXXXXX". Copiá ese número y pegalo abajo junto a tu WhatsApp.',
+    waPhoneHint:
+      'Usá el mismo número que muestra CallMeBot (AR: +54 9 11 ...).',
     waCopyPhraseBtn: 'Copiar frase',
     waCopiedLabel: 'Copiada',
     waLabelInput: 'Nombre / Alias (opcional)',
@@ -391,12 +397,17 @@ export const finanzasCopy = {
     waAlertsSummaryDefault: 'ARS 1,000,000 · ≥ 0.5% (with P2P)',
     waAlertsRuleNote:
       'Checked every 5 min on the best operable loop for ARS 1,000,000 (including P2P). Alerts trigger above +0.5%, every +0.3% step-up (+0.8%, +1.1%...) and once when dropping back below +0.5%.',
-    waSetupTitle: 'How to activate CallMeBot (free, 1 minute)',
+    waSetupTitle: 'How to get your free API Key (30 seconds)',
+    waOpenWhatsappBtn: 'Open WhatsApp with CallMeBot ↗',
     waSetupStep1:
-      'Open the official CallMeBot guide and add its WhatsApp contact.',
-    waSetupLinkLabel: 'Open guide & official number',
-    waSetupStep2: 'Send this exact message on WhatsApp:',
-    waSetupStep3: 'Copy the API Key returned by CallMeBot and enter it below.',
+      'Click the button to open a chat with CallMeBot (+34 644 43 38 04) with the message pre-filled and send it:',
+    waSetupFallbackLabel:
+      'If it does not reply, check the active number on callmebot.com ↗',
+    waSetupStep2:
+      'Or save +34 644 43 38 04 in your contacts and send this exact phrase:',
+    waSetupStep3:
+      'Within seconds CallMeBot replies "Your APIKEY is XXXXXXX". Paste that key below along with your WhatsApp number.',
+    waPhoneHint: 'Use the exact number CallMeBot shows (e.g. +54 9 11 ...).',
     waCopyPhraseBtn: 'Copy phrase',
     waCopiedLabel: 'Copied',
     waLabelInput: 'Name / Alias (optional)',

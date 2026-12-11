@@ -4,6 +4,7 @@ import Layout from '../layouts/Layout.astro';
 import {
   CALLMEBOT_ACTIVATION_PHRASE,
   CALLMEBOT_SETUP_URL,
+  CALLMEBOT_WHATSAPP_ACTIVATE_URL,
 } from '../lib/finanzas/alerts';
 import { getFinanzasCopy } from '../lib/finanzas/i18n';
 import '../styles/finanzas.css';
@@ -242,15 +243,26 @@ const t = getFinanzasCopy(locale);
               <p class="fin-wa-guide-title">{t.waSetupTitle}</p>
               <ol class="fin-wa-steps">
                 <li>
-                  <span>{t.waSetupStep1}</span>{' '}
-                  <a
-                    href={CALLMEBOT_SETUP_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="fin-ext-link"
-                  >
-                    {t.waSetupLinkLabel} ↗
-                  </a>
+                  <span>{t.waSetupStep1}</span>
+                  <div class="fin-wa-step-actions">
+                    <a
+                      id="fin-wa-open-chat"
+                      href={CALLMEBOT_WHATSAPP_ACTIVATE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="fin-btn fin-btn-primary fin-btn-sm fin-wa-activate-link"
+                    >
+                      {t.waOpenWhatsappBtn}
+                    </a>
+                    <a
+                      href={CALLMEBOT_SETUP_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="fin-ext-link fin-wa-fallback-link"
+                    >
+                      {t.waSetupFallbackLabel}
+                    </a>
+                  </div>
                 </li>
                 <li class="fin-wa-phrase-row">
                   <span>{t.waSetupStep2}</span>
@@ -294,6 +306,7 @@ const t = getFinanzasCopy(locale);
                     autocomplete="tel"
                     required
                   />
+                  <small class="fin-field-hint">{t.waPhoneHint}</small>
                 </div>
                 <div class="fin-field">
                   <label for="fin-wa-apikey">{t.waApiKeyInput}</label>
