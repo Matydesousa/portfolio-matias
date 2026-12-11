@@ -506,3 +506,65 @@ export interface HotEntitiesRankingResult {
   totalCandidates: number;
   items: HotEntityRankItem[];
 }
+
+/* ---------------- ALERTAS POR WHATSAPP ---------------- */
+
+export type WhatsappAlertState = 'below' | 'above';
+
+export type WhatsappAlertEventType =
+  'crossed_above' | 'step_up' | 'dropped_below';
+
+export interface WhatsappAlertSubscriber {
+  id: string;
+  label: string;
+  phone: string;
+  apiKey: string;
+  enabled: boolean;
+  createdAt: string;
+  lastAlertState: WhatsappAlertState;
+  lastAlertTier: number | null;
+  lastNotifiedAt: string | null;
+  lastNotifiedPct: number | null;
+  lastEvent: WhatsappAlertEventType | null;
+  lastError: string | null;
+}
+
+export interface WhatsappAlertPublicSubscriber {
+  id: string;
+  label: string;
+  maskedPhone: string;
+  maskedApiKey: string;
+  enabled: boolean;
+  createdAt: string;
+  lastAlertState: WhatsappAlertState;
+  lastAlertTier: number | null;
+  lastNotifiedAt: string | null;
+  lastNotifiedPct: number | null;
+  lastEvent: WhatsappAlertEventType | null;
+  lastError: string | null;
+}
+
+export interface WhatsappAlertsConfigInfo {
+  capitalArs: number;
+  baseProfitPct: number;
+  stepProfitPct: number;
+  includeP2p: boolean;
+  checkIntervalMinutes: number;
+  maxSubscribers: number;
+  setupGuideUrl: string;
+  activationMessage: string;
+}
+
+export interface WhatsappAlertsListResponse {
+  config: WhatsappAlertsConfigInfo;
+  storageMode: 'kv' | 'memory';
+  subscribers: WhatsappAlertPublicSubscriber[];
+}
+
+export interface WhatsappAlertDecision {
+  shouldSend: boolean;
+  event: WhatsappAlertEventType | null;
+  message: string | null;
+  nextState: WhatsappAlertState;
+  nextTier: number | null;
+}

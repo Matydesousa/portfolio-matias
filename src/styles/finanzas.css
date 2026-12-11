@@ -2480,3 +2480,186 @@
     width: 100%;
   }
 }
+
+/* Alertas por WhatsApp */
+.fin-wa-body {
+  margin-top: 14px;
+  display: grid;
+  gap: 14px;
+}
+
+.fin-wa-rule-note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.fin-wa-guide {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #0a1222b8;
+  display: grid;
+  gap: 8px;
+}
+
+.fin-wa-guide-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.fin-wa-steps {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.fin-wa-phrase-row {
+  display: list-item;
+}
+
+.fin-wa-code {
+  display: inline-block;
+  margin: 2px 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #0f1b31;
+  color: var(--accent);
+  font-size: 0.75rem;
+  word-break: break-word;
+}
+
+.fin-wa-form {
+  display: grid;
+  gap: 12px;
+}
+
+.fin-wa-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fin-wa-form-grid .fin-field {
+  min-width: 0;
+}
+
+.fin-wa-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.fin-wa-feedback {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #0b1426a6;
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+
+.fin-wa-feedback[data-tone='positive'] {
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+
+.fin-wa-feedback[data-tone='warning'] {
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #fde68a;
+}
+
+.fin-wa-feedback[data-tone='negative'] {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+.fin-wa-list {
+  display: grid;
+  gap: 10px;
+}
+
+.fin-wa-empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.fin-wa-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #0a1222b8;
+}
+
+.fin-wa-item-info {
+  min-width: 0;
+  flex: 1 1 240px;
+  display: grid;
+  gap: 4px;
+}
+
+.fin-wa-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.fin-wa-item-title {
+  font-size: 0.875rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.fin-wa-item-key {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.fin-wa-item-meta {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.fin-wa-item-error {
+  margin: 0;
+  font-size: 0.75rem;
+  color: #fca5a5;
+  overflow-wrap: anywhere;
+}
+
+.fin-wa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  .fin-wa-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .fin-wa-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

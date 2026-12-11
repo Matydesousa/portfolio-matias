@@ -2329,3 +2329,210 @@ test('simulador manual rápido al final de Mercado: capital independiente y bot�
     ).toBeLessThanOrEqual(width);
   }
 });
+
+test('alertas por WhatsApp: guía CallMeBot, alta, prueba, pausa/reactivación, baja y responsive', async ({
+  page,
+}) => {
+  await page.route('**/api/finanzas/snapshot*', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(createMockSnapshot(1_000_000)),
+    }),
+  );
+
+  interface MockSub {
+    id: string;
+    label: string;
+    maskedPhone: string;
+    maskedApiKey: string;
+    enabled: boolean;
+    createdAt: string;
+    lastAlertState: 'below' | 'above';
+    lastAlertTier: number | null;
+    lastNotifiedAt: string | null;
+    lastNotifiedPct: number | null;
+    lastEvent: 'crossed_above' | 'step_up' | 'dropped_below' | null;
+    lastError: string | null;
+  }
+
+  let subscribers: MockSub[] = [];
+  let alertsGetCount = 0;
+
+  await page.route('**/api/finanzas/alerts/test', async (route) => {
+    const body = route.request().postDataJSON() as { id?: string };
+    const sub = subscribers.find((item) => item.id === body.id);
+    if (!sub) {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: false,
+          error: 'Suscripción no encontrada.',
+        }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ ok: true, subscriber: sub }),
+    });
+  });
+
+  await page.route('**/api/finanzas/alerts', async (route) => {
+    const method = route.request().method();
+    if (method === 'GET') {
+      alertsGetCount += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          config: {
+            capitalArs: 1_000_000,
+            baseProfitPct: 0.5,
+            stepProfitPct: 0.3,
+            includeP2p: true,
+            checkIntervalMinutes: 5,
+            maxSubscribers: 25,
+            setupGuideUrl:
+              'https://www.callmebot.com/blog/free-api-whatsapp-messages/',
+            activationMessage: 'I allow callmebot to send me messages',
+          },
+          storageMode: 'kv',
+          subscribers,
+        }),
+      });
+      return;
+    }
+
+    if (method === 'POST') {
+      const body = route.request().postDataJSON() as {
+        label?: string;
+        phone?: string;
+        apiKey?: string;
+      };
+      const cleanKey = (body.apiKey ?? '').trim();
+      const created: MockSub = {
+        id: 'wa-sub-1',
+        label: (body.label ?? '').trim(),
+        maskedPhone: '+5491 ••••5678',
+        maskedApiKey: `•••${cleanKey.slice(-3)}`,
+        enabled: true,
+        createdAt: '2026-12-11T12:00:00.000Z',
+        lastAlertState: 'below',
+        lastAlertTier: null,
+        lastNotifiedAt: null,
+        lastNotifiedPct: null,
+        lastEvent: null,
+        lastError: null,
+      };
+      subscribers = [created];
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          status: 201,
+          subscriber: created,
+          welcomeSent: true,
+          welcomeError: null,
+        }),
+      });
+      return;
+    }
+
+    if (method === 'PATCH') {
+      const body = route.request().postDataJSON() as {
+        id?: string;
+        enabled?: boolean;
+      };
+      subscribers = subscribers.map((item) =>
+        item.id === body.id
+          ? { ...item, enabled: Boolean(body.enabled) }
+          : item,
+      );
+      const updated = subscribers.find((item) => item.id === body.id);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, subscriber: updated }),
+      });
+      return;
+    }
+
+    if (method === 'DELETE') {
+      const body = route.request().postDataJSON() as { id?: string };
+      subscribers = subscribers.filter((item) => item.id !== body.id);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, id: body.id }),
+      });
+      return;
+    }
+
+    await route.continue();
+  });
+
+  await page.goto('/finanzas');
+
+  // Al iniciar no hace fetch innecesario hasta abrir el desplegable
+  await expect(page.locator('#fin-best-container .fin-kpis')).toBeVisible();
+  expect(alertsGetCount).toBe(0);
+
+  const waDetails = page.locator('#fin-wa-details');
+  await waDetails.locator('summary').click();
+  await expect(waDetails).toHaveJSProperty('open', true);
+  expect(alertsGetCount).toBe(1);
+  await expect(page.locator('#fin-wa-list')).toContainText(
+    'Todavía no hay números adheridos',
+  );
+  await expect(page.locator('#fin-wa-details .fin-wa-code')).toContainText(
+    'I allow callmebot to send me messages',
+  );
+
+  // Adhiere número
+  await page.locator('#fin-wa-label').fill('Matías');
+  await page.locator('#fin-wa-phone').fill('+54 9 11 1234-5678');
+  await page.locator('#fin-wa-apikey').fill('778899');
+  await page.locator('#fin-wa-submit').click();
+
+  await expect(page.locator('#fin-wa-feedback')).toContainText(
+    'Número adherido y confirmación enviada por WhatsApp.',
+  );
+  const item = page.locator('#fin-wa-list .fin-wa-item');
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText('Matías (+5491 ••••5678)');
+  await expect(item).toContainText('Key •••899');
+  await expect(item).toContainText('Activa');
+  await expect(page.locator('#fin-wa-summary')).toContainText('1 activas');
+
+  // Probar
+  await item.getByRole('button', { name: 'Probar' }).click();
+  await expect(page.locator('#fin-wa-feedback')).toContainText(
+    'Mensaje de prueba enviado por WhatsApp.',
+  );
+
+  // Pausar y reactivar
+  await item.getByRole('button', { name: 'Pausar' }).click();
+  await expect(item).toContainText('Pausada');
+  await item.getByRole('button', { name: 'Activar' }).click();
+  await expect(item).toContainText('Activa');
+
+  // Cero overflow horizontal con el panel abierto y un número adherido
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      `overflow alertas WhatsApp en ${width}px`,
+    ).toBeLessThanOrEqual(width);
+  }
+
+  // Eliminar
+  await item.getByRole('button', { name: 'Eliminar' }).click();
+  await expect(page.locator('#fin-wa-list .fin-wa-item')).toHaveCount(0);
+  await expect(page.locator('#fin-wa-list')).toContainText(
+    'Todavía no hay números adheridos',
+  );
+});

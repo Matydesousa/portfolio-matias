@@ -29,6 +29,7 @@ import type {
   OfficialUsdQuote,
   StablecoinSymbol,
 } from '../lib/finanzas/types';
+import { createWhatsappAlertsController } from './finance-alerts';
 import { createEntitiesController } from './finance-entities';
 import { createHistoryController } from './finance-history';
 
@@ -367,6 +368,8 @@ export function initializeFinanceDashboard(): void {
     locale,
     initialCapitalArs: prefs.capitalArs,
   });
+
+  createWhatsappAlertsController({ locale });
 
   // Sincronizar UI inicial desde preferencias
   capitalInput.value = new Intl.NumberFormat('es-AR', {

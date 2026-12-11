@@ -1,6 +1,10 @@
 ---
 import type { Locale } from '../i18n/ui';
 import Layout from '../layouts/Layout.astro';
+import {
+  CALLMEBOT_ACTIVATION_PHRASE,
+  CALLMEBOT_SETUP_URL,
+} from '../lib/finanzas/alerts';
 import { getFinanzasCopy } from '../lib/finanzas/i18n';
 import '../styles/finanzas.css';
 
@@ -218,6 +222,118 @@ const t = getFinanzasCopy(locale);
               <legend>{t.plansLegend}</legend>
               <div id="fin-plans-list" class="fin-platform-grid"></div>
             </fieldset>
+          </div>
+        </details>
+
+        <details
+          id="fin-wa-details"
+          class="fin-platforms-details fin-wa-details"
+        >
+          <summary>
+            <span>{t.waAlertsTitle}</span>
+            <span id="fin-wa-summary" class="fin-platforms-count">
+              {t.waAlertsSummaryDefault}
+            </span>
+          </summary>
+          <div class="fin-wa-body">
+            <p class="fin-wa-rule-note">{t.waAlertsRuleNote}</p>
+
+            <div class="fin-wa-guide">
+              <p class="fin-wa-guide-title">{t.waSetupTitle}</p>
+              <ol class="fin-wa-steps">
+                <li>
+                  <span>{t.waSetupStep1}</span>{' '}
+                  <a
+                    href={CALLMEBOT_SETUP_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="fin-ext-link"
+                  >
+                    {t.waSetupLinkLabel} ↗
+                  </a>
+                </li>
+                <li class="fin-wa-phrase-row">
+                  <span>{t.waSetupStep2}</span>
+                  <code class="fin-wa-code">{CALLMEBOT_ACTIVATION_PHRASE}</code>
+                  <button
+                    id="fin-wa-copy-phrase"
+                    type="button"
+                    class="fin-btn fin-btn-sm"
+                    data-phrase={CALLMEBOT_ACTIVATION_PHRASE}
+                  >
+                    {t.waCopyPhraseBtn}
+                  </button>
+                </li>
+                <li>{t.waSetupStep3}</li>
+              </ol>
+            </div>
+
+            <form id="fin-wa-form" class="fin-wa-form" novalidate>
+              <div class="fin-wa-form-grid">
+                <div class="fin-field">
+                  <label for="fin-wa-label">{t.waLabelInput}</label>
+                  <input
+                    id="fin-wa-label"
+                    name="label"
+                    type="text"
+                    class="fin-input"
+                    maxlength="40"
+                    placeholder={t.waLabelPlaceholder}
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="fin-field">
+                  <label for="fin-wa-phone">{t.waPhoneInput}</label>
+                  <input
+                    id="fin-wa-phone"
+                    name="phone"
+                    type="tel"
+                    inputmode="tel"
+                    class="fin-input fin-num"
+                    placeholder={t.waPhonePlaceholder}
+                    autocomplete="tel"
+                    required
+                  />
+                </div>
+                <div class="fin-field">
+                  <label for="fin-wa-apikey">{t.waApiKeyInput}</label>
+                  <input
+                    id="fin-wa-apikey"
+                    name="apiKey"
+                    type="text"
+                    class="fin-input fin-num"
+                    maxlength="64"
+                    placeholder={t.waApiKeyPlaceholder}
+                    autocomplete="off"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div class="fin-wa-form-actions">
+                <label class="fin-checkbox-line">
+                  <input id="fin-wa-send-welcome" type="checkbox" checked />
+                  <span>{t.waWelcomeCheck}</span>
+                </label>
+                <button
+                  id="fin-wa-submit"
+                  type="submit"
+                  class="fin-btn fin-btn-primary fin-btn-sm"
+                >
+                  {t.waSubscribeBtn}
+                </button>
+              </div>
+            </form>
+
+            <p
+              id="fin-wa-feedback"
+              class="fin-wa-feedback"
+              role="status"
+              aria-live="polite"
+              hidden
+            ></p>
+
+            <div id="fin-wa-list" class="fin-wa-list"></div>
           </div>
         </details>
       </section>

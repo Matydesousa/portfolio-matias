@@ -1,4 +1,12 @@
 import {
+  addAlertSubscriber,
+  deleteAlertSubscriber,
+  dispatchWhatsappAlertsForSnapshot,
+  getWhatsappAlertsPayload,
+  sendTestAlertToSubscriber,
+  updateAlertSubscriber,
+} from './alerts-service';
+import {
   buildClearSessionCookie,
   buildSessionCookie,
   createSessionToken,
@@ -252,6 +260,106 @@ const handler: WorkerHandler = {
       return jsonResponse(history, 200);
     }
 
+    if (pathname === '/api/finanzas/alerts') {
+      const session = await authenticateRequest(request, env);
+      if (!session.valid) {
+        return jsonResponse({ error: 'No autorizado' }, 401);
+      }
+
+      if (request.method === 'GET') {
+        const payload = await getWhatsappAlertsPayload(env);
+        return jsonResponse(payload, 200);
+      }
+
+      if (
+        request.method !== 'POST' &&
+        request.method !== 'PATCH' &&
+        request.method !== 'DELETE'
+      ) {
+        return jsonResponse({ error: 'Método no permitido' }, 405, {
+          Allow: 'GET, POST, PATCH, DELETE',
+        });
+      }
+
+      if (!isSameOriginRequest(request)) {
+        return jsonResponse({ error: 'Origen no permitido' }, 403);
+      }
+
+      let body: Record<string, unknown> = {};
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        body = {};
+      }
+
+      if (request.method === 'POST') {
+        const result = await addAlertSubscriber(env, {
+          phone: typeof body.phone === 'string' ? body.phone : '',
+          apiKey: typeof body.apiKey === 'string' ? body.apiKey : '',
+          label: typeof body.label === 'string' ? body.label : undefined,
+          sendWelcome:
+            typeof body.sendWelcome === 'boolean' ? body.sendWelcome : true,
+        });
+        if (!result.ok) {
+          return jsonResponse({ error: result.error }, result.status);
+        }
+        return jsonResponse(result, 201);
+      }
+
+      if (request.method === 'PATCH') {
+        const result = await updateAlertSubscriber(env, {
+          id: typeof body.id === 'string' ? body.id : '',
+          enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+          label: typeof body.label === 'string' ? body.label : undefined,
+        });
+        if (!result.ok) {
+          return jsonResponse({ error: result.error }, result.status);
+        }
+        return jsonResponse(result, 200);
+      }
+
+      const id =
+        (typeof body.id === 'string' ? body.id : '') ||
+        url.searchParams.get('id') ||
+        '';
+      const deleted = await deleteAlertSubscriber(env, id);
+      if (!deleted.ok) {
+        return jsonResponse({ error: deleted.error }, deleted.status);
+      }
+      return jsonResponse({ ok: true, id }, 200);
+    }
+
+    if (pathname === '/api/finanzas/alerts/test') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Método no permitido' }, 405, {
+          Allow: 'POST',
+        });
+      }
+      const session = await authenticateRequest(request, env);
+      if (!session.valid) {
+        return jsonResponse({ error: 'No autorizado' }, 401);
+      }
+      if (!isSameOriginRequest(request)) {
+        return jsonResponse({ error: 'Origen no permitido' }, 403);
+      }
+
+      let body: Record<string, unknown> = {};
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return jsonResponse({ error: 'Cuerpo JSON inválido' }, 400);
+      }
+
+      const result = await sendTestAlertToSubscriber(
+        env,
+        typeof body.id === 'string' ? body.id : '',
+      );
+      if (!result.ok) {
+        return jsonResponse(result, result.status);
+      }
+      return jsonResponse(result, 200);
+    }
+
     if (pathname.startsWith('/api/')) {
       return jsonResponse({ error: 'Endpoint no encontrado' }, 404);
     }
@@ -292,7 +400,24 @@ const handler: WorkerHandler = {
   },
 
   async scheduled(event: WorkerScheduledEvent, env: WorkerEnv): Promise<void> {
-    await recordMarketHistorySample(env).catch(() => {});
+    const nowMs = Date.now();
+    const snapshot = await getMarketSnapshot({
+      capitalArs: 1_000_000,
+      forceRefresh: true,
+      nowMs,
+    }).catch(() => null);
+
+    if (snapshot) {
+      await Promise.allSettled([
+        recordMarketHistorySample(env, {
+          nowMs,
+          snapshot,
+          skipIfFresh: true,
+        }),
+        dispatchWhatsappAlertsForSnapshot(env, snapshot, { nowMs }),
+      ]);
+    }
+
     if (event.cron === '0 9 * * *') {
       await getEntitiesCatalog({ forceRefresh: true }).catch(() => {});
     }

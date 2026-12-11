@@ -5,6 +5,7 @@ import {
   type StatsLiveState,
 } from '../src/lib/finanzas/history';
 import type {
+  MarketSnapshot,
   MarketStatisticsSnapshot,
   RecordedDailyStats,
 } from '../src/lib/finanzas/types';
@@ -102,17 +103,34 @@ async function saveStoredStatsState(
 
 export async function recordMarketHistorySample(
   env: WorkerEnv,
-  options: { nowMs?: number } = {},
+  options: {
+    nowMs?: number;
+    snapshot?: MarketSnapshot;
+    skipIfFresh?: boolean;
+  } = {},
 ): Promise<{
   live: StatsLiveState;
   daily: RecordedDailyStats[];
   storageMode: 'kv' | 'memory';
 }> {
   const nowMs = options.nowMs ?? Date.now();
-  const [stored, snapshot] = await Promise.all([
-    loadStoredStatsState(env),
-    getMarketSnapshot({ capitalArs: 1_000_000, forceRefresh: true, nowMs }),
-  ]);
+  const stored = await loadStoredStatsState(env);
+
+  if (options.skipIfFresh && stored.live.intraday.length > 0) {
+    const latestEpochMs =
+      stored.live.intraday[stored.live.intraday.length - 1].epochMs;
+    if (nowMs - latestEpochMs < SAMPLE_STALE_INTERVAL_MS) {
+      return stored;
+    }
+  }
+
+  const snapshot =
+    options.snapshot ??
+    (await getMarketSnapshot({
+      capitalArs: 1_000_000,
+      forceRefresh: true,
+      nowMs,
+    }));
 
   const sample = buildStatsSampleFromMarket(snapshot, nowMs);
   const rolled = appendStatsSampleAndRollup({

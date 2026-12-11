@@ -49,12 +49,34 @@ import {
   applyLocalArP2pUsdSanitization,
   parseBinanceP2pLocalUsdPrice,
 } from '../src/lib/finanzas/p2p-usd';
+import {
+  buildCallMeBotUrl,
+  computeProfitTier,
+  evaluateSubscriberAlert,
+  isCallMeBotResponseOk,
+  maskApiKey,
+  maskWhatsappPhone,
+  normalizeCallMeBotApiKey,
+  normalizeWhatsappPhone,
+  toPublicAlertSubscriber,
+} from '../src/lib/finanzas/alerts';
 import type {
+  ArbitrageOpportunity,
   CryptoQuote,
   MarketSnapshot,
   OfficialUsdQuote,
   UsdtFeesMap,
+  WhatsappAlertSubscriber,
 } from '../src/lib/finanzas/types';
+import {
+  addAlertSubscriber,
+  deleteAlertSubscriber,
+  dispatchWhatsappAlertsForSnapshot,
+  getWhatsappAlertsPayload,
+  sendTestAlertToSubscriber,
+  updateAlertSubscriber,
+} from '../worker/alerts-service';
+import type { KVNamespaceLike, WorkerEnv } from '../worker/env';
 import {
   buildClearSessionCookie,
   buildSessionCookie,
@@ -2161,4 +2183,350 @@ test('Binance P2P USD: filtra solo bancos locales AR y bloquea precios de billet
 
   expect(opps.some((o) => o.buyUsdt.slug === 'binancep2p')).toBe(false);
   expect(opps[0].buyUsdt.slug).toBe('fiwind');
+});
+
+function createFakeKv(): KVNamespaceLike {
+  const store = new Map<string, string>();
+  return {
+    async get(key: string, type?: 'text' | 'json') {
+      const val = store.get(key);
+      if (val === undefined) return null;
+      return type === 'json' ? JSON.parse(val) : val;
+    },
+    async put(key: string, value: string) {
+      store.set(key, value);
+    },
+    async delete(key: string) {
+      store.delete(key);
+    },
+  };
+}
+
+function makeFakeAlertOpp(
+  profitPct: number,
+  isP2pRoute = true,
+): ArbitrageOpportunity {
+  const capitalArs = 1_000_000;
+  const netProfitArs = Math.round(capitalArs * (profitPct / 100));
+  return {
+    id: 'opp-test',
+    stablecoin: 'USDT',
+    bank: makeBank({ slug: 'brubank', name: 'Brubank', ask: 1630 }),
+    buyUsdt: makeCrypto({
+      slug: 'fiwind',
+      name: 'Fiwind',
+      totalAsk: 1.01,
+    }),
+    sellUsdt: makeCrypto({
+      slug: isP2pRoute ? 'binancep2p' : 'satoshitango',
+      name: isP2pRoute ? 'Binance P2P' : 'SatoshiTango',
+      totalBid: 1700,
+    }),
+    capitalArs,
+    usdAcquired: 613.5,
+    usdtAcquiredGross: 607.4,
+    withdrawFeeUsdt: 0,
+    depositFeeUsdt: 0,
+    totalTransferFeeUsdt: 0,
+    transferFeePctOfCapital: 0,
+    usdtNet: 607.4,
+    finalArs: capitalArs + netProfitArs,
+    additionalCostsArs: 0,
+    includedTradingFeesEstArs: 0,
+    netProfitArs,
+    profitPct,
+    usdTransferCompatibility: 'direct',
+    cryptoTransferType: 'onchain',
+    transferNetwork: 'TON',
+    isTransferBonified: true,
+    isTransferVerified: true,
+    transferRequiresMemo: true,
+    transferMinWithdrawUsdt: 1,
+    transferMinDepositUsdt: null,
+    transferMeetsMinimums: true,
+    transferFeeUpdatedAt: null,
+    availableNetworks: [],
+    hasStaleData: false,
+    hasClosedMarket: false,
+    isUserPlanEligible: true,
+    isP2pRoute,
+    isOperable: true,
+    warnings: [],
+  };
+}
+
+test('alertas WhatsApp: máquina de estados anti-spam (0,5 %, escalones +0,3 % y bajada < 0,5 %)', () => {
+  expect(computeProfitTier(0.49)).toBeNull();
+  expect(computeProfitTier(0.5)).toBe(0);
+  expect(computeProfitTier(0.79)).toBe(0);
+  expect(computeProfitTier(0.8)).toBe(1);
+  expect(computeProfitTier(1.09)).toBe(1);
+  expect(computeProfitTier(1.1)).toBe(2);
+  expect(computeProfitTier(1.4)).toBe(3);
+
+  let sub: WhatsappAlertSubscriber = {
+    id: 'sub-1',
+    label: 'Matías',
+    phone: '5491112345678',
+    apiKey: '998877',
+    enabled: true,
+    createdAt: '2026-12-11T10:00:00.000Z',
+    lastAlertState: 'below',
+    lastAlertTier: null,
+    lastNotifiedAt: null,
+    lastNotifiedPct: null,
+    lastEvent: null,
+    lastError: null,
+  };
+
+  const applyDecision = (
+    opp: ArbitrageOpportunity | null,
+  ): ReturnType<typeof evaluateSubscriberAlert> => {
+    const decision = evaluateSubscriberAlert({
+      subscriber: sub,
+      bestOpportunity: opp,
+      nowMs: 1_796_980_000_000,
+    });
+    if (decision.shouldSend) {
+      sub = {
+        ...sub,
+        lastAlertState: decision.nextState,
+        lastAlertTier: decision.nextTier,
+        lastEvent: decision.event,
+      };
+    }
+    return decision;
+  };
+
+  // 0,30 % -> por debajo de 0,5 %, no envía
+  expect(applyDecision(makeFakeAlertOpp(0.3)).shouldSend).toBe(false);
+
+  // 0,54 % -> cruza umbral inicial (tier 0)
+  const cross = applyDecision(makeFakeAlertOpp(0.54));
+  expect(cross.shouldSend).toBe(true);
+  expect(cross.event).toBe('crossed_above');
+  expect(cross.nextTier).toBe(0);
+  expect(cross.message).toContain('+0,54 %');
+  expect(cross.message).toContain('TON');
+
+  // 0,65 % y 0,79 % -> mismo escalón [0,5; 0,8), NO repite mensaje
+  expect(applyDecision(makeFakeAlertOpp(0.65)).shouldSend).toBe(false);
+  expect(applyDecision(makeFakeAlertOpp(0.79)).shouldSend).toBe(false);
+
+  // 0,83 % -> sube al escalón +0,8 % (tier 1)
+  const step1 = applyDecision(makeFakeAlertOpp(0.83));
+  expect(step1.shouldSend).toBe(true);
+  expect(step1.event).toBe('step_up');
+  expect(step1.nextTier).toBe(1);
+
+  // Oscila a 0,72 % (sin bajar de 0,5 %) y vuelve a 0,85 % -> NO repite
+  expect(applyDecision(makeFakeAlertOpp(0.72)).shouldSend).toBe(false);
+  expect(applyDecision(makeFakeAlertOpp(0.85)).shouldSend).toBe(false);
+
+  // 1,12 % -> sube al escalón +1,1 % (tier 2)
+  const step2 = applyDecision(makeFakeAlertOpp(1.12));
+  expect(step2.shouldSend).toBe(true);
+  expect(step2.event).toBe('step_up');
+  expect(step2.nextTier).toBe(2);
+
+  // 0,41 % -> baja de +0,5 %, envía aviso único y resetea a below
+  const dropped = applyDecision(makeFakeAlertOpp(0.41));
+  expect(dropped.shouldSend).toBe(true);
+  expect(dropped.event).toBe('dropped_below');
+  expect(sub.lastAlertState).toBe('below');
+  expect(sub.lastAlertTier).toBeNull();
+
+  // 0,38 % -> sigue below, silencio
+  expect(applyDecision(makeFakeAlertOpp(0.38)).shouldSend).toBe(false);
+
+  // 0,56 % -> vuelve a cruzar +0,5 % tras haber bajado
+  const reCross = applyDecision(makeFakeAlertOpp(0.56));
+  expect(reCross.shouldSend).toBe(true);
+  expect(reCross.event).toBe('crossed_above');
+
+  // Sin vueltas operables estando 'above' -> también dispara dropped_below
+  const droppedNoOpps = applyDecision(null);
+  expect(droppedNoOpps.shouldSend).toBe(true);
+  expect(droppedNoOpps.event).toBe('dropped_below');
+});
+
+test('alertas WhatsApp: validación, enmascarado y parser de respuestas CallMeBot', () => {
+  expect(normalizeWhatsappPhone('+54 9 11 5555-1234')).toBe('5491155551234');
+  expect(normalizeWhatsappPhone('005491155551234')).toBe('5491155551234');
+  expect(normalizeWhatsappPhone('1234')).toBeNull();
+
+  expect(normalizeCallMeBotApiKey(' 123456 ')).toBe('123456');
+  expect(normalizeCallMeBotApiKey('bad key!')).toBeNull();
+
+  expect(maskWhatsappPhone('5491155551234')).toBe('+5491 ••••1234');
+  expect(maskApiKey('9876543')).toBe('•••543');
+
+  const url = buildCallMeBotUrl('5491155551234', 'secret99', 'Hola mundo');
+  expect(url).toBe(
+    'https://api.callmebot.com/whatsapp.php?phone=5491155551234&text=Hola%20mundo&apikey=secret99',
+  );
+
+  expect(isCallMeBotResponseOk(200, 'Message queued').ok).toBe(true);
+  expect(
+    isCallMeBotResponseOk(200, 'ERROR: APIKey is invalid for this number').ok,
+  ).toBe(false);
+  expect(isCallMeBotResponseOk(500, 'Server down').ok).toBe(false);
+
+  const pub = toPublicAlertSubscriber({
+    id: '1',
+    label: 'Test',
+    phone: '5491155551234',
+    apiKey: 'supersecret123',
+    enabled: true,
+    createdAt: '2026-12-11T00:00:00.000Z',
+    lastAlertState: 'below',
+    lastAlertTier: null,
+    lastNotifiedAt: null,
+    lastNotifiedPct: null,
+    lastEvent: null,
+    lastError: null,
+  });
+  expect('apiKey' in pub).toBe(false);
+  expect('phone' in pub).toBe(false);
+  expect(pub.maskedApiKey).toBe('•••123');
+});
+
+test('alertas WhatsApp worker service: CRUD KV, reintento ante fallo y despacho P2P 1M ARS', async () => {
+  const kv = createFakeKv();
+  const env: WorkerEnv = {
+    FINANZAS_HISTORY: kv,
+    ASSETS: { fetch: async () => new Response('ok') },
+  };
+
+  const sentCalls: string[] = [];
+  let failCallMeBot = false;
+  const mockFetch: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input.toString();
+    sentCalls.push(url);
+    if (failCallMeBot) {
+      return new Response('ERROR: temporary issue', { status: 200 });
+    }
+    return new Response('Message queued', { status: 200 });
+  };
+
+  // Alta
+  const added = await addAlertSubscriber(
+    env,
+    { phone: '+54 9 11 4444-5555', apiKey: '654321', label: 'Matías' },
+    { fetchImpl: mockFetch, nowMs: 1_796_980_000_000 },
+  );
+  expect(added.ok).toBe(true);
+  if (!added.ok) return;
+  expect(added.welcomeSent).toBe(true);
+  expect(added.subscriber.maskedApiKey).toBe('•••321');
+  expect(sentCalls.length).toBe(1);
+
+  // Duplicado -> 409
+  const dup = await addAlertSubscriber(
+    env,
+    { phone: '5491144445555', apiKey: '999999' },
+    { fetchImpl: mockFetch },
+  );
+  expect(dup.ok).toBe(false);
+  if (!dup.ok) expect(dup.status).toBe(409);
+
+  // Snapshot con oportunidad > 0,5 % incluyendo P2P para $ 1.000.000
+  const buildSnapshotForSellPrice = (sellPriceArs: number): MarketSnapshot => ({
+    fetchedAt: '2026-12-11T12:00:00.000Z',
+    capitalArs: 1_000_000,
+    volumeUsdt: 600,
+    referenceUsdAsk: 1600,
+    cached: false,
+    sources: {
+      comparadolar: { ok: true, status: 'live', updatedAt: null },
+      usdtUsd: { ok: true, status: 'live', updatedAt: null },
+      usdtArs: { ok: true, status: 'live', updatedAt: null },
+      fees: { ok: true, status: 'live', updatedAt: null },
+    },
+    officialUsd: [makeBank({ slug: 'brubank', name: 'Brubank', ask: 1600 })],
+    usdtUsd: [
+      makeCrypto({
+        slug: 'fiwind',
+        name: 'Fiwind',
+        totalAsk: 1.0,
+        usdDepositMethod: 'cbu_ar',
+      }),
+    ],
+    usdtArs: [
+      makeCrypto({
+        slug: 'binancep2p',
+        name: 'Binance P2P',
+        totalBid: sellPriceArs,
+        arsWithdrawMethod: 'p2p',
+      }),
+    ],
+    usdtFees: {
+      fiwind: { TON: { withdraw: 0, time: 1796980000 } },
+      binancep2p: { TON: { withdraw: 0, time: 1796980000 } },
+    },
+    opportunities: [],
+  });
+
+  // Si CallMeBot falla, NO avanza lastAlertState y reintenta en el ciclo siguiente
+  failCallMeBot = true;
+  const failedRun = await dispatchWhatsappAlertsForSnapshot(
+    env,
+    buildSnapshotForSellPrice(1612), // +0,75 %
+    { fetchImpl: mockFetch, nowMs: 1_796_980_300_000 },
+  );
+  expect(failedRun.errors).toBe(1);
+  expect(failedRun.sent).toBe(0);
+  let listAfterFail = await getWhatsappAlertsPayload(env);
+  expect(listAfterFail.subscribers[0].lastAlertState).toBe('below');
+  expect(listAfterFail.subscribers[0].lastError).toContain('ERROR');
+
+  // Se recupera CallMeBot -> reintenta y envía tier 0 (+0,75 %)
+  failCallMeBot = false;
+  const okRun = await dispatchWhatsappAlertsForSnapshot(
+    env,
+    buildSnapshotForSellPrice(1612),
+    { fetchImpl: mockFetch, nowMs: 1_796_980_600_000 },
+  );
+  expect(okRun).toEqual({ checked: 1, sent: 1, errors: 0 });
+
+  // Siguiente ciclo sigue en +0,75 % (mismo escalón) -> NO repite
+  const repeatRun = await dispatchWhatsappAlertsForSnapshot(
+    env,
+    buildSnapshotForSellPrice(1612),
+    { fetchImpl: mockFetch, nowMs: 1_796_980_900_000 },
+  );
+  expect(repeatRun).toEqual({ checked: 1, sent: 0, errors: 0 });
+
+  // Sube a +0,90 % (escalón >= +0,80 %) -> envía step_up
+  const stepRun = await dispatchWhatsappAlertsForSnapshot(
+    env,
+    buildSnapshotForSellPrice(1614.4),
+    { fetchImpl: mockFetch, nowMs: 1_796_981_200_000 },
+  );
+  expect(stepRun).toEqual({ checked: 1, sent: 1, errors: 0 });
+
+  // Test manual
+  const testRes = await sendTestAlertToSubscriber(env, added.subscriber.id, {
+    fetchImpl: mockFetch,
+  });
+  expect(testRes.ok).toBe(true);
+
+  // Pausar -> no despacha nada cuando baja
+  const paused = await updateAlertSubscriber(env, {
+    id: added.subscriber.id,
+    enabled: false,
+  });
+  expect(paused.ok).toBe(true);
+  const pausedRun = await dispatchWhatsappAlertsForSnapshot(
+    env,
+    buildSnapshotForSellPrice(1600),
+    { fetchImpl: mockFetch, nowMs: 1_796_981_500_000 },
+  );
+  expect(pausedRun).toEqual({ checked: 0, sent: 0, errors: 0 });
+
+  // Eliminar
+  const deleted = await deleteAlertSubscriber(env, added.subscriber.id);
+  expect(deleted.ok).toBe(true);
+  listAfterFail = await getWhatsappAlertsPayload(env);
+  expect(listAfterFail.subscribers.length).toBe(0);
 });
