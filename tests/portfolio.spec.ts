@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { getProjects } from '../src/i18n/content';
 
 test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
   const errors: string[] = [];
@@ -18,23 +19,26 @@ test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
     visibleProjects.evaluateAll((links) =>
       links.map((link) => link.getAttribute('href')),
     );
-  const paths = [
+  const paths = getProjects().map((project) => `/proyectos/${project.slug}/`);
+  const featuredPaths = [
     '/proyectos/torneohub/',
     '/proyectos/oax-demo/',
     '/proyectos/arbitraje-financiero/',
     '/proyectos/notas-pendientes/',
     '/proyectos/simulador-ferroviario/',
-    '/proyectos/simulador-bancario/',
-    '/proyectos/gestion-hotel/',
   ];
-  const more = page.locator('.more-projects > summary');
+  const more = page.locator('.more-projects-action');
   await expect(more).toHaveText('Ver más proyectos', { useInnerText: true });
-  expect(await displayedPaths()).toEqual(paths.slice(0, 5));
+  expect(await displayedPaths()).toEqual(featuredPaths);
   await expect(
     page.getByRole('link', { name: 'Simulador bancario', exact: true }),
   ).toHaveCount(0);
-  await more.click();
-  expect(await displayedPaths()).toEqual(paths);
+  for (let shown = 5; shown < paths.length; shown += 5) {
+    await expect(more).toHaveText('Ver más proyectos');
+    await more.click();
+    expect(await displayedPaths()).toEqual(paths.slice(0, shown + 5));
+    await expect(visibleProjects.nth(shown)).toBeFocused();
+  }
   await expect(more).toHaveText('Mostrar menos proyectos', {
     useInnerText: true,
   });
@@ -48,7 +52,7 @@ test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
     ).toBe(true);
   }
   await more.click();
-  expect(await displayedPaths()).toEqual(paths.slice(0, 5));
+  expect(await displayedPaths()).toEqual(featuredPaths);
   await page
     .getByRole('link', { name: 'Notas y pendientes', exact: true })
     .click();
@@ -265,10 +269,12 @@ test('el portfolio y sus enlaces funcionan sin JavaScript', async ({
   await expect(
     page.getByRole('heading', { name: 'Matías De Sousa', exact: true }),
   ).toBeVisible();
-  const more = page.locator('.more-projects > summary');
+  const more = page.locator('.more-projects > summary:visible');
   await more.focus();
   await more.press('Enter');
-  await expect(page.locator('.repository-link:visible')).toHaveCount(7);
+  await expect(page.locator('.repository-link:visible')).toHaveCount(
+    Math.min(10, getProjects().length),
+  );
   await page.keyboard.press('Tab');
   const bank = page.getByRole('link', {
     name: 'Simulador bancario',

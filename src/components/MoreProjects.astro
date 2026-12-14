@@ -1,0 +1,136 @@
+---
+import type { Project } from '../data/projects';
+import { featuredProjectCount } from '../i18n/content';
+import { getUI, type Locale } from '../i18n/ui';
+import RepositoryList from './RepositoryList.astro';
+
+interface Props {
+  projects: Project[];
+  locale: Locale;
+}
+
+const { projects, locale } = Astro.props;
+const t = getUI(locale);
+const batches = Array.from(
+  { length: Math.ceil(projects.length / featuredProjectCount) },
+  (_, index) => {
+    const start = index * featuredProjectCount;
+    return projects.slice(start, start + featuredProjectCount);
+  },
+);
+---
+
+<more-projects>
+  <div id="additional-projects">
+    {batches.map((batch) => (
+      <details class="more-projects">
+        <summary class="button button-secondary">
+          <span class="projects-expand-label">{t.showMoreProjects}</span>
+          <span class="projects-collapse-label">{t.showFewerProjects}</span>
+        </summary>
+        <RepositoryList projects={batch} locale={locale} />
+      </details>
+    ))}
+  </div>
+  <button
+    class="button button-secondary more-projects-action"
+    type="button"
+    aria-controls="additional-projects"
+    data-collapse-label={t.showFewerProjects}
+    hidden
+  >
+    <span class="more-projects-label">{t.showMoreProjects}</span>
+    <span class="more-projects-chevron" aria-hidden="true"></span>
+  </button>
+</more-projects>
+
+<script>
+  class MoreProjects extends HTMLElement {
+    connectedCallback() {
+      if (this.hasAttribute('data-enhanced')) return;
+
+      const batches = [...this.querySelectorAll<HTMLDetailsElement>('details')];
+      const button = this.querySelector<HTMLButtonElement>(
+        '.more-projects-action',
+      );
+      const label = button?.querySelector('.more-projects-label');
+      if (!button || !label || !batches.length) return;
+
+      const expandLabel = label.textContent?.trim() ?? '';
+      const collapseLabel = button.dataset.collapseLabel ?? expandLabel;
+      const nextBatch = () => batches.find((batch) => !batch.open);
+      const updateButton = () => {
+        const hasMore = Boolean(nextBatch());
+        label.textContent = hasMore ? expandLabel : collapseLabel;
+        button.toggleAttribute('data-collapse', !hasMore);
+      };
+      updateButton();
+      this.setAttribute('data-enhanced', '');
+      button.hidden = false;
+
+      button.addEventListener('click', () => {
+        const next = nextBatch();
+        if (next) {
+          next.open = true;
+          next.querySelector('a')?.focus({ preventScroll: true });
+        } else {
+          for (const batch of batches) batch.open = false;
+          button.focus();
+        }
+        updateButton();
+      });
+    }
+  }
+
+  customElements.define('more-projects', MoreProjects);
+</script>
+
+<style>
+  more-projects {
+    display: block;
+  }
+  .more-projects:not([open]) ~ .more-projects,
+  .more-projects:not([open]) .projects-collapse-label,
+  .more-projects[open] .projects-expand-label,
+  more-projects[data-enhanced] summary,
+  .more-projects-action[hidden] {
+    display: none;
+  }
+  .more-projects > summary {
+    display: inline-flex;
+    gap: 10px;
+    min-height: 44px;
+    list-style: none;
+  }
+  .more-projects > summary::-webkit-details-marker {
+    display: none;
+  }
+  .more-projects > summary::after,
+  .more-projects-chevron {
+    width: 0.45em;
+    height: 0.45em;
+    border-right: 1px solid currentColor;
+    border-bottom: 1px solid currentColor;
+    content: '';
+    transform: translateY(-0.15em) rotate(45deg);
+  }
+  .more-projects[open] > summary::after,
+  .more-projects-action[data-collapse] .more-projects-chevron {
+    transform: translateY(0.15em) rotate(225deg);
+  }
+  .more-projects[open] > :global(.repository-list) {
+    margin-top: 16px;
+  }
+  more-projects[data-enhanced] .more-projects,
+  more-projects[data-enhanced] .more-projects > :global(.repository-list) {
+    margin-top: 0;
+  }
+  more-projects[data-enhanced] :global(.repository-list) {
+    border-top: 0;
+  }
+  .more-projects-action {
+    gap: 10px;
+    margin-top: 20px;
+    min-height: 44px;
+  }
+</style>

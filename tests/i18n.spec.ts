@@ -39,12 +39,17 @@ test('English homepage, language switch, metadata and localized navigation', asy
   await expect(visibleProjects.locator('h3')).toHaveText(
     getFeaturedProjects('en').map((project) => project.title),
   );
-  const more = page.locator('.more-projects > summary');
-  await expect(more).toHaveText('View more projects', { useInnerText: true });
-  await more.click();
-  await expect(visibleProjects).toHaveCount(7);
+  const more = page.locator('.more-projects-action');
+  const allProjects = getProjects('en');
+  for (let shown = 5; shown < allProjects.length; shown += 5) {
+    await expect(more).toHaveText('View more projects');
+    await more.click();
+    await expect(visibleProjects).toHaveCount(
+      Math.min(shown + 5, allProjects.length),
+    );
+  }
   await expect(more).toHaveText('Show fewer projects', { useInnerText: true });
-  for (const project of getProjects('en'))
+  for (const project of allProjects)
     await expect(
       page.locator(`.repository-link[href="/en/projects/${project.slug}/"]`),
     ).toContainText(project.title);
