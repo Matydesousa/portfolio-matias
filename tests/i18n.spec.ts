@@ -100,7 +100,7 @@ for (const project of getProjects('en')) {
       page.getByRole('link', { name: 'View repository on GitHub' }),
     ).toHaveAttribute('href', project.repository);
     await expect(page.locator('.case-next')).toHaveCount(0);
-    await expect(page.locator('.ribbon-card')).toHaveCount(5);
+    await expect(page.locator('.ribbon-card')).toHaveCount(projects.length);
     await expect(page.locator('.ribbon-card').first()).toHaveAttribute(
       'href',
       /^\/en\/projects\//,

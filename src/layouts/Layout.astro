@@ -5,7 +5,7 @@ import { profile } from '../data/profile';
 import Walkthrough from '../components/Walkthrough.astro';
 import type { TourStop } from '../data/walkthroughs';
 import { getUI, homePath, languagePaths, type Locale } from '../i18n/ui';
-import { getDescription, getFeaturedProjects } from '../i18n/content';
+import { getDescription, getProjects } from '../i18n/content';
 import ProjectRibbon from '../components/ProjectRibbon.astro';
 interface Props {
   title?: string;
@@ -169,7 +169,7 @@ const socialImageAlt =
       </div>
     </header>
     <slot />
-    <ProjectRibbon projects={getFeaturedProjects(locale)} locale={locale} />
+    <ProjectRibbon projects={getProjects(locale)} locale={locale} />
     <footer class="site-footer container">
       <a class="brand" href={home} aria-label={t.backHome}>
         mds<span>.</span>

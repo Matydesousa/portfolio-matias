@@ -150,7 +150,7 @@ export const ui = {
     tourScope: 'Hasta dónde llega',
     tourNext: 'Seguí explorando',
     tourNextText:
-      'Acá tenés acceso a los proyectos destacados. Abrí cualquiera de ellos para seguir explorando.',
+      'Acá tenés acceso a todos los proyectos. Abrí cualquiera de ellos para seguir explorando.',
     notFound: 'Página no encontrada',
     notFoundDescription:
       'Esta página no existe. Volvé al portfolio de Matías De Sousa.',
@@ -305,7 +305,7 @@ export const ui = {
     tourScope: 'What it covers',
     tourNext: 'Keep exploring',
     tourNextText:
-      'Browse the featured projects here. Open any of them to keep exploring.',
+      'Browse all projects here. Open any of them to keep exploring.',
     notFound: 'Page not found',
     notFoundDescription:
       'This page does not exist. Return to Matías De Sousa’s portfolio.',
