@@ -1,5 +1,5 @@
 import type { Project } from './projects';
-import { getProjects } from '../i18n/content';
+import { getFeaturedProjects } from '../i18n/content';
 import { getUI, projectPath, type Locale } from '../i18n/ui';
 
 export interface TourStop {
@@ -17,7 +17,7 @@ export function getPortfolioTour(locale: Locale = 'es'): TourStop[] {
       title: t.tourHello,
       message: t.tourIntro,
     },
-    ...getProjects(locale).map((project) => ({
+    ...getFeaturedProjects(locale).map((project) => ({
       target: `[href="${projectPath(project.slug, locale)}"].repository-link`,
       title: project.title,
       message: project.summary,

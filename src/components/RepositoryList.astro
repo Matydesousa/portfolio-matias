@@ -1,0 +1,46 @@
+---
+import type { Project } from '../data/projects';
+import { getUI, projectPath, type Locale } from '../i18n/ui';
+
+interface Props {
+  projects: Project[];
+  locale: Locale;
+}
+
+const { projects, locale } = Astro.props;
+const t = getUI(locale);
+---
+
+<ul class="repository-list">
+  {projects.map((project) => (
+    <li>
+      <a
+        class="repository-link"
+        href={projectPath(project.slug, locale)}
+        aria-labelledby={`title-${project.slug}`}
+      >
+        <span class="thumbnail-frame">
+          <img
+            class="repository-thumbnail"
+            src={project.thumbnail}
+            alt={project.thumbnailAlt}
+            width="160"
+            height="112"
+            loading="lazy"
+          />
+        </span>
+        <div class="repository-info">
+          <p class="repository-category">{project.category}</p>
+          <h3 id={`title-${project.slug}`}>{project.title}</h3>
+          <p class="repository-summary">{project.summary}</p>
+          <p class="repository-stack">
+            {project.stack.slice(0, 3).join(' · ')}
+          </p>
+        </div>
+        <span class="repository-action" aria-hidden="true">
+          {t.detail}
+        </span>
+      </a>
+    </li>
+  ))}
+</ul>

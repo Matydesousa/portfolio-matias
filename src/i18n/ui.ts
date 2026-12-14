@@ -37,6 +37,8 @@ export const ui = {
     ribbonResume: 'Activar cinta de proyectos',
     ribbonStatic: 'Movimiento pausado',
     projectCount: 'proyectos',
+    showMoreProjects: 'Ver más proyectos',
+    showFewerProjects: 'Mostrar menos proyectos',
     detail: 'Ver detalle',
     aboutText:
       'Soy técnico informático en el Ejército Argentino, con experiencia en desarrollo y mantenimiento de sistemas internos. Participo en OAX Sistemas, desarrollando soluciones para comercios y empresas. Cuento con nivel B2 de inglés.',
@@ -148,7 +150,7 @@ export const ui = {
     tourScope: 'Hasta dónde llega',
     tourNext: 'Seguí explorando',
     tourNextText:
-      'Acá tenés acceso a todos los proyectos. Abrí cualquiera de ellos para seguir explorando.',
+      'Acá tenés acceso a los proyectos destacados. Abrí cualquiera de ellos para seguir explorando.',
     notFound: 'Página no encontrada',
     notFoundDescription:
       'Esta página no existe. Volvé al portfolio de Matías De Sousa.',
@@ -190,6 +192,8 @@ export const ui = {
     ribbonResume: 'Enable project ribbon',
     ribbonStatic: 'Motion paused',
     projectCount: 'projects',
+    showMoreProjects: 'View more projects',
+    showFewerProjects: 'Show fewer projects',
     detail: 'View project',
     aboutText:
       'I work as an IT technician in the Argentine Army, with experience developing and maintaining internal systems. I contribute to OAX Sistemas, developing solutions for shops and businesses. My English level is B2 (upper intermediate).',
@@ -301,7 +305,7 @@ export const ui = {
     tourScope: 'What it covers',
     tourNext: 'Keep exploring',
     tourNextText:
-      'All projects are available here. Open any of them to keep exploring.',
+      'Browse the featured projects here. Open any of them to keep exploring.',
     notFound: 'Page not found',
     notFoundDescription:
       'This page does not exist. Return to Matías De Sousa’s portfolio.',

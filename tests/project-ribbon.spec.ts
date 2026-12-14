@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { RibbonPhysics } from '../src/scripts/ribbon-physics';
 import { RibbonSurge } from '../src/scripts/ribbon-surge';
-import { getProjects } from '../src/i18n/content';
+import { getFeaturedProjects, getProjects } from '../src/i18n/content';
 
 test('sorpresa de giro: solo varios arrastres rápidos revelan tres explosiones de luz', async ({
   page,
@@ -248,7 +248,7 @@ test('recorrido y visor conservan pausas explícitas y navegación estable por t
   await expect(ribbon).toHaveAttribute('data-running', 'false');
   await page.clock.runFor(700);
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\/$/);
+  await expect(page).toHaveURL(/\/proyectos\/torneohub\/$/);
   await page
     .getByRole('button', { name: 'Pausar efectos', exact: true })
     .click();
@@ -308,7 +308,7 @@ test('pausar reemplaza la cinta por enlaces planos y reactivar recupera el óval
   await ribbon.scrollIntoViewIfNeeded();
   await expect(ribbon.locator('.ribbon-surface')).toBeHidden();
   await expect(ribbon.locator('.ribbon-card-top').first()).toBeHidden();
-  await expect(ribbon.getByRole('link')).toHaveCount(7);
+  await expect(ribbon.getByRole('link')).toHaveCount(5);
   const flat = await ribbon.evaluate((el) => {
     const viewport = el.querySelector('.ribbon-viewport')!;
     const card = el.querySelector('.ribbon-card')!;
@@ -329,7 +329,7 @@ test('pausar reemplaza la cinta por enlaces planos y reactivar recupera el óval
   expect(flat).toEqual({
     perspective: 'none',
     track: 'none',
-    slots: Array(7).fill('none'),
+    slots: Array(5).fill('none'),
     background: 'none',
     shadow: 'none',
     help: null,
@@ -340,7 +340,7 @@ test('pausar reemplaza la cinta por enlaces planos y reactivar recupera el óval
   await page.keyboard.press('Space');
   await expect(ribbon).toHaveAttribute('data-tone', tone!);
   await ribbon.getByRole('link').first().click();
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\/$/);
+  await expect(page).toHaveURL(/\/proyectos\/torneohub\/$/);
   await expect(page.locator('.project-ribbon')).not.toHaveAttribute(
     'data-enhanced',
   );
@@ -376,7 +376,7 @@ test('movimiento reducido usa enlaces planos y conserva el foco al cambiar de mo
   await expect(link).toBeFocused();
   await expect(link).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/en\/projects\/arbitraje-financiero\/$/);
+  await expect(page).toHaveURL(/\/en\/projects\/simulador-ferroviario\/$/);
 });
 
 test('cinta compartida en todas las vistas y sin navegación inferior antigua', async ({
@@ -396,13 +396,13 @@ test('cinta compartida en todas las vistas y sin navegación inferior antigua', 
       await page.goto(path);
       const ribbon = page.locator('.project-ribbon');
       await expect(ribbon).toHaveCount(1);
-      await expect(ribbon.getByRole('link')).toHaveCount(7);
+      await expect(ribbon.getByRole('link')).toHaveCount(5);
       await expect(page.locator('.case-next')).toHaveCount(0);
       const links = await ribbon
         .locator('.ribbon-card')
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')));
       expect(links).toEqual(
-        getProjects(locale).map(
+        getFeaturedProjects(locale).map(
           (project) =>
             `${locale === 'en' ? '/en/projects' : '/proyectos'}/${project.slug}/`,
         ),
@@ -496,7 +496,7 @@ test('cursor global sutil, giro sin freno al hover y color sin perder enlaces', 
   expect(wireframe.edge).toMatch(/^rgba?\(255, 255, 255/);
   await page.keyboard.press('Space');
   await expect(ribbon).toHaveAttribute('data-tone', '0');
-  await expect(ribbon.getByRole('link')).toHaveCount(7);
+  await expect(ribbon.getByRole('link')).toHaveCount(5);
 });
 
 test('inclinación vertical limitada, retorno suave y teclado sin voltear la cinta', async ({
@@ -595,11 +595,11 @@ for (const locale of ['es', 'en'] as const) {
       await ribbon.scrollIntoViewIfNeeded();
       const viewport = ribbon.locator('.ribbon-viewport');
       const links = ribbon.locator('.ribbon-group:not([aria-hidden]) a');
-      await expect(links).toHaveCount(7);
-      await expect(ribbon.getByRole('link')).toHaveCount(7);
+      await expect(links).toHaveCount(5);
+      await expect(ribbon.getByRole('link')).toHaveCount(5);
       await expect(ribbon.getByRole('button')).toHaveCount(0);
       await expect(ribbon.locator('.ribbon-heading')).toHaveCount(0);
-      const projects = getProjects(locale);
+      const projects = getFeaturedProjects(locale);
       for (let i = 0; i < projects.length; i++) {
         await links.nth(i).focus();
         const b = await links.nth(i).boundingBox(),
@@ -622,7 +622,7 @@ for (const locale of ['es', 'en'] as const) {
       ).toBeLessThanOrEqual(width);
       expect(await viewport.evaluate((el) => el.scrollLeft)).toBe(0);
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/\/oax-demo\/$/);
+      await expect(page).toHaveURL(/\/torneohub\/$/);
     }
     expect(errors).toEqual([]);
   });
@@ -688,7 +688,7 @@ test('movimiento continuo, arrastre/inercia sin clic accidental y pausas', async
   const first = ribbon.locator('.ribbon-group:not([aria-hidden]) a').first();
   await first.focus();
   await first.click();
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\/$/);
+  await expect(page).toHaveURL(/\/proyectos\/torneohub\/$/);
 });
 
 test('óvalo 3D: geometría sin deformar tarjetas y superficie continua para agarrar', async ({
@@ -751,9 +751,10 @@ test('óvalo 3D: geometría sin deformar tarjetas y superficie continua para aga
     ).toBeCloseTo(1, 4);
     expect(position.backface).toBe('hidden');
   }
-  expect(new Set(geometry.positions.map((p) => Math.round(p.z))).size).toBe(4);
+  expect(new Set(geometry.positions.map((p) => Math.round(p.z))).size).toBe(3);
   expect(
-    2 * geometry.radiusX * Math.tan(Math.PI / geometry.positions.length) - geometry.positions[0].width,
+    2 * geometry.radiusX * Math.tan(Math.PI / geometry.positions.length) -
+      geometry.positions[0].width,
   ).toBeGreaterThan(100);
   await expect(ribbon.locator('.ribbon-segment').first()).toBeVisible();
   expect(
@@ -790,13 +791,13 @@ test('sin JavaScript: listado plano sin desbordamiento y enlaces nativos', async
   const ribbon = page.locator('.project-ribbon');
   await ribbon.scrollIntoViewIfNeeded();
   await expect(ribbon.getByRole('button')).toHaveCount(0);
-  await expect(ribbon.getByRole('link')).toHaveCount(7);
+  await expect(ribbon.getByRole('link')).toHaveCount(5);
   const viewport = ribbon.locator('.ribbon-viewport');
   expect(await viewport.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
     false,
   );
   await ribbon.getByRole('link').last().click();
-  await expect(page).toHaveURL(/\/en\/projects\/arbitraje-financiero\/$/);
+  await expect(page).toHaveURL(/\/en\/projects\/simulador-ferroviario\/$/);
   await context.close();
 });
 
@@ -870,6 +871,6 @@ test('gestos reales en móvil: arrastre sin scroll y desplazamiento fuera de la 
   const first = ribbon.locator('.ribbon-group:not([aria-hidden]) a').first();
   await first.focus();
   await first.tap();
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\/$/);
+  await expect(page).toHaveURL(/\/proyectos\/torneohub\/$/);
   await context.close();
 });

@@ -13,33 +13,42 @@ test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
     'mailto:matydesousa06@gmail.com',
   );
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
-  const images = await page
-    .locator('.repository-thumbnail')
-    .evaluateAll((images) =>
-      images.map((image) => ({
-        loaded:
-          (image as HTMLImageElement).complete &&
-          (image as HTMLImageElement).naturalWidth > 0,
-        alt: image.getAttribute('alt'),
-      })),
+  const visibleProjects = page.locator('.repository-link:visible');
+  const displayedPaths = () =>
+    visibleProjects.evaluateAll((links) =>
+      links.map((link) => link.getAttribute('href')),
     );
-  expect(images).toHaveLength(7);
-  await expect(page.locator('.repository-link')).toHaveCount(7);
-  expect(images.every((image) => image.loaded && image.alt)).toBe(true);
   const paths = [
+    '/proyectos/torneohub/',
     '/proyectos/oax-demo/',
+    '/proyectos/arbitraje-financiero/',
     '/proyectos/notas-pendientes/',
     '/proyectos/simulador-ferroviario/',
     '/proyectos/simulador-bancario/',
     '/proyectos/gestion-hotel/',
-    '/proyectos/torneohub/',
-    '/proyectos/arbitraje-financiero/',
   ];
-  expect(
-    await page
-      .locator('.repository-link')
-      .evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
-  ).toEqual(paths);
+  const more = page.locator('.more-projects > summary');
+  await expect(more).toHaveText('Ver más proyectos', { useInnerText: true });
+  expect(await displayedPaths()).toEqual(paths.slice(0, 5));
+  await expect(
+    page.getByRole('link', { name: 'Simulador bancario', exact: true }),
+  ).toHaveCount(0);
+  await more.click();
+  expect(await displayedPaths()).toEqual(paths);
+  await expect(more).toHaveText('Mostrar menos proyectos', {
+    useInnerText: true,
+  });
+  for (const image of await visibleProjects.locator('img').all()) {
+    await image.scrollIntoViewIfNeeded();
+    expect(
+      await image.evaluate(async (thumbnail: HTMLImageElement) => {
+        await thumbnail.decode();
+        return thumbnail.naturalWidth > 0 && thumbnail.alt.length > 0;
+      }),
+    ).toBe(true);
+  }
+  await more.click();
+  expect(await displayedPaths()).toEqual(paths.slice(0, 5));
   await page
     .getByRole('link', { name: 'Notas y pendientes', exact: true })
     .click();
@@ -211,7 +220,7 @@ test('navegación flotante, parallax decorativo y transiciones respetan pausa e 
     )
     .toBeGreaterThan(0);
   await page.locator('.repository-link').first().click();
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\//);
+  await expect(page).toHaveURL(/\/proyectos\/torneohub\//);
   await expect(page.locator('html')).toHaveAttribute(
     'data-test-transition',
     'ready',
@@ -231,7 +240,7 @@ test('navegación flotante, parallax decorativo y transiciones respetan pausa e 
       ),
   ).toBe('0px');
   await page.goBack();
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\//);
+  await expect(page).toHaveURL(/\/proyectos\/torneohub\//);
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'off');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('link', { name: 'Volver a proyectos' }).click();
@@ -252,13 +261,21 @@ test('el portfolio y sus enlaces funcionan sin JavaScript', async ({
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:4321/');
-  await expect(page.locator('.repository-link')).toHaveCount(7);
+  await expect(page.locator('.repository-link:visible')).toHaveCount(5);
   await expect(
     page.getByRole('heading', { name: 'Matías De Sousa', exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole('link', { name: 'Simulador bancario', exact: true })
-    .click();
+  const more = page.locator('.more-projects > summary');
+  await more.focus();
+  await more.press('Enter');
+  await expect(page.locator('.repository-link:visible')).toHaveCount(7);
+  await page.keyboard.press('Tab');
+  const bank = page.getByRole('link', {
+    name: 'Simulador bancario',
+    exact: true,
+  });
+  await expect(bank).toBeFocused();
+  await bank.press('Enter');
   await expect(
     page
       .locator('.case-body')
@@ -547,11 +564,9 @@ test('visita guiada: desplaza la portada, resalta contenido y abre proyectos rea
   await expect(page.locator('#contacto')).toBeFocused();
   await page.getByRole('button', { name: 'Recorrer el portfolio' }).click();
   await page.keyboard.press('ArrowRight');
-  await expect(dialog.getByRole('heading')).toHaveText(
-    'OAX · Gestión comercial',
-  );
+  await expect(dialog.getByRole('heading')).toHaveText('TorneoHub');
   await dialog.getByRole('link', { name: 'Ver este proyecto' }).click();
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\//);
+  await expect(page).toHaveURL(/\/proyectos\/torneohub\//);
 });
 
 test('visitas a los proyectos, teclado y salida con Escape', async ({
@@ -621,31 +636,31 @@ test('avance automático, pausa y cambio de preferencia durante la visita', asyn
     dialog.evaluate((el) => Number((el as HTMLElement).dataset.readingTime));
   expect(await readingTime()).toBeGreaterThanOrEqual(8500);
   await page.clock.fastForward((await readingTime()) + 1);
-  await expect(dialog.getByRole('heading')).toHaveText(
-    'OAX · Gestión comercial',
-  );
+  await expect(dialog.getByRole('heading')).toHaveText('TorneoHub');
   await dialog.getByRole('button', { name: 'Pausar', exact: true }).click();
   await page.clock.fastForward(15000);
-  await expect(dialog.getByRole('heading')).toHaveText(
-    'OAX · Gestión comercial',
-  );
+  await expect(dialog.getByRole('heading')).toHaveText('TorneoHub');
   await dialog.getByRole('button', { name: 'Continuar' }).click();
   await page.clock.runFor(900);
   await page.clock.fastForward((await readingTime()) + 1);
-  await expect(dialog.getByRole('heading')).toHaveText('Notas y pendientes');
+  await expect(dialog.getByRole('heading')).toHaveText(
+    'OAX · Gestión comercial',
+  );
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(dialog).toHaveAttribute('data-playing', 'true');
   await dialog
     .getByRole('button', { name: 'Parada siguiente', exact: true })
     .click();
-  await expect(dialog.getByRole('heading')).toHaveText('Simulador ferroviario');
+  await expect(dialog.getByRole('heading')).toHaveText('Arbitraje Financiero');
   await expect(dialog).toHaveAttribute('data-playing', 'true');
   await dialog
     .getByRole('button', { name: 'Parada anterior', exact: true })
     .click();
-  await expect(dialog.getByRole('heading')).toHaveText('Notas y pendientes');
+  await expect(dialog.getByRole('heading')).toHaveText(
+    'OAX · Gestión comercial',
+  );
   await page.clock.fastForward((await readingTime()) + 1);
-  await expect(dialog.getByRole('heading')).toHaveText('Simulador ferroviario');
+  await expect(dialog.getByRole('heading')).toHaveText('Arbitraje Financiero');
   await page.keyboard.press('Escape');
   await page.clock.fastForward(15000);
   await expect(dialog).toBeHidden();
@@ -720,7 +735,7 @@ test('barra de tiempo: sincroniza pausa, continuación, avance y reinicio', asyn
   await page.clock.fastForward(remaining - 1);
   await expect(tour).toHaveAttribute('data-target', '.intro h1');
   await page.clock.fastForward(1);
-  await expect(tour.getByRole('heading')).toHaveText('OAX · Gestión comercial');
+  await expect(tour.getByRole('heading')).toHaveText('TorneoHub');
   expect(
     await bar.evaluate(
       (el) =>

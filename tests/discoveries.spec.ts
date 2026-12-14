@@ -400,7 +400,7 @@ test('descubrimientos: nombre, fondo y miniaturas sin alterar la navegación', a
   ).toBe('none');
   await expect(row).toHaveAttribute('href', href!);
   await row.locator('.thumbnail-frame').click();
-  await expect(page).toHaveURL(/\/proyectos\/oax-demo\//);
+  await expect(page).toHaveURL(href!);
   await expect(page.locator('.discovery-circuit')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { projects } from '../src/data/projects';
-import { getProjects } from '../src/i18n/content';
+import { getFeaturedProjects, getProjects } from '../src/i18n/content';
 
 test('English homepage, language switch, metadata and localized navigation', async ({
   page,
@@ -34,7 +34,16 @@ test('English homepage, language switch, metadata and localized navigation', asy
     page.getByRole('link', { name: 'Español', exact: true }),
   ).not.toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.motion-toggle')).toHaveText('Reduced motion');
-  await expect(page.locator('.repository-link')).toHaveCount(7);
+  const visibleProjects = page.locator('.repository-link:visible');
+  await expect(visibleProjects).toHaveCount(5);
+  await expect(visibleProjects.locator('h3')).toHaveText(
+    getFeaturedProjects('en').map((project) => project.title),
+  );
+  const more = page.locator('.more-projects > summary');
+  await expect(more).toHaveText('View more projects', { useInnerText: true });
+  await more.click();
+  await expect(visibleProjects).toHaveCount(7);
+  await expect(more).toHaveText('Show fewer projects', { useInnerText: true });
   for (const project of getProjects('en'))
     await expect(
       page.locator(`.repository-link[href="/en/projects/${project.slug}/"]`),
@@ -86,7 +95,7 @@ for (const project of getProjects('en')) {
       page.getByRole('link', { name: 'View repository on GitHub' }),
     ).toHaveAttribute('href', project.repository);
     await expect(page.locator('.case-next')).toHaveCount(0);
-    await expect(page.locator('.ribbon-card')).toHaveCount(7);
+    await expect(page.locator('.ribbon-card')).toHaveCount(5);
     await expect(page.locator('.ribbon-card').first()).toHaveAttribute(
       'href',
       /^\/en\/projects\//,
@@ -155,11 +164,9 @@ test('English homepage tour opens the corresponding English project', async ({
   const tour = page.locator('.page-tour');
   await tour.getByRole('button', { name: 'Pause', exact: true }).click();
   await tour.getByRole('button', { name: 'Next stop', exact: true }).click();
-  await expect(tour.getByRole('heading')).toHaveText(
-    'OAX · Business management',
-  );
+  await expect(tour.getByRole('heading')).toHaveText('TorneoHub');
   await tour.getByRole('link', { name: 'View this project' }).click();
-  await expect(page).toHaveURL(/\/en\/projects\/oax-demo\/$/);
+  await expect(page).toHaveURL(/\/en\/projects\/torneohub\/$/);
 });
 
 test('English pages and language navigation work without JavaScript', async ({
@@ -170,7 +177,7 @@ test('English pages and language navigation work without JavaScript', async ({
   await page.goto('http://127.0.0.1:4321/en/');
   await expect(page.locator('.contact-email button')).toHaveCount(1);
   await expect(page.locator('[data-copy-email]')).not.toHaveAttribute('href');
-  await page.locator('.repository-link').first().click();
+  await page.locator('.repository-link[href="/en/projects/oax-demo/"]').click();
   await expect(page).toHaveURL(/\/en\/projects\/oax-demo\/$/);
   await expect(
     page.getByRole('heading', { name: 'Technical decisions', exact: true }),

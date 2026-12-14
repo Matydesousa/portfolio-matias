@@ -629,6 +629,12 @@ const english: Record<string, Translation> = {
   },
 };
 
+export const featuredProjectCount = 5;
+
+export function getFeaturedProjects(locale: Locale = 'es'): Project[] {
+  return getProjects(locale).slice(0, featuredProjectCount);
+}
+
 export function getProjects(locale: Locale = 'es'): Project[] {
   if (locale === 'es') return projects;
   return projects.map((project) => {

@@ -23,7 +23,7 @@ test('m√≥vil dibuja en segundo plano y pausa sin impedir recorridos ni navegaci√
     await expect(page.locator('#page-tour')).toBeVisible();
     await page.keyboard.press('Escape');
     await page.locator('.repository-link').first().click();
-    await expect(page).toHaveURL(/proyectos\/oax-demo\/$/);
+    await expect(page).toHaveURL(/proyectos\/torneohub\/$/);
     await expect(page.locator('.ambient-canvas')).toHaveAttribute(
       'data-renderer',
       'worker',
