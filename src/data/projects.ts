@@ -636,4 +636,96 @@ export const projects: Project[] = [
     scope:
       'Plataforma de código abierto. El repositorio incluye instrucciones de instalación y datos de ejemplo para probarla localmente.',
   },
+  {
+    slug: 'arbitraje-financiero',
+    number: '07',
+    title: 'Arbitraje Financiero',
+    category: 'Aplicación web',
+    summary:
+      'Panel para comparar cotizaciones y simular recorridos entre pesos, dólares y stablecoins con costos y disponibilidad por plataforma.',
+    thumbnail: '/images/arbitraje-typescript.png',
+    thumbnailAlt:
+      'Identificador gráfico de TypeScript para Arbitraje Financiero.',
+    stack: ['TypeScript', 'Astro', 'Cloudflare Workers', 'Workers KV'],
+    repository: 'https://github.com/Matydesousa/arbitraje-financiero',
+    website: 'https://arbitraje-financiero.matydesousa.workers.dev/',
+    image: '/images/arbitraje-panel.jpg',
+    imageAlt:
+      'Panel de Arbitraje Financiero con un recorrido de ejemplo y comisiones por operación.',
+    imageWidth: 1440,
+    imageHeight: 960,
+    caption: 'Panel de mercado · datos de demostración',
+    features: [
+      {
+        title: 'Comparación de cotizaciones',
+        description:
+          'Reúne cotizaciones de dólares, USDT y USDC y muestra las plataformas disponibles para cada tramo.',
+      },
+      {
+        title: 'Simulación por tramo',
+        description:
+          'Permite calcular una vuelta con distintos capitales, cotizaciones y comisiones. Los resultados muestran el monto final estimado.',
+      },
+      {
+        title: 'Catálogo de entidades y redes',
+        description:
+          'Reúne información sobre bancos, exchanges, redes habilitadas y mínimos de transferencia para comparar las alternativas.',
+      },
+      {
+        title: 'Historial y alertas',
+        description:
+          'Guarda muestras del mercado, muestra series por hora y por día y permite configurar notificaciones por WhatsApp.',
+      },
+    ],
+    workflow: [
+      {
+        title: 'Configurar el cálculo',
+        description:
+          'Ingresá un capital de referencia y elegí qué bancos, exchanges y mercados P2P incluir.',
+      },
+      {
+        title: 'Revisar una vuelta',
+        description:
+          'Consultá los tramos, cotizaciones y costos estimados. El simulador manual permite probar tus propios valores.',
+      },
+      {
+        title: 'Consultar el histórico',
+        description:
+          'Revisá las series de precios y resultados estimados y configurá alertas si querés seguir oportunidades futuras.',
+      },
+    ],
+    example:
+      'Podés estimar un recorrido de ARS a USD, de USD a USDT y de vuelta a ARS. Al modificar la comisión de venta, el simulador recalcula el cierre y la diferencia estimada sobre el capital inicial.',
+    gallerySummary:
+      'Capturas del simulador y las estadísticas con datos de demostración.',
+    gallery: [
+      {
+        src: '/images/arbitraje-simulador.jpg',
+        title: 'Simulador manual',
+        alt: 'Simulador de Arbitraje Financiero con campos de capital, precios y comisión de venta.',
+        caption: 'Simulador manual · valores de ejemplo',
+        description:
+          'El formulario permite cargar precios y comisiones de cada tramo y ver el resultado estimado de la vuelta.',
+      },
+      {
+        src: '/images/arbitraje-estadisticas.jpg',
+        title: 'Estadísticas del mercado',
+        alt: 'Panel de estadísticas con muestras y series de precios y variaciones estimadas.',
+        caption: 'Series históricas · datos de demostración',
+        description:
+          'El panel resume las muestras y muestra la evolución de precios y resultados estimados con y sin P2P.',
+      },
+    ],
+    problem:
+      'Comparar recorridos entre monedas requiere combinar cotizaciones, comisiones, redes y condiciones de distintas plataformas.',
+    contribution:
+      'Desarrollo del panel bilingüe, el motor de simulación y el Worker para cotizaciones, historial y alertas.',
+    decisions: [
+      'Cálculo de cada tramo con sus cotizaciones, comisiones y restricciones de transferencia.',
+      'Cloudflare Worker para autenticación, consultas a las fuentes y tareas programadas.',
+      'Workers KV para conservar las muestras históricas y el estado de las alertas.',
+    ],
+    scope:
+      'El código está publicado en GitHub. El sitio requiere contraseña y ofrece análisis y simulación de recorridos.',
+  },
 ];

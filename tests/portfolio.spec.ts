@@ -23,8 +23,8 @@ test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
         alt: image.getAttribute('alt'),
       })),
     );
-  expect(images).toHaveLength(6);
-  await expect(page.locator('.repository-link')).toHaveCount(6);
+  expect(images).toHaveLength(7);
+  await expect(page.locator('.repository-link')).toHaveCount(7);
   expect(images.every((image) => image.loaded && image.alt)).toBe(true);
   const paths = [
     '/proyectos/oax-demo/',
@@ -33,6 +33,7 @@ test('navegación, miniaturas y páginas de proyectos', async ({ page }) => {
     '/proyectos/simulador-bancario/',
     '/proyectos/gestion-hotel/',
     '/proyectos/torneohub/',
+    '/proyectos/arbitraje-financiero/',
   ];
   expect(
     await page
@@ -251,7 +252,7 @@ test('el portfolio y sus enlaces funcionan sin JavaScript', async ({
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
   await page.goto('http://127.0.0.1:4321/');
-  await expect(page.locator('.repository-link')).toHaveCount(6);
+  await expect(page.locator('.repository-link')).toHaveCount(7);
   await expect(
     page.getByRole('heading', { name: 'Matías De Sousa', exact: true }),
   ).toBeVisible();
@@ -564,6 +565,7 @@ test('visitas a los proyectos, teclado y salida con Escape', async ({
     'simulador-bancario',
     'gestion-hotel',
     'torneohub',
+    'arbitraje-financiero',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     await page.getByRole('button', { name: 'Recorrer este proyecto' }).click();
@@ -654,6 +656,7 @@ test('avance automático, pausa y cambio de preferencia durante la visita', asyn
     'simulador-bancario',
     'gestion-hotel',
     'torneohub',
+    'arbitraje-financiero',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     await page.locator('[data-tour-start]').click();
@@ -759,6 +762,7 @@ test('barra en el borde del mensaje en portada y los proyectos, móvil y escrito
       '/proyectos/simulador-bancario/',
       '/proyectos/gestion-hotel/',
       '/proyectos/torneohub/',
+      '/proyectos/arbitraje-financiero/',
     ]) {
       await page.goto(path);
       await page.locator('[data-tour-start]').click();
@@ -856,6 +860,7 @@ for (const width of [320, 390, 768, 1440]) {
       '/proyectos/simulador-bancario/',
       '/proyectos/gestion-hotel/',
       '/proyectos/torneohub/',
+      '/proyectos/arbitraje-financiero/',
     ]) {
       await page.goto(path);
       if (width === 390)
@@ -957,6 +962,7 @@ test('encuadres de proyecto: imágenes completas, bloques individuales y restaur
     'simulador-bancario',
     'gestion-hotel',
     'torneohub',
+    'arbitraje-financiero',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     const originalImage = await page
@@ -1047,6 +1053,7 @@ test('encuadres animados en ventana baja: imagen, función y flujo de los proyec
     'simulador-bancario',
     'gestion-hotel',
     'torneohub',
+    'arbitraje-financiero',
   ]) {
     await page.goto(`/proyectos/${slug}/`);
     await page.locator('[data-tour-start]').click();

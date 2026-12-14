@@ -13,6 +13,7 @@ test('los proyectos explican funciones y flujo, con galerías propias y proporci
     { slug: 'simulador-bancario', count: 1, width: 1440, height: 960 },
     { slug: 'gestion-hotel', count: 2, width: 1440, height: 960 },
     { slug: 'torneohub', count: 2, width: 1440, height: 960 },
+    { slug: 'arbitraje-financiero', count: 2, width: 1440, height: 960 },
   ];
   for (const viewportWidth of [1280, 390]) {
     await page.setViewportSize({ width: viewportWidth, height: 900 });

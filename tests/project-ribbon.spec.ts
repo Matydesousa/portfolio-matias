@@ -308,7 +308,7 @@ test('pausar reemplaza la cinta por enlaces planos y reactivar recupera el óval
   await ribbon.scrollIntoViewIfNeeded();
   await expect(ribbon.locator('.ribbon-surface')).toBeHidden();
   await expect(ribbon.locator('.ribbon-card-top').first()).toBeHidden();
-  await expect(ribbon.getByRole('link')).toHaveCount(6);
+  await expect(ribbon.getByRole('link')).toHaveCount(7);
   const flat = await ribbon.evaluate((el) => {
     const viewport = el.querySelector('.ribbon-viewport')!;
     const card = el.querySelector('.ribbon-card')!;
@@ -329,7 +329,7 @@ test('pausar reemplaza la cinta por enlaces planos y reactivar recupera el óval
   expect(flat).toEqual({
     perspective: 'none',
     track: 'none',
-    slots: Array(6).fill('none'),
+    slots: Array(7).fill('none'),
     background: 'none',
     shadow: 'none',
     help: null,
@@ -376,7 +376,7 @@ test('movimiento reducido usa enlaces planos y conserva el foco al cambiar de mo
   await expect(link).toBeFocused();
   await expect(link).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/en\/projects\/torneohub\/$/);
+  await expect(page).toHaveURL(/\/en\/projects\/arbitraje-financiero\/$/);
 });
 
 test('cinta compartida en todas las vistas y sin navegación inferior antigua', async ({
@@ -396,7 +396,7 @@ test('cinta compartida en todas las vistas y sin navegación inferior antigua', 
       await page.goto(path);
       const ribbon = page.locator('.project-ribbon');
       await expect(ribbon).toHaveCount(1);
-      await expect(ribbon.getByRole('link')).toHaveCount(6);
+      await expect(ribbon.getByRole('link')).toHaveCount(7);
       await expect(page.locator('.case-next')).toHaveCount(0);
       const links = await ribbon
         .locator('.ribbon-card')
@@ -496,7 +496,7 @@ test('cursor global sutil, giro sin freno al hover y color sin perder enlaces', 
   expect(wireframe.edge).toMatch(/^rgba?\(255, 255, 255/);
   await page.keyboard.press('Space');
   await expect(ribbon).toHaveAttribute('data-tone', '0');
-  await expect(ribbon.getByRole('link')).toHaveCount(6);
+  await expect(ribbon.getByRole('link')).toHaveCount(7);
 });
 
 test('inclinación vertical limitada, retorno suave y teclado sin voltear la cinta', async ({
@@ -595,8 +595,8 @@ for (const locale of ['es', 'en'] as const) {
       await ribbon.scrollIntoViewIfNeeded();
       const viewport = ribbon.locator('.ribbon-viewport');
       const links = ribbon.locator('.ribbon-group:not([aria-hidden]) a');
-      await expect(links).toHaveCount(6);
-      await expect(ribbon.getByRole('link')).toHaveCount(6);
+      await expect(links).toHaveCount(7);
+      await expect(ribbon.getByRole('link')).toHaveCount(7);
       await expect(ribbon.getByRole('button')).toHaveCount(0);
       await expect(ribbon.locator('.ribbon-heading')).toHaveCount(0);
       const projects = getProjects(locale);
@@ -790,13 +790,13 @@ test('sin JavaScript: listado plano sin desbordamiento y enlaces nativos', async
   const ribbon = page.locator('.project-ribbon');
   await ribbon.scrollIntoViewIfNeeded();
   await expect(ribbon.getByRole('button')).toHaveCount(0);
-  await expect(ribbon.getByRole('link')).toHaveCount(6);
+  await expect(ribbon.getByRole('link')).toHaveCount(7);
   const viewport = ribbon.locator('.ribbon-viewport');
   expect(await viewport.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
     false,
   );
   await ribbon.getByRole('link').last().click();
-  await expect(page).toHaveURL(/\/en\/projects\/torneohub\/$/);
+  await expect(page).toHaveURL(/\/en\/projects\/arbitraje-financiero\/$/);
   await context.close();
 });
 

@@ -76,7 +76,7 @@ export function getProjectTour(
           {
             target: '.project-live-links',
             title: t.tourVisit,
-            message: t.tourVisitText,
+            message: project.demo ? t.tourVisitText : t.tourWebsiteText,
           },
         ]
       : []),

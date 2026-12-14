@@ -19,6 +19,7 @@ type Translation = Pick<
   | 'decisions'
   | 'scope'
 > & {
+  website?: string;
   gallery: Pick<ProjectImage, 'title' | 'alt' | 'caption' | 'description'>[];
 };
 
@@ -544,6 +545,87 @@ const english: Record<string, Translation> = {
     ],
     scope:
       'An open-source platform. The repository includes installation instructions and sample data for local testing.',
+  },
+  'arbitraje-financiero': {
+    title: 'Arbitraje Financiero',
+    category: 'Web application',
+    website: 'https://arbitraje-financiero.matydesousa.workers.dev/en/',
+    summary:
+      'A dashboard for comparing quotes and simulating routes between Argentine pesos, US dollars and stablecoins with fees and availability by platform.',
+    thumbnailAlt: 'TypeScript graphic identifier for Arbitraje Financiero.',
+    imageAlt:
+      'Arbitraje Financiero dashboard showing a sample route and transaction fees.',
+    caption: 'Market dashboard · sample data',
+    features: [
+      {
+        title: 'Quote comparison',
+        description:
+          'Bring together quotes for US dollars, USDT and USDC and see which platforms are available for each step.',
+      },
+      {
+        title: 'Step-by-step simulation',
+        description:
+          'Model a round trip with different amounts, quotes and fees. The simulator shows the estimated final balance.',
+      },
+      {
+        title: 'Platform and network catalog',
+        description:
+          'Compare banks, exchanges, supported networks and minimum transfer amounts.',
+      },
+      {
+        title: 'History and alerts',
+        description:
+          'Save market samples, view hourly and daily series, and configure WhatsApp notifications.',
+      },
+    ],
+    workflow: [
+      {
+        title: 'Set up the calculation',
+        description:
+          'Enter an amount and select which banks, exchanges and P2P markets to include.',
+      },
+      {
+        title: 'Review a round trip',
+        description:
+          'Inspect the steps, quotes and estimated fees. Use the manual calculator to try your own inputs.',
+      },
+      {
+        title: 'Review market history',
+        description:
+          'Explore prices and estimated results over time, and set up alerts to track future opportunities.',
+      },
+    ],
+    example:
+      'Estimate a route from ARS to USD, from USD to USDT and back to ARS. Changing the selling fee recalculates the estimated final balance and its difference from the starting amount.',
+    gallerySummary:
+      'Screenshots of the calculator and statistics using sample data.',
+    gallery: [
+      {
+        title: 'Manual simulator',
+        alt: 'Arbitraje Financiero calculator with fields for the starting amount, exchange rates and selling fee.',
+        caption: 'Manual simulator · sample inputs',
+        description:
+          'Enter quotes and fees for each step to see the estimated outcome of the round trip.',
+      },
+      {
+        title: 'Market statistics',
+        alt: 'Statistics dashboard with samples, quote series, and estimated changes over time.',
+        caption: 'Historical series · sample data',
+        description:
+          'The dashboard summarizes the samples and shows price trends and estimated outcomes with and without P2P.',
+      },
+    ],
+    problem:
+      'Comparing currency routes means combining exchange rates, fees, networks and conditions from different platforms.',
+    contribution:
+      'Development of the bilingual dashboard, simulation engine and Worker for quotes, history and alerts.',
+    decisions: [
+      'Calculate each step using its own quotes, fees and transfer constraints.',
+      'Use Cloudflare Workers for authentication, market data requests and scheduled jobs.',
+      'Use Workers KV to store historical samples and alert state.',
+    ],
+    scope:
+      'The source code is available on GitHub. The deployed dashboard requires a password and provides analysis and route simulation.',
   },
 };
 

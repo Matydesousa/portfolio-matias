@@ -274,6 +274,7 @@ test('portadas y los proyectos en ambos idiomas, móvil y texto ampliado sin des
     'simulador-bancario',
     'gestion-hotel',
     'torneohub',
+    'arbitraje-financiero',
   ];
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });

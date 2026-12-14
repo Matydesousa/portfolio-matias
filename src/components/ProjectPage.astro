@@ -72,7 +72,7 @@ const caption = project.caption ?? t.defaultCaption;
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                {t.visitOax}{' '}
+                {project.slug === 'oax-demo' ? t.visitOax : t.visitWebsite}{' '}
                 <span aria-hidden="true">
                   <ArrowUpRight />
                 </span>

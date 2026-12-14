@@ -8,6 +8,7 @@ const routes = [
   '/proyectos/simulador-bancario/',
   '/proyectos/gestion-hotel/',
   '/proyectos/torneohub/',
+  '/proyectos/arbitraje-financiero/',
   '/en/',
   '/en/projects/oax-demo/',
 ];
@@ -134,7 +135,7 @@ test('banda móvil: raster visible, cero estilos decorativos por cuadro y cambio
   await page.clock.runFor(800);
   await expect(ribbon).toHaveAttribute('data-canvas-band');
   await expect(ribbon.locator('.ribbon-surface')).toHaveCount(0);
-  await expect(ribbon.locator('.ribbon-card')).toHaveCount(6);
+  await expect(ribbon.locator('.ribbon-card')).toHaveCount(7);
   const raster = () =>
     canvas.evaluate((el) => {
       const node = el as HTMLCanvasElement;
@@ -243,7 +244,7 @@ test('banda móvil: raster visible, cero estilos decorativos por cuadro y cambio
   await page.locator('.motion-toggle').tap();
   await page.clock.runFor(100);
   await expect(canvas).toBeHidden();
-  await expect(ribbon.getByRole('link')).toHaveCount(6);
+  await expect(ribbon.getByRole('link')).toHaveCount(7);
   expect(await canvas.evaluate((el) => (el as HTMLCanvasElement).width)).toBe(
     0,
   );
@@ -273,7 +274,7 @@ test('banda móvil: fallback SVG si canvas no está disponible', async ({
   await expect(ribbon).not.toHaveAttribute('data-canvas-band');
   await expect(ribbon.locator('.ribbon-canvas')).toBeHidden();
   await expect(ribbon.locator('.ribbon-segment').first()).toBeVisible();
-  await expect(ribbon.getByRole('link')).toHaveCount(6);
+  await expect(ribbon.getByRole('link')).toHaveCount(7);
 });
 
 test('sorpresa táctil: repetición rápida, luces visibles y sin scroll', async ({
@@ -353,7 +354,7 @@ test('sorpresa táctil: repetición rápida, luces visibles y sin scroll', async
     }
     await page.locator('.motion-toggle').tap();
     await expect(ribbon.locator('.ribbon-wake').first()).toBeHidden();
-    await expect(ribbon.getByRole('link')).toHaveCount(6);
+    await expect(ribbon.getByRole('link')).toHaveCount(7);
     expect(errors).toEqual([]);
   } finally {
     await session.detach();
@@ -514,7 +515,7 @@ test('figura táctil: espacio propio, ensamblado, cambio de aspecto y pausa', as
   await expect(handle).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(handle).toBeHidden();
-  await expect(page.locator('.project-ribbon .ribbon-card')).toHaveCount(6);
+  await expect(page.locator('.project-ribbon .ribbon-card')).toHaveCount(7);
 });
 
 test('figura móvil: canvas unido al espacio de agarre durante scroll, pausa y cambios de altura', async ({

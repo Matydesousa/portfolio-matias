@@ -229,6 +229,7 @@ test('nube en espera y entrada no bloqueante en portada, proyectos y 404 de ambo
     'simulador-bancario',
     'gestion-hotel',
     'torneohub',
+    'arbitraje-financiero',
   ];
   for (const locale of ['es', 'en']) {
     for (const slug of ['', ...slugs, '404']) {

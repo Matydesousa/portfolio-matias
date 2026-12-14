@@ -68,6 +68,7 @@ export const ui = {
     technologies: 'Tecnologías del proyecto',
     repository: 'Ver repositorio en GitHub',
     visitOax: 'Visitar OAX',
+    visitWebsite: 'Abrir sitio',
     demo: 'Probar demo',
     expand: 'Ampliar captura',
     expandImage: 'Ampliar',
@@ -133,6 +134,7 @@ export const ui = {
     tourCodeText:
       'Este enlace abre el repositorio público original en GitHub para revisar el proyecto en detalle.',
     tourVisit: 'Visitá el proyecto',
+    tourWebsiteText: 'Este enlace abre el sitio del proyecto.',
     tourVisitText:
       'Podés abrir el sitio de OAX y explorar su demo pública desde estos enlaces.',
     tourImage: 'Una mirada a la aplicación',
@@ -219,6 +221,7 @@ export const ui = {
     technologies: 'Project technologies',
     repository: 'View repository on GitHub',
     visitOax: 'Visit OAX',
+    visitWebsite: 'Open site',
     demo: 'Try the demo',
     expand: 'Enlarge screenshot',
     expandImage: 'Enlarge',
@@ -285,6 +288,7 @@ export const ui = {
     tourCodeText:
       'This link opens the original public repository on GitHub so you can explore the project in detail.',
     tourVisit: 'Visit the project',
+    tourWebsiteText: 'This link opens the project website.',
     tourVisitText: 'These links open the OAX website and its public demo.',
     tourImage: 'A look at the application',
     tourImageText:
